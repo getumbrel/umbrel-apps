@@ -5,7 +5,7 @@ services:
       APP_PORT: "9740"
 
   tunnelsats-web:
-    image: tunnelsats/ts-umbrel-app:3.6.3@sha256:ee1251ee9dfeb4ee4c1cf26249a33f26f45bc23c70b588a6e36f9cd9b1fd4257
+    image: tunnelsats/ts-umbrel-app:3.6.4@sha256:117d1572d27902c67056b3f207f8d9589f48cf46c37c33a76242e22386d43b91
     restart: on-failure
     user: "1000:1000"
     cap_drop:
@@ -25,7 +25,7 @@ services:
   # Host network and NET_ADMIN are needed to create the WireGuard interface and
   # the routing and firewall rules that send Lightning traffic through it
   tunnelsats-daemon:
-    image: tunnelsats/ts-umbrel-app:3.6.3@sha256:ee1251ee9dfeb4ee4c1cf26249a33f26f45bc23c70b588a6e36f9cd9b1fd4257
+    image: tunnelsats/ts-umbrel-app:3.6.4@sha256:117d1572d27902c67056b3f207f8d9589f48cf46c37c33a76242e22386d43b91
     restart: on-failure
     network_mode: "host"
     cap_add:
@@ -37,6 +37,7 @@ services:
       - TUNNELSATS_WEB_GID=1000
       # Secure Mode never edits Lightning config or uses the Docker socket
       - SECURE_MODE=true
+      - RPC_BYPASS_PORTS=${RPC_BYPASS_PORTS:-}
       - MANAGEMENT_BROWSER_SECURITY_ENABLED=false
     volumes:
       - ${APP_DATA_DIR}/data:/data
