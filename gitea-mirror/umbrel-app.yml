@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.59.1"
+version: "3.59.2"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -46,8 +46,9 @@ dependencies: []
 releaseNotes: >-
   🔒 Only the first account created can now manage SSO providers and OAuth applications. After upgrading a shared instance, review your SSO providers: providers added by other accounts stay disabled until the owner edits and saves them. Delete any you do not recognize. Affected accounts are signed out once, their OAuth tokens are removed, and their API keys are disabled.
 
-    - Forgejo release files added as links are no longer deleted and downloaded again on every sync when the source does not report their size.
-    - The release retention field can now be cleared while typing without resetting to 10. Leaving it empty restores the saved number, and the help text clarifies which limits can be left empty.
+    - Repository cleanup now detects deleted sources for previously starred repositories even when starred imports are off. An unstar alone does not count as deletion in that mode. Review your cleanup action and destination switch before the next cleanup run.
+    - The cleanup destination switch now sits directly below the action and clearly says whether it archives or deletes destination copies. With it off, only Gitea Mirror's own list changes.
+    - Storage totals now clarify that they cover managed mirrors, not the destination's entire data folder.
 
   🔒 Saved source, destination, and notification secrets are now hidden from configuration and source API responses, including read-only API keys. Scripts that read these endpoints must keep their own credentials. Leaving a secret blank preserves it; changing its scheme, host, or port requires entering a new token.
 
@@ -63,5 +64,5 @@ releaseNotes: >-
 
   New configurations start with scheduling off unless enabled through environment variables. Repository cleanup no longer automatically archives or deletes destination copies when a source disappears. If updating from before 3.17 and using registered OAuth provider clients, rotate each client secret after upgrading.
 
-  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.59.1
+  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.59.2
 path: ""
