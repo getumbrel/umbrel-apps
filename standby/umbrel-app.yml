@@ -1,0 +1,71 @@
+# Standby — Umbrel app manifest. One package for both stores: this
+# repository's community store installs it from this folder, and the
+# official Umbrel App Store submission is a copy of the same folder (see
+# umbrel-official/README.md). Fields in the official store's order.
+manifestVersion: 1
+id: standby
+storage:
+  dataRoot: data
+category: bitcoin
+name: Standby
+version: "0.8.27"
+tagline: Presigned Bitcoin transactions, ready when they're needed.
+description: |-
+  Standby helps you prepare Bitcoin transactions in advance and keep them ready for whenever the time comes to use them.
+
+  Whether you're planning for the unexpected, creating a Bitcoin inheritance plan, watching a price, or keeping a transaction ready for a UTXO to move, Standby gives you a way to prepare today without needing to act today.
+
+  How it works
+
+  - Prepare: Store presigned Bitcoin transactions for future use.
+  - Broadcast manually: Send a prepared transaction whenever you decide it's time.
+  - Automate: Each transaction carries its own trigger — the rule that fires it. Check-in (fire after N days of silence), BTC price (fire when the price crosses a value you set), UTXO moved (fire when a named outpoint is spent), Block height (fire when the chain reaches a height), Set date (fire at a date and time), Fee market (fire when the economy fee crosses a rate you set, up or down), or Manual only (never fires on its own).
+
+  Before you start
+
+  - Standby keeps fully signed transactions. Anyone who gets a copy of its data, including an Umbrel backup, can broadcast them: protect this device and its backups.
+  - Triggers are only checked while Standby is running.
+  - A broadcast transaction still has to confirm. If fees rise well above the fee it was signed with, it can wait a long time.
+
+  Why Standby?
+
+  Bitcoin gives you control over your money. Standby helps you plan for situations where you might not be available to exercise that control yourself.
+
+  Prepare in advance. Stay in control. Be ready for the unexpected.
+
+  Standby. Ready when you need it.
+releaseNotes: |-
+  0.8.27 — Pending and archived trigger sets are now label-only: once a transaction in the set has been broadcast, its triggers, arm status and members can no longer be changed.
+
+  0.8.26 — Audit fixes and Active-only bulk controls: recovery holds automatic releases for review, key revocation waits for receiver confirmation, restore keeps this computer's preferences, backups are capped at 16 MiB, and Arm/Disarm all now changes Active sets only.
+
+  0.8.25 — Transactions tab polish. Active cards show a grey Disarmed pill immediately left of the arm switch, and disarmed cards stay in place instead of dropping into their own section. The fee risk pop-out shows one line per row with the values right-aligned. History in the transaction detail is now a › History button that expands on tap, collapsed by default.
+
+  0.8.24 — A new look, starting with the Dashboard. Darker and calmer: near-black panels, thinner lines, one orange accent for the main action and for what is armed, and colour only where it means something (green OK, amber watch, red risk). The tabs sit in the top bar on a computer and along the bottom of the screen on a phone. Dashboard: the Check-in card has the button beside your last check-in, and each check-in transaction shows its days left and due day, with the last quarter of its window hatched, and the card reads a grey Disarmed when every check-in transaction is disarmed; Active transactions lose the bullet before each trigger line; a new Connections card shows both nodes and both price sources; Active transactions show an orange edge while armed and turn grey when disarmed, with each trigger in its own colour. The top bar replaces the menu with three buttons: Alerts (a bell with a count: a check-in deadline close or due, a node or price source failing, a transaction that cannot go out cleanly, broadcasts waiting to confirm, a new version), Lock (logs this browser out after a confirm, shown when a password is set) and, on Umbrel, a button back to the Umbrel home. Transactions is now a list and a detail. The list: search, Dry-run all and Add on one row, the Active / Pending / Archived switch, and one card per transaction or set with its arm switch at the top right, one short line per trigger (UTXO, Block 977,740 / 1,000,000, 3 of 35 days and so on, with AND / OR before each one after the first, and Met or Not met), and one line per transaction (where it pays, any problem such as Timelocked or a shared input, its fee rate in its fee-risk colour, and the amount); disarmed ones are greyed out under Disarmed. The detail: the name with its status and arm switch, then Dry run, Edit, Broadcast and Delete; two boxes (what it sends, and how many transactions and triggers); the triggers; each transaction with its txid and amount, its Details (inputs, outputs, fee and fee risk, route, locktime) and any warning; its last dry run; and its history. On a phone the list comes first and a card opens its own screen, with a link back. Broadcast armed moved to Settings > Safety > All transactions, beside Arm all and Disarm all. Settings is grouped (Safety, Connections, Checks and fees, Check-in, Security and data, App): a list on the left with search and each section's state (vacation on or off, nodes OK, number of keys, an update), the chosen section alone on the right, and one Save bar that appears once something changed, in place of a Save button on every card; on a phone, the list, then that section's own screen. Logs has two views: Activity, with dry runs, broadcasts and check-ins in one timeline by day (filters, search, and each entry's details on a tap), and App log, Standby's own recent log lines (the last 500 since it started, on every kind of install) with level filters, a text filter, Follow and Download; each check-in, dry run and broadcast now also writes a line there.
+
+  Older releases: https://github.com/thefuckisalommy/Standby/blob/main/CHANGELOG.md
+developer: Lommy
+website: https://github.com/thefuckisalommy/Standby
+dependencies: []
+repo: https://github.com/thefuckisalommy/Standby
+support: https://github.com/thefuckisalommy/Standby/issues
+# The address Umbrel opens Standby at (its app proxy). 3100 is taken in the
+# official store, so 3102; the container still listens on 3100 (APP_PORT in
+# docker-compose.yml), and check-ins use port 3101.
+port: 3102
+gallery:
+  - https://raw.githubusercontent.com/thefuckisalommy/Standby/main/standby/1.jpg
+  - https://raw.githubusercontent.com/thefuckisalommy/Standby/main/standby/2.jpg
+  - https://raw.githubusercontent.com/thefuckisalommy/Standby/main/standby/3.jpg
+path: ""
+# The app login: Umbrel shows its per-install APP_PASSWORD on the app page,
+# and docker-compose.yml passes it to the app as STANDBY_PASSWORD.
+defaultUsername: ""
+defaultPassword: ""
+deterministicPassword: true
+torOnly: false
+# The community store shows this icon; the official store hosts its own
+# copy (umbrel-official/icon.png goes with the pull request).
+icon: https://raw.githubusercontent.com/thefuckisalommy/Standby/main/standby/icon.jpg
+submitter: Lommy
+submission: ""
