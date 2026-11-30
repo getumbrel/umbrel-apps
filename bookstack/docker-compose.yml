@@ -8,7 +8,7 @@ services:
       PROXY_AUTH_WHITELIST: "/api/*"
 
   server:
-    image: linuxserver/bookstack:version-v26.05.4@sha256:3e1aea5d8dd3bb3a5cf16fa7e3b847e2889eedd8516b2825ac379d365b07ba6f
+    image: linuxserver/bookstack:version-v26.09.3@sha256:42d8c8a5b74e2fd8613547ce14a1c011293765ceb3cd50ef4e751597b457798b
     restart: on-failure
     stop_grace_period: 1m
     environment:
@@ -24,6 +24,8 @@ services:
       # default while preserving umbrel.local, renamed .local hosts, LAN IPs,
       # and Tailscale/MagicDNS access.
       - APP_URL=http://bookstack.dev
+      # Trust only Umbrel's gateway proxy for the original HTTP/HTTPS scheme.
+      - APP_PROXIES=${GATEWAY_IP}
       - APP_KEY=${APP_BOOKSTACK_APP_KEY}
       - DB_HOST=bookstack_db_1
       - DB_PORT=3306

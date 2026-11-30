@@ -8,8 +8,12 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: stalwartlabs/stalwart:v0.16.19@sha256:0bb2e1fa01ce8dfc8d8dc1006ed11bd7359be6144fd0f8a950b0c7bf5e9a9b6c
+    image: stalwartlabs/stalwart:v1.2.1@sha256:ed3153af935f0125ed0424b2a6d7d5891915a9249189dda76860a27f906b64ea
     user: "1000:1000"
+    env_file:
+      # Created by pre-start, which runs after umbrelOS pulls images on install.
+      - path: ${APP_DATA_DIR}/data/role-permissions.env
+        required: false
     environment:
       - STALWART_RECOVERY_ADMIN=admin:${APP_PASSWORD}
       - STALWART_PUBLIC_URL=http://${DEVICE_DOMAIN_NAME}:8745
@@ -26,4 +30,5 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data/etc:/etc/stalwart
       - ${APP_DATA_DIR}/data/server:/var/lib/stalwart
+      - ${APP_DATA_DIR}/data/logs:/var/log/stalwart
     restart: on-failure

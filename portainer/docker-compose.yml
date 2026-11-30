@@ -15,6 +15,9 @@ services:
     restart: on-failure
     environment:
       DOCKER_ENSURE_BRIDGE: "dind0:10.32.0.1/16"
+      # Keep Docker on the nftables backend selected by entrypoint.sh.
+      # An empty value disables legacy auto-selection; "false" enables it.
+      DOCKER_IPTABLES_LEGACY: ""
     entrypoint: /entrypoint.sh
     command: >
       dockerd
@@ -28,7 +31,7 @@ services:
       - ${APP_DATA_DIR}/data/docker:/data
 
   portainer:
-    image: portainer/portainer-ce:2.39.6-alpine@sha256:f35a74e590973d9c77fa2c4930c64c1a05626eedf64462b3d2eebef5a7c710e3
+    image: portainer/portainer-ce:2.45.4-alpine@sha256:15f6680e9c3260154684343566df3c168956e352a8cca8a50bcd81ce31df0143
     command: --host unix:///var/run/docker.sock --admin-password-file=/default-password
     restart: on-failure
     volumes:

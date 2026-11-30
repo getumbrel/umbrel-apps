@@ -1,8 +1,24 @@
 manifestVersion: 1
 id: plex
+storage:
+  dataRoot: data
+folderAccess:
+  - id: umbrel-downloads
+    name: Downloads
+    note: Media files for your Plex libraries. Available inside Plex at /downloads.
+    mounts:
+      - service: server
+        targetPath: /downloads
+  - id: media-library
+    name: Media Library
+    note: Select an additional folder containing media, then add /media as a folder in a Plex library. Access is read-only to protect the original files.
+    mounts:
+      - service: server
+        targetPath: /media
+        readOnly: true
 category: media
 name: Plex
-version: "1.43.3.10828"
+version: "1.43.5.11079"
 tagline: Stream Movies & TV Shows
 description: >-
   Stream movies and TV shows, plus 300+ channels of live TV, instantly, without a subscription. Watch live TV and movies anywhere, from any device, with Plex.
@@ -18,10 +34,12 @@ dependencies: []
 repo: ""
 support: https://www.plex.tv/
 port: 32400
+nativeTlsHostnameSuffixes:
+  - plex.direct
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
 path: /web
 defaultUsername: ""
 defaultPassword: ""
@@ -30,11 +48,19 @@ permissions:
   - STORAGE_DOWNLOADS
   - GPU
 releaseNotes: >-
-  This update includes several improvements and bug fixes:
-    - Added an audio codec filter for music tracks, support for IPv6-only networks, and DVB Teletext subtitle support.
-    - Updated Plex Web to 4.160.0 and renamed the HEVC encoding option to cover AV1 sources too.
-    - Improved download decision titles, HDR/Dolby Vision/Atmos filters, NFO metadata parsing, local metadata handling, and related collection query performance.
-    - Fixed issues with smart collection and playlist URI validation, unmatched PlexMatch episodes, filename cleanup, DASH manifest content types, and a macOS server crash.
+  This update includes improvements and security fixes:
+    - Adds support for artist and album metadata from NFO files in music libraries.
+    - Improves IPv6 connections and public network detection.
+    - Strengthens security by removing compromised eMudhra certificate authority roots.
+    - Updates Plex Web to 4.162.1.
+
+  Fixes:
+    - Fixes unwanted loudness analysis and music metadata issues.
+    - Fixes remote access reporting and library search scoping.
+    - Strengthens DVR script validation and proxy security.
+    - Fixes playback and transcoding issues, including videos streamed through a reverse proxy and media without a video stream.
+    - Fixes video thumbnail cleanup on Windows and improves UltraBlur artwork matching.
+
 
   Full release notes are available at https://www.videohelp.com/software/Plex
 submitter: Umbrel

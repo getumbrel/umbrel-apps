@@ -1,8 +1,10 @@
 manifestVersion: 1
 id: tailscale
+storage:
+  dataRoot: data
 category: networking
 name: Tailscale
-version: "v1.102.3"
+version: "v1.104.7"
 tagline: Zero config VPN to access your Umbrel from anywhere
 description: >-
   Tailscale is zero config VPN that creates a secure network between
@@ -21,22 +23,31 @@ repo: https://github.com/tailscale/tailscale
 support: https://tailscale.com/contact/support
 port: 8240
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
 path: ""
 deterministicPassword: false
 torOnly: false
 submitter: Umbrel
 submission: https://github.com/getumbrel/umbrel/pull/1248
 releaseNotes: >-
-  This update upgrades Tailscale to v1.102.3 with a security fix preventing access to host-scoped IPv4 destinations through 4via6 subnet routing.
+  This update improves connection reliability and includes fixes from versions 1.104.5 through 1.104.7.
 
 
-  It also fixes DNS forwarding when MagicDNS is disabled, resolves Tailnet Lock startup failures on large tailnets, and updates Go.
+  - Fixes connections to Tailscale's control service failing behind some network devices.
 
 
-  Full release notes can be found at https://tailscale.com/changelog#2026-08-19-client
+  - Resolves a rare connectivity issue affecting dormant connections.
+
+  - Fixes connection stalls on lossy networks when using Tailscale SSH or Tailscale Serve.
+
+  - Keeps active Tailscale SSH sessions connected when check-mode approval expires, and fixes restart hangs and unexpected background-task termination.
+
+  Tailscale SSH and Tailscale Serve are not enabled by default in the Umbrel app.
 
 
   Tip: You can use Tailscale to back up one Umbrel to another. When adding the backup destination, enter its Tailscale IP address shown in the Tailscale app; device names aren't currently supported.
+
+
+  Full release notes can be found at https://github.com/tailscale/tailscale/releases/tag/v1.104.7

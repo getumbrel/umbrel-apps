@@ -8,19 +8,14 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: ghcr.io/paperclipai/paperclip:sha-664052f@sha256:167156e55f3d0e63f064763ea2f940fdab86fb4a361c3307748b53181fcc1552
+    image: ghcr.io/paperclipai/paperclip:2026.1106.0@sha256:d6584f05cf57a4b26c117eb083725f18c1fe69ddafa7d16c9f8cce83f6fa17da
     user: "1000:1000"
     restart: on-failure
-    entrypoint:
-      - node
-    command:
-      - --import
-      - ./server/node_modules/tsx/dist/loader.mjs
-      - server/dist/index.js
     environment:
       HOST: "0.0.0.0"
       PAPERCLIP_HOME: "/paperclip"
-      PAPERCLIP_PUBLIC_URL: "http://${DEVICE_DOMAIN_NAME}:8860"
+      PAPERCLIP_PUBLIC_URL: "https://${DEVICE_DOMAIN_NAME}:8860"
+      PAPERCLIP_API_URL: "http://127.0.0.1:3100"
       PAPERCLIP_ALLOWED_HOSTNAMES: "${DEVICE_DOMAIN_NAME},${DEVICE_DOMAIN_NAME}:8860,${DEVICE_HOSTNAME},${DEVICE_HOSTNAME}:8860,${APP_DOMAIN},${APP_DOMAIN}:8860,${APP_HIDDEN_SERVICE},${APP_PAPERCLIP_LOCAL_IPS},paperclip_server_1"
       BETTER_AUTH_SECRET: "${APP_SEED}"
       PAPERCLIP_DEPLOYMENT_MODE: "authenticated"

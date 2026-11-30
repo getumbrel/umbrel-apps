@@ -7,7 +7,7 @@ services:
       APP_PORT: 38080
 
   daemon:
-    image: ghcr.io/mmalmi/nostr-vpn-umbrel:v4.1.8@sha256:fd0a9184e94c77b749aa632c6538daf2a3f7206b21dffd9e21a89954ddff8568
+    image: ghcr.io/mmalmi/nostr-vpn-umbrel:v4.1.23@sha256:6ca283ee34b6d0d76cf16e03825f7d61790dee58f8bb3b8df93d3ab8c637f1fa
     restart: on-failure
     stop_grace_period: 1m
     network_mode: "host"
@@ -27,9 +27,10 @@ services:
       RUST_LOG: info
     volumes:
       - ${APP_DATA_DIR}/data:/data
+      - ${APP_DATA_DIR}/data/egress-state:/var/lib/nvpn/egress
 
   web:
-    image: ghcr.io/mmalmi/nostr-vpn-umbrel:v4.1.8@sha256:fd0a9184e94c77b749aa632c6538daf2a3f7206b21dffd9e21a89954ddff8568
+    image: ghcr.io/mmalmi/nostr-vpn-umbrel:v4.1.23@sha256:6ca283ee34b6d0d76cf16e03825f7d61790dee58f8bb3b8df93d3ab8c637f1fa
     restart: on-failure
     stop_grace_period: 1m
     depends_on:

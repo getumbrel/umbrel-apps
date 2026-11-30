@@ -1,14 +1,22 @@
-manifestVersion: 1
+manifestVersion: 1.1
 id: nostr-vpn
+storage:
+  dataRoot: data
 category: networking
 name: Nostr VPN
-version: "v4.1.8"
+version: "v4.1.23"
 tagline: Admin-approved mesh VPN over Nostr
 description: >-
   Nostr VPN turns your Umbrel into a private mesh VPN node for your own devices
   and trusted groups. Approve signed join-request QRs, manage peers, and route
   traffic through trusted exit nodes without relying on a hosted VPN provider
   or a central control server.
+
+
+  Before updating or uninstalling this app, turn VPN off using the switch inside
+  Nostr VPN and wait until it shows "VPN off". This releases connection protection
+  so Umbrel can access the Internet. VPN routing and protection are paused until
+  you turn VPN back on. Use a local connection to Umbrel for these steps.
 
 
   To connect a device, choose Join on the device you want to add so it displays
@@ -31,8 +39,26 @@ gallery:
   - 2.webp
   - 3.webp
 releaseNotes: >-
-  This release improves discovery and recovery reliability across platforms:
-    - Uses more resilient public WebSocket bootstrap peers for paid-exit and peer discovery.
-    - Restores authenticated private-mesh sessions after complete network path loss without requiring an app or daemon restart.
+  ⚠️ Before updating, open Nostr VPN and turn VPN off using its VPN switch. Wait
+  until it shows "VPN off", then install this update. After updating, open Nostr
+  VPN and turn VPN back on. Your VPN settings are kept, but VPN routing and
+  connection protection are paused while VPN is off. Use a local connection to
+  Umbrel, since turning VPN off disconnects access through Nostr VPN. Stopping
+  the app from Umbrel does not release connection protection.
+
+
+  This release improves private exit discovery, DNS setup, and connection reliability.
+
+
+  - Fix private exit nodes not appearing in the exit picker. Update the device providing the exit node to apply this fix.
+
+  - Explain secure DNS conflicts when another service uses port 53. With AdGuard Home, bind its DNS listener to Umbrel's LAN address and leave loopback port 53 available for Nostr VPN.
+
+  - Allow offline Linux devices to start and accept pairing requests before an upstream DNS server is available.
+
+  - Include a bundled SQLite security update for wallets and peer payments.
+
+
+  Full release notes can be found at https://github.com/mmalmi/nostr-vpn/releases/tag/v4.1.23
 submitter: mmalmi
 submission: https://github.com/getumbrel/umbrel-apps/pull/5678

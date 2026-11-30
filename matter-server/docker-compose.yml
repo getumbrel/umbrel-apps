@@ -2,8 +2,15 @@ version: "3.7"
 
 services:
   server:
-    image: ghcr.io/matter-js/python-matter-server:8.1.2@sha256:6827e352011e2d8c2bde771e446fcf72acc49150ef66bad978816bac1762aad3
+    image: ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7
     restart: on-failure
+    user: "1000:1000"
+    environment:
+      STORAGE_PATH: /data
+      PORT: "5580"
+      VENDOR_ID: "65521"
+      FABRIC_ID: "1"
+      NOBLE_BINDINGS: dbus
     # Required for mDNS to work correctly
     network_mode: host
     # UI at default port 5580

@@ -1,10 +1,11 @@
-manifestVersion: 1.1
+manifestVersion: 2.0
 id: endurain
 name: Endurain
 tagline: Fitness tracking, Open Source, Self-Hosted
 category: social
-version: "0.17.7"
+version: "0.21.2"
 port: 8865
+requiresHttps: true
 description: >-
   Endurain is a self-hosted fitness tracking service designed to give users full control over their data and hosting environment. 
 
@@ -35,22 +36,58 @@ developer: João Vitória Silva
 website: https://docs.endurain.com/
 submitter: al-lac
 submission: https://github.com/getumbrel/umbrel-apps/pull/2764
-repo: https://github.com/joaovitoriasilva/endurain
-support: https://github.com/joaovitoriasilva/endurain/issues
+repo: https://github.com/endurain-project/endurain
+support: https://github.com/endurain-project/endurain/issues
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
 defaultUsername: "admin"
-defaultPassword: "admin"
+deterministicPassword: true
 dependencies: []
 releaseNotes: >-
-  ⚠️ Warning: Your user sessions will be deleted on upgrade. Users will have to authenticate again.
+  ⚠️ Requires umbrelOS 2.0 or later. Endurain now opens over HTTPS.
 
 
-  Bug fixes and improvements:
-    - Fixed Garmin Connect login
+  Back up Endurain before updating. This release converts your activity data and renames stored files, and restoring that backup is the only way back. If you're updating from 0.19.x, Endurain first finishes the 0.20 data conversion, so the first start can take a while on large libraries. Keep the app running until it opens.
 
 
-  Full release notes can be found at https://github.com/joaovitoriasilva/endurain/releases
+  Everyone must sign in again after updating. Third-party API clients need updating, and the Endurain mobile app must be version 0.11.0 or later. Profile archives exported before this release cannot be imported; export them again after updating.
+
+
+  What's new:
+
+  - Fixed large profile exports failing with insufficient memory.
+
+  - Fixed large profile imports losing laps, sets, and activity streams.
+
+
+  - Increased profile archive limits to 8 GB uncompressed and 100,000 files. The ZIP upload limit remains 500 MB.
+
+
+  - Profile imports now stop without importing data when a laps, sets, or streams file exceeds its size limit, instead of silently skipping it.
+
+
+  Also included from 0.21.x:
+
+  - Fixed failed upgrades from 0.20.x and added recovery for databases left partially upgraded by 0.21.0.
+
+  - Added security notifications, an audit trail, known-device management, and stronger protection for sensitive account changes.
+
+  - Added administrator invitations and controls for requiring multi-factor authentication.
+
+  - Moved email, session, reverse-geocoding, and retention settings into the administration interface.
+
+  - Fixed privacy issues exposing account details and hidden activity metrics to other users.
+
+  - Improved TCX, FIT, and GPX imports, cadence calculations, swimming times, and health-data editing.
+
+
+  New installations no longer use admin/admin. Sign in as admin with the password shown in Umbrel. Existing accounts and passwords are unchanged.
+
+
+  If Endurain asks you to reconnect Garmin Connect, reconnect it in Endurain's settings.
+
+
+  Full release notes can be found at https://github.com/endurain-project/endurain/releases/tag/v0.21.2
 path: ""

@@ -1,7 +1,23 @@
 #!/usr/bin/env bash
 
-APP_DATA_DIR="$(readlink -f $(dirname "${BASH_SOURCE[0]}")/../data)"
+APP_DIR="$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")"
+DATA_ROOT="${APP_DATA_ROOT:-${APP_DIR}/data}"
 DESIRED_OWNER="1000:1000"
+
+# Why we clear i2pd's destinations/ directory on every start:
+# - By default this app runs Bitcoin Core with i2pacceptincoming=0, so Core opens a new
+#   throwaway (TRANSIENT) SAM session for each outbound I2P connection.
+# - i2pd treats every SAM session as public and saves its encryption keys to
+#   destinations/<address>.<keytype>.dat. A throwaway session has a new random address,
+#   so its file is never read again, and i2pd never deletes these files.
+# - On one long-running node this reached ~134k files and hit ext4's directory index limit.
+# - There is no i2pd option to turn this off, and i2pd 3.0.0.1 has the same code, so an
+#   update won't fix it. The proper fix is upstream in i2pd (related request:
+#   https://github.com/PurpleI2P/i2pd/issues/1024).
+# Removing the whole directory (not just its files) also resets ext4's index, which never
+# shrinks. i2pd recreates it empty. The node's I2P address is unaffected: Bitcoin Core
+# keeps its own key in i2p_private_key, and i2pd just generates fresh encryption keys.
+rm -rf "${APP_DIR:?}/data/i2pd/destinations" || true
 
 set_correct_permissions() {
 	local -r path="${1}"
@@ -20,19 +36,19 @@ set_correct_permissions() {
 }
 
 # We set the correct permissions for any files that may have been created by a previous app running as root:
-set_correct_permissions "${APP_DATA_DIR}/bitcoin/umbrel-bitcoin.conf"
-set_correct_permissions "${APP_DATA_DIR}/bitcoin/bitcoin.conf"
-set_correct_permissions "${APP_DATA_DIR}/bitcoin/bitcoin.conf.save"
+set_correct_permissions "${DATA_ROOT}/bitcoin/umbrel-bitcoin.conf"
+set_correct_permissions "${DATA_ROOT}/bitcoin/bitcoin.conf"
+set_correct_permissions "${DATA_ROOT}/bitcoin/bitcoin.conf.save"
 # settings.json for any network could have been self-corrected by the old app running under root.
-set_correct_permissions "${APP_DATA_DIR}/bitcoin/settings.json"
-set_correct_permissions "${APP_DATA_DIR}/bitcoin/regtest/settings.json"
-set_correct_permissions "${APP_DATA_DIR}/bitcoin/signet/settings.json"
-set_correct_permissions "${APP_DATA_DIR}/bitcoin/testnet3/settings.json"
-set_correct_permissions "${APP_DATA_DIR}/bitcoin/testnet4/settings.json"
+set_correct_permissions "${DATA_ROOT}/bitcoin/settings.json"
+set_correct_permissions "${DATA_ROOT}/bitcoin/regtest/settings.json"
+set_correct_permissions "${DATA_ROOT}/bitcoin/signet/settings.json"
+set_correct_permissions "${DATA_ROOT}/bitcoin/testnet3/settings.json"
+set_correct_permissions "${DATA_ROOT}/bitcoin/testnet4/settings.json"
 
 # Set permissions recursively on the entire /app bind directory
-if [[ -d "${APP_DATA_DIR}/app" ]]; then
-	chown -R "${DESIRED_OWNER}" "${APP_DATA_DIR}/app"
+if [[ -d "${DATA_ROOT}/app" ]]; then
+	chown -R "${DESIRED_OWNER}" "${DATA_ROOT}/app"
 fi
 
 # Delay booting the full app until the RPC and P2P Tor Hidden Services are ready

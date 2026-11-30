@@ -1,10 +1,13 @@
-manifestVersion: 1
+manifestVersion: 2.0
 id: paperclip
+storage:
+  dataRoot: data
 name: Paperclip
 tagline: A team of AI agents for every person
 category: ai
-version: "2026.824.0"
+version: "2026.1106.0"
 port: 8860
+requiresHttps: true
 description: >-
   Paperclip is a self-hosted control center for running AI agents like a team.
   Create a company, set a goal, hire agents with roles and reporting lines, then
@@ -38,11 +41,21 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  - Chat-style tasks are now the default experience, with a Classic Task Interface preference available for the previous task view.
-  - Added managed runtime HTTPS previews over Tailscale, in-product Claude and Codex sign-in flows, and stronger sandbox-provider capability checks.
-  - Improved company onboarding, task navigation, review governance, activity handling, and large company imports/exports with resumable uploads.
-  - Added automatic database migrations for onboarding tasks, device-login sessions, runtime exposure/leases, and environment references.
-  - Fixed authenticated-proxy loading, account-scoped caches, security hardening, run/session reliability, sandbox plumbing, adapter reliability, and UI issues.
+  Paperclip now opens over HTTPS and requires umbrelOS 2.0 or later because its setup interface needs a secure browser context. Sign in again after updating.
+
+  Private tasks are optional and off by default. Some private tasks may not run after this update. If you rely on them, consider waiting to update. Regular tasks are unaffected.
+
+  The experimental Pipelines feature has been removed; existing records are preserved, and Cases and Routines remain available. All active human members can now view Audit → Commentary, subject to source-task privacy.
+
+  - New agents use the Paperclip Runner on supported hosts; existing agents keep their current runner and can opt into an upgrade.
+  - Adds automatic skill imports from project repositories and bulk model/connection changes for agents.
+  - Adds optional model-backed prompt-injection checks and agent observability connections.
+  - Improves task recovery, workspace preservation, startup speed, and task-page performance.
+  - Finished task workspaces now discard regenerable, ignored build files after one hour while keeping source changes.
+
+  For upgrades from older versions, review member roles and stored tool grants: Operators gain broader editing and administration permissions, and omitted agent execution settings may enable full-auto operation. Budget policies pause unpriced usage by default. Stop old Paperclip processes before upgrading or rolling back; do not delete `.lock.sqlite` files. Legacy Composio broker integrations require reconnecting through MCP aggregators.
+
+  Full release notes can be found at https://github.com/paperclipai/paperclip/releases/tag/v2026.1106.0
 dependencies: []
 path: ""
 defaultUsername: ""

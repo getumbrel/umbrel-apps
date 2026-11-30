@@ -3,35 +3,44 @@
 # the Umbrel team hosts the final icon + screenshots (provide them in the PR body).
 manifestVersion: 1
 id: lightningmate
-category: finance
+storage:
+  dataRoot: data
+category: bitcoin
 name: Lightning Mate
-version: "0.7.0"
+version: "0.9.1"
 tagline: Profit-aware management & autopilot for your Lightning node
 description: >-
   Lightning Mate manages your Lightning node so you don't have to babysit it.
-  It connects automatically to your Umbrel Lightning (LND) node.
+  It connects automatically to your Umbrel Lightning (LND) node and asks three
+  short questions the first time you open it: what the node is for, how much the
+  app may use, and what that will do.
 
 
-  See channels with live balance bars and source / sink / router roles, a full
-  Forwards routing report, and a Profit & Loss overview (routing revenue vs
-  channel-open and rebalancing costs). Get scored channel-peer suggestions from
+  The start page says what needs you today. Click any node for its details: how
+  its channel is doing, what it earned, what each side charges and its place in
+  the network, or how it scores as a peer if you are thinking of opening a
+  channel. Every setting is still there for those who want it, under Advanced.
+
+
+  See what each channel earned, a routing report, and a Profit & Loss overview
+  (routing revenue against every cost). Get scored channel-peer suggestions from
   the network graph and open channels in a click, plus a node health score.
 
 
   Flip on the Autopilot and the node tunes its own pricing, runs only profitable
-  rebalances, and opens channels to top peers — all on recommended settings with
-  safe caps and cooldowns.
+  rebalances, and opens channels to top peers, on recommended settings with safe
+  caps and cooldowns.
 
 
   Buy and sell channel liquidity on the Amboss Magma marketplace right inside the
-  app: purchase inbound, list your own offer, and let the Autopilot fulfil orders
-  — opening channels to buyers within your capital, channel-size and on-chain
-  reserve caps.
+  app: purchase inbound, list your own offer, and let the Autopilot fulfil orders,
+  opening channels to buyers within your capital, channel-size and on-chain
+  reserve caps. Amboss decides which seller gets an order.
 
 
-  LSP mode (beta) turns your node into a Lightning Service Provider: wallets
+  LSP mode (experimental) turns your node into a Lightning Service Provider: wallets
   speaking the open LSPS1 standard (bLIP-51) can buy inbound channels from you
-  directly — priced automatically, paid via a hold invoice that only settles
+  directly, priced automatically, paid via a hold invoice that only settles
   once the channel is opening, refunded automatically on any failure. Off by
   default.
 
@@ -40,36 +49,17 @@ description: >-
   (shown when you open the app), so no other app on your server can read your
   node or move your funds.
 releaseNotes: |-
-  A major upgrade — the Autopilot is now volume-first and profit-aware, and the
-  node can act as a Lightning Service Provider.
+  Lightning Mate is now easier to use: the start page says what needs you, and every setting is still there under Advanced. This update bundles everything since 0.7.7.
 
-  - LSP mode (beta): sell inbound channels directly to wallets speaking the open
-    LSPS1 standard (bLIP-51) — priced by the same profit-aware engine, paid via
-    a hold invoice that settles only once the channel is opening (automatic
-    refunds on any failure), guarded by shared capital caps. Off by default.
-  - More completed forwards: an optional autopilot pass keeps each channel's max
-    HTLC just under its spendable balance so senders skip depleted channels, and
-    a new "Unserved demand" panel shows the forwards refused for lack of
-    liquidity — where a rebalance pays for itself.
-  - Reworked pricing engine: low, competitive channel pricing by default (and a
-    zero base rate) to win forwards, with profit floors so a channel never routes
-    below its refill cost; a channel that stops routing is automatically priced
-    cheaper until flow returns — and the engine remembers the price at which flow
-    came back, returning straight to it next time.
-  - One-click Strategy — Max routing / Balanced / Max profit — tunes pricing,
-    rebalancing, channel-opening and Magma together, and applies instantly.
-  - Paced, self-correcting adjustments: raises wait days, cuts step once a day,
-    protection ramps gradually; rebalancing is profit-gated with a daily budget
-    and backs off failing routes.
-  - Amboss Magma, built in: buy inbound liquidity, sell your own with adaptive
-    auto-pricing and a market-aware slider, optional Autopilot fulfilment — plus
-    market fill telemetry that watches the order book around the clock and prices
-    your offer toward what actually sells, and a seller-score coach.
-  - Channels: on-chain close dialog with a chosen confirmation speed; channels
-    stay visible as "pending open" / "pending close" until they confirm.
-  - Dashboard: a "today" digest (what the autopilot last did, next run, alerts),
-    routing at a glance (24h / 7d), yield on capital vs the market lease
-    benchmark, a Profit & Loss overview, and a node health score. Mobile-friendly.
+  - A new install asks three short questions: what the node is for, how much the app may use, and what that will do
+  - The start page opens with what needs you today, and Autopilot settings now fit on one page with a "Pause all" switch
+  - Click a node's name almost anywhere to see its channel, earnings, fees and place in the network
+  - Magma orders are accepted with a hold invoice that only settles once Amboss confirms the channel, and every failure is refunded
+  - The Autopilot moves fees in bounded steps, and automatic channel opens wait for a fair on-chain fee rate
+  - Profit & loss now counts every cost, including closes, sweeps, rebalances made with any tool and inbound bought on Magma
+  - With Umbrel's Tor proxy, every outside lookup the app makes now goes through Tor
+
+  Full release notes are available at https://github.com/opensourceminers/lightningmate/releases
 developer: opensourceminers.de
 website: https://opensourceminers.de
 dependencies:

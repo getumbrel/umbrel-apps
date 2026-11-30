@@ -1,8 +1,10 @@
 manifestVersion: 1.1
 id: synapse
+storage:
+  dataRoot: data
 category: social
 name: Synapse
-version: "1.159.0"
+version: "1.166.0"
 tagline: Matrix homeserver
 description: >-
   Synapse is an open source Matrix homeserver implementation, written and maintained by Element. Matrix is the open standard for secure and interoperable real time communications.
@@ -32,9 +34,9 @@ repo: https://github.com/element-hq/synapse
 support: https://github.com/element-hq/synapse/issues
 port: 8008
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
 path: ""
 defaultUsername: ""
 defaultPassword: ""
@@ -42,8 +44,15 @@ torOnly: false
 submitter: Umbrel
 submission: https://github.com/getumbrel/umbrel/commit/c9f0975e766e79d4bd6adf4255cd081f54d654cb
 releaseNotes: >-
-  This update improves media thumbnail generation for MPO images and falls back to static thumbnails when animations cannot be decoded.
+  ⚠️ If you manually enabled limit_profile_requests_to_users_who_share_rooms in homeserver.yaml, also enable require_auth_for_profile_requests before updating, or remove the shared-room restriction option. Synapse will no longer start with the shared-room restriction enabled without authenticated profile requests. The default Umbrel configuration is unaffected.
 
-  It also adds optional support for MSC4429 profile updates for legacy sync, fixes quarantined media replication when that stream is handled by a worker, and improves Docker log output when troubleshooting.
+  This update improves room synchronization, media downloads, and membership handling.
 
-  Full release notes can be found at https://github.com/element-hq/synapse/releases/tag/v1.159.0
+  - Fixes missing room memberships and device-list updates during synchronization.
+  - Fixes failed remote media downloads and prevents failed downloads and URL previews from leaving empty files behind.
+  - Fixes errors when leaving, inviting, banning, or kicking users in certain rooms.
+  - Allows guest access to MatrixRTC transport discovery.
+
+  If you manually configured LiveKit transports, add matching m.livekit entries alongside your existing livekit entries for compatibility with newer clients.
+
+  Full release notes can be found at https://github.com/element-hq/synapse/releases/tag/v1.166.0

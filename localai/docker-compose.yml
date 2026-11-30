@@ -7,7 +7,8 @@ services:
       APP_PORT: 8080
       PROXY_AUTH_WHITELIST: "/v1/*"
   api:
-    image: localai/localai:v4.9.0@sha256:d78cd113b2bc5892d7533c1356e9c9725bb90e86a075356a63730f3d681ce4d7
+    image: localai/localai:v5.1.0@sha256:cf1069ab42ac1b8ba24401ad1eb5f67d7072cda1757cb674419a3ffeae016616
+    restart: on-failure
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/readyz"]
       interval: 1m
@@ -17,6 +18,16 @@ services:
       - MODELS_PATH=/models
       - LOCALAI_BACKENDS_PATH=/backends
       - LOCALAI_EXTERNAL_BACKENDS=cpu-llama-cpp
+      # Keep existing generated images on the package bind mount after the upstream default moved.
+      - LOCALAI_GENERATED_CONTENT_PATH=/tmp/generated
+      - LOCALAI_DATA_DIRS=/models /backends /configuration /data /tmp/generated
+      # Honor the external HTTPS scheme forwarded by the Umbrel app gateway.
+      - LOCALAI_TRUSTED_PROXIES=${GATEWAY_IP}
+      # The image pins its backend capability to CPU; point the override file at a missing path so
+      # LocalAI detects the host GPU and offers matching CUDA/ROCm/SYCL backends in its gallery
+      - LOCALAI_FORCE_META_BACKEND_CAPABILITY_RUN_FILE=/nonexistent
+      # The image bakes a malformed NVIDIA_REQUIRE_CUDA that the NVIDIA container runtime rejects
+      - NVIDIA_DISABLE_REQUIRE=true
     volumes:
       - ${APP_DATA_DIR}/data/models:/models:cached
       - ${APP_DATA_DIR}/data/backends:/backends:cached

@@ -1,8 +1,36 @@
 manifestVersion: 1.1
 id: paperless
+storage:
+  dataRoot: data
+folderAccess:
+  - id: consume
+    name: Consume
+    note: >-
+      Drop files in this folder and Paperless-ngx adds them to your documents. By default it's inside the app's own storage. To add files from a scanner or another device, choose a folder in Home, on a drive or on a network share.
+    mounts:
+      - service: webserver
+        targetPath: /usr/src/paperless/consume
+  - id: export
+    name: Export
+    note: >-
+      Where Paperless-ngx saves a full copy of your documents when you run its document exporter. By default it's inside the app's own storage. Choose a folder in Home, on a drive or on a network share to open exports from another device.
+    mounts:
+      - service: webserver
+        targetPath: /usr/src/paperless/export
+environment:
+  - name: PAPERLESS_OCR_LANGUAGES
+    services:
+      - webserver
+    note: >-
+      Extra languages Paperless-ngx can read in your documents, separated by spaces, for example: ces tur chi-sim. English, German, French, Italian and Spanish are already included. Extra languages download each time the app starts. Keep a language here while Paperless-ngx's OCR settings use it.
+  - name: PAPERLESS_CONSUMER_POLLING
+    services:
+      - webserver
+    note: >-
+      Only needed if the Consume folder is on a network share, because Paperless-ngx can't notice new files there on its own. Enter how often to check for new files, in seconds, for example 60. Leave empty otherwise.
 category: files
 name: Paperless-ngx
-version: "3.0.5"
+version: "3.5.1"
 tagline: Transform your physical documents into a searchable online archive
 description: >-
   Paperless-ngx is a community-supported open-source document management system that transforms your physical documents into a searchable online archive so you can keep, well, less paper.
@@ -19,17 +47,20 @@ description: >-
 
   - Uses machine-learning to automatically add tags, correspondents and document types to your documents.
 
-  - Supports PDF documents, images, plain text files, Office documents (Word, Excel, Powerpoint, and LibreOffice equivalents)1 and more.
+  - Supports PDF documents, images, plain text files, Office documents (Word, Excel, PowerPoint, and LibreOffice equivalents) and more.
 
   - Paperless stores your documents plain on disk. Filenames and folders are managed by paperless and their format can be configured freely with different configurations assigned to different documents.
 releaseNotes: >-
-  Paperless-ngx 3.0.5 is a follow-up to the recent Paperless-ngx 3.0 major update. If you're updating from a pre-3.0 version, note that API v1 compatibility has been removed, legacy document/thumbnail encryption is no longer supported, and pre/post-consume scripts no longer receive positional arguments.
+  This update fixes background operations when audit logging is disabled and keeps your document selection after queuing a bulk edit. It also fixes and improves streaming answers when using AI chat.
 
 
-  If you're already on 3.0.x, this update fixes abbreviated relative-date search filters, edit dialog change detection, custom-field validation in bulk operations, AI suggestion caching, monetary decimal formatting, PDF viewer scaling, and born-digital PDF detection.
+  Paperless-ngx's consume and export folders now live in the app's own storage and are included in backups. Pending files in Home/paperless/consume move across automatically; earlier exports remain in Home/paperless/export. If a scanner or another device saves files to Home/paperless/consume, choose that folder as the Consume folder in the app's settings so it keeps working.
 
 
-  Full release notes can be found at https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.0.5
+  If you're updating from a pre-3.0 version, API v1 compatibility has been removed, legacy document/thumbnail encryption is no longer supported, and pre/post-consume scripts no longer receive positional arguments.
+
+
+  Full release notes can be found at https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.5.1
 backupIgnore:
   - data/redisdata/*
 developer: Paperless-ngx Community
@@ -39,9 +70,9 @@ repo: https://github.com/paperless-ngx/paperless-ngx
 support: https://github.com/paperless-ngx/paperless-ngx/discussions
 port: 2349
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
 path: ""
 defaultUsername: "admin"
 deterministicPassword: true

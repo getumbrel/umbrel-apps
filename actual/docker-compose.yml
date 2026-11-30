@@ -1,0 +1,14 @@
+version: '3.7'
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: actual_web_1
+      APP_PORT: 5006
+
+  web:
+    user: 1000:1000
+    image: ghcr.io/actualbudget/actual:26.11.0@sha256:06cf186569cf58d93e12659ff1a517b65b5b0ebee7050a3991d4bd8a1d398da6
+    restart: on-failure
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
