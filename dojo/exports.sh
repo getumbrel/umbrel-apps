@@ -6,11 +6,10 @@
 # Dojo itself knows exactly two networks: keys.index.js reduces COMMON_BTC_NETWORK
 # to "testnet" or "bitcoin", and lib/bitcoin/network.js then picks bitcoinjs-lib's
 # testnet or mainnet parameters. testnet3, testnet4 and signet all share testnet's
-# address encoding, so all three work under Dojo's "testnet" -- but they are
-# different chains, and their indexed data must never be mixed. So:
+# address encoding, so all three work under Dojo's "testnet". So:
 #
 #   APP_DOJO_BTC_NETWORK  what Dojo, nginx and the Connect page see: mainnet|testnet
-#   APP_DOJO_CHAIN        the real chain, which keys the on-disk data
+#   APP_DOJO_CHAIN        the real chain, for the Connect page and explorer path
 #
 # regtest is the one we genuinely cannot serve: it uses bcrt1 addresses, and
 # bitcoinjs-lib's testnet parameters would derive the wrong ones.
@@ -79,11 +78,6 @@ export APP_DOJO_HIDDEN_SERVICE="$(cat "${dojo_hidden_service_file}" 2>/dev/null 
 # context app_entropy_identifier names the app being started, not Dojo -- so a
 # dependent would read a different API key, admin key and database passwords
 # from the ones Dojo is really using.
-#
-# The format is umbreld's own ("app-<id>-seed"), so when Dojo itself starts
-# this resolves to exactly what app_entropy_identifier did: every existing
-# install keeps the keys its wallets were paired with and the passwords its
-# database was created with. umbrel/testing/exports-test.sh checks both.
 dojo_entropy_identifier="app-${EXPORTS_APP_ID}-seed"
 export APP_DOJO_NODE_API_KEY="$(derive_entropy "${dojo_entropy_identifier}-node-api-key")"
 export APP_DOJO_NODE_ADMIN_KEY="$(derive_entropy "${dojo_entropy_identifier}-node-admin-key")"
@@ -94,9 +88,9 @@ export APP_DOJO_MYSQL_ROOT_PASSWORD="$(derive_entropy "${dojo_entropy_identifier
 # The electrs dependency can be satisfied by Umbrel's electrs app or by any app
 # that implements it. Fulcrum serves batched Electrum requests and Dojo imports
 # and rescans are much faster with them; romanz/electrs does not, and asking it
-# for batches breaks the import. Both export APP_ELECTRS_NODE_IP/PORT, so the
-# presence of Fulcrum's own exports is what tells them apart.
-if [ -n "${APP_FULCRUM_NODE_IP-}" ]; then
+# for batches breaks the import. Both export APP_ELECTRS_NODE_IP, and both can
+# be sourced at once (Mempool may use the other one), so compare addresses.
+if [ -n "${APP_FULCRUM_NODE_IP-}" ] && [ "${APP_ELECTRS_NODE_IP-}" = "${APP_FULCRUM_NODE_IP}" ]; then
 	export APP_DOJO_INDEXER_BATCH_SUPPORT="active"
 else
 	export APP_DOJO_INDEXER_BATCH_SUPPORT="inactive"

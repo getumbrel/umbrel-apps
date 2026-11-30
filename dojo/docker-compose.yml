@@ -31,28 +31,20 @@ services:
     init: true
     restart: on-failure
     user: "1000:1000"
-    # Dojo reads its own onion address from /var/lib/tor/hsv3dojo/hostname at
-    # import time and uses it to build the auth47 callback URL. Give Tor a
-    # bounded chance to publish it on a first install so auth47 is live
-    # straight away; Dojo starts fine without it either way.
-    # The second wait is for Soroban's own onion, and only when the user has
+    # The wait is for Soroban's own onion, and only when the user has
     # turned announcing on. keys/index.js reads that hostname at import time,
     # and Soroban writes it only after its Tor has bootstrapped -- tens of
     # seconds after this container starts. Without the wait the read loses the
     # race on every cold start. `$$` is compose's escape for a literal `$`, so
     # SOROBAN_ANNOUNCE is expanded by the container's shell, not by compose.
-    command: sh -c 'n=0; while [ ! -f /var/lib/tor/hsv3dojo/hostname ] && [ $$n -lt 60 ]; do n=$$((n+1)); sleep 2; done; if [ "$$SOROBAN_ANNOUNCE" = "on" ]; then n=0; while [ ! -f /var/lib/tor/hsv3soroban/hostname ] && [ $$n -lt 90 ]; do n=$$((n+1)); sleep 2; done; fi; exec /home/node/app/wait-for-it.sh dojo_db_1:3306 --timeout=720 --strict -- /home/node/app/restart.sh'
+    command: sh -c 'if [ "$$SOROBAN_ANNOUNCE" = "on" ]; then n=0; while [ ! -f /var/lib/tor/hsv3soroban/hostname ] && [ $$n -lt 90 ]; do n=$$((n+1)); sleep 2; done; fi; exec /home/node/app/wait-for-it.sh dojo_db_1:3306 --timeout=720 --strict -- /home/node/app/restart.sh'
     depends_on:
       db:
         condition: service_healthy
     volumes:
-      # Dojo expects its own hidden service here. The path is fixed because the
-      # app id is fixed; hooks/pre-start creates it so Docker cannot make it
-      # root-owned and lock Tor out of it.
-      - ${TOR_DATA_DIR}/app-dojo-api:/var/lib/tor/hsv3dojo:ro
-      # Mempool's onion, for the pairing payload's explorer. A directory, not
-      # the file: hooks/pre-start only writes hostname once Mempool has
-      # published, and an absent file is what tells Dojo there is no explorer.
+      # Dojo reads its own onion and its explorer's from hostname files, which
+      # hooks/pre-start writes.
+      - ${APP_DATA_DIR}/data/tor:/var/lib/tor/hsv3dojo:ro
       - ${APP_DATA_DIR}/data/explorer:/var/lib/tor/hsv3explorer:ro
       # Soroban's own onion, for when announcing is on. Soroban writes it to
       # /home/soroban/data/hostname (SOROBAN_ONION_FILE), which is this same
@@ -93,15 +85,9 @@ services:
       INDEXER_PROTOCOL: tcp
       INDEXER_BATCH_SUPPORT: ${APP_DOJO_INDEXER_BATCH_SUPPORT}
 
-      # EXPLORER -- Umbrel's Mempool app, whose onion goes into the pairing
-      # payload so a paired wallet can open transactions in your own explorer
-      # rather than a public one.
-      #
-      # Dojo builds the explorer URL only from the hostname file below; there is
-      # no environment variable for it. hooks/pre-start writes that file from
-      # Mempool's exported onion, and leaves it absent until the onion exists --
-      # the read is wrapped in try/catch, so absent means "no explorer" rather
-      # than a broken http:// URL.
+      # EXPLORER -- the onion in /var/lib/tor/hsv3explorer/hostname goes into
+      # the pairing payload, so paired wallets open transactions in Mempool.
+      # Dojo has no environment variable for it.
       EXPLORER_INSTALL: "on"
       EXPLORER_TYPE: mempool_space
 
@@ -194,11 +180,8 @@ services:
       NODE_PANDOTX_PROCESS: "off"
       SOROBAN_ANNOUNCE: "off"
     volumes:
-      # Same mount the node container takes. DOJO_HIDDEN_SERVICE above is
-      # resolved by exports.sh before any container exists, so on a first
-      # install it is always notyetset.onion; reading the file here, and
-      # serving it at /onion, is what gets the real address onto the page.
-      - ${TOR_DATA_DIR}/app-dojo-api:/var/lib/tor/hsv3dojo:ro
+      # Same onion file the node container reads, served at /onion.
+      - ${APP_DATA_DIR}/data/tor:/var/lib/tor/hsv3dojo:ro
     ports:
       # The Dojo API, for wallets on the same network. The Connect UI on 8081
       # is not published here -- Umbrel's app_proxy fronts it, so it stays
