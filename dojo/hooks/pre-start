@@ -4,8 +4,13 @@ set -euo pipefail
 DATA_DIR="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
 
 # Dojo takes its block explorer from a hostname file. Use the user's own
-# Mempool onion when it exists, otherwise mempool.space's (see exports.sh).
-printf '%s\n' "${APP_MEMPOOL_HIDDEN_SERVICE:-${APP_DOJO_PUBLIC_EXPLORER}}" > "${DATA_DIR}/explorer/hostname"
+# Mempool onion while Tor remote access is on, otherwise mempool.space's (see
+# exports.sh). umbrelOS keeps Mempool's onion file after Tor is turned off.
+EXPLORER="${APP_DOJO_PUBLIC_EXPLORER}"
+if [[ "${REMOTE_TOR_ACCESS:-false}" == "true" ]] && [[ -n "${APP_MEMPOOL_HIDDEN_SERVICE:-}" ]]; then
+	EXPLORER="${APP_MEMPOOL_HIDDEN_SERVICE}"
+fi
+printf '%s\n' "${EXPLORER}" > "${DATA_DIR}/explorer/hostname"
 chown 1000:1000 "${DATA_DIR}/explorer/hostname"
 
 # Dojo also reads its own onion address from a file when it starts, so bring up
@@ -25,5 +30,6 @@ fi
 if [[ -f "${HIDDEN_SERVICE_FILE}" ]]; then
 	install -o 1000 -g 1000 -m 644 "${HIDDEN_SERVICE_FILE}" "${DATA_DIR}/tor/hostname"
 else
+	rm -f "${DATA_DIR}/tor/hostname"
 	echo "App: ${APP_ID} - Hidden service file wasn't created"
 fi
