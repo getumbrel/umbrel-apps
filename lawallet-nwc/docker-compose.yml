@@ -12,7 +12,7 @@ services:
       PROXY_AUTH_WHITELIST: "/.well-known/lnurlp/*,/.well-known/nostr.json,/.well-known/lawallet.json,/api/lud16/*,/api/cards/*"
 
   web:
-    image: masize/lawallet-nwc:2.10.1@sha256:5c5ccc46f0c739f6e9650f00363e40eaaa765252fd3259387e67fe203fd3d161
+    image: masize/lawallet-nwc:2.11.0@sha256:1e5e718f02d7f506946fdeef9d2afb666eb1fc1803fea94c02d3daab84ab36f4
     environment:
       NODE_ENV: production
       PORT: 2288
@@ -34,6 +34,10 @@ services:
       # Encrypts server-custodied Nostr keys created during passkey signup.
       # Without it the passkey signup path stays disabled.
       KEY_VAULT_SECRET: "${APP_SEED}-key-vault-v1"
+      # Nostr (NIP-98) sign-in is pinned to the public endpoint once one is set
+      # in the setup wizard. This also accepts LAN addresses (umbrel.local:2288,
+      # 192.168.x.x) so the app keeps working when opened locally.
+      NIP98_ALLOW_LAN_ORIGINS: "true"
     depends_on:
       postgres:
         condition: service_healthy
@@ -48,7 +52,7 @@ services:
       start_period: 90s
 
   listener:
-    image: masize/lawallet-nwc-listener:2.10.1@sha256:2eabc16fb4ddc2eb908f2df49af3a5de5ab93f4cc40f5cb3371fe83f1b7a4959
+    image: masize/lawallet-nwc-listener:2.11.0@sha256:e02193e5643b634ddae38e51285eb8aacea8202e4f856cf9fce04a293eb77134
     environment:
       DATABASE_URL: "postgresql://lawallet:${APP_PASSWORD}@lawallet-nwc_postgres_1:5432/lawallet"
       LISTENER_PORT: 4100
