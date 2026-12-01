@@ -1,195 +1,63 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="${APP_DATA_DIR:-$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")}"
-DATA_DIR="${APP_DATA_ROOT:-${APP_DIR}/data}"
-UMBREL_ROOT="${UMBREL_ROOT:-$(readlink -f "${APP_DIR}/../..")}"
-APP_ID="${APP_ID:-mastodon}"
-
-ADMIN_EMAIL="umbrel@umbrel.local"
+APP_DIR="$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")"
 ENV_FILE="${APP_DIR}/mastodon.env"
 NGINX_CONFIG_FILE="${APP_DIR}/nginx.conf"
-# Holds the domain Mastodon was first set up with
-INIT_SENTINEL="${DATA_DIR}/.mastodon_initialized"
 MASTODON_IMAGE="ghcr.io/mastodon/mastodon:v4.7.6@sha256:8d46d6d8ac86f16f00a8944e3ba8cd8d1e3de23b33a59354c751e071b58e18a9"
 
-mkdir -p \
-  "${DATA_DIR}/system" \
-  "${DATA_DIR}/db" \
-  "${DATA_DIR}/redis"
+# Mastodon runs as user 991 and saves uploads here
+chown 991:991 "${APP_DIR}/data/system"
 
-touch "${ENV_FILE}"
-chmod 600 "${ENV_FILE}"
+# LOCAL_DOMAIN and WEB_DOMAIN are app settings, which only reach the containers
+compose_config="$("${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" config --format json)"
+local_domain="$(jq -r '.services.web.environment.LOCAL_DOMAIN // empty' <<< "${compose_config}")"
+web_domain="$(jq -r '.services.web.environment.WEB_DOMAIN // empty' <<< "${compose_config}")"
+local_domain="${local_domain,,}"
+web_domain="${web_domain,,}"
+web_domain="${web_domain:-${local_domain}}"
 
-if [[ "$(id -u)" -eq 0 ]]; then
-  chown -R 991:991 "${DATA_DIR}/system" 2>/dev/null || true
-  chown -R 1000:1000 \
-    "${DATA_DIR}/db" \
-    "${DATA_DIR}/redis" 2>/dev/null || true
+# Web push keys are a key pair, so unlike the secrets in exports.sh they
+# can't be derived. Generate them once and keep them.
+vapid_keys="$(grep '^VAPID_' "${ENV_FILE}" 2>/dev/null || true)"
+if [[ "$(grep -c . <<< "${vapid_keys}")" != 2 ]]; then
+  vapid_keys="$(docker run --rm --entrypoint bundle "${MASTODON_IMAGE}" exec ruby -rwebpush \
+    -e 'k = Webpush.generate_key; puts "VAPID_PRIVATE_KEY=#{k.private_key}", "VAPID_PUBLIC_KEY=#{k.public_key}"')" || vapid_keys=""
 fi
 
-has_umbrel_helper() {
-  [[ -x "${UMBREL_ROOT}/scripts/app" ]]
-}
-
-app_compose() {
-  "${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" "$@"
-}
-
-has_var() {
-  local key="${1}"
-  grep -q "^${key}=" "${ENV_FILE}"
-}
-
-get_var() {
-  local key="${1}"
-  awk -v key="${key}" '
-    $0 ~ "^" key "=" {
-      value = substr($0, length(key) + 2)
-    }
-    END {
-      print value
-    }
-  ' "${ENV_FILE}"
-}
-
-set_var() {
-  local key="${1}"
-  local value="${2}"
-  local tmp_file
-  tmp_file="$(mktemp "${ENV_FILE}.XXXXXX")"
-
-  awk -v key="${key}" -v value="${value}" '
-    $0 ~ "^" key "=" {
-      next
-    }
-    { print }
-    END {
-      print key "=" value
-    }
-  ' "${ENV_FILE}" > "${tmp_file}"
-
-  chmod 600 "${tmp_file}"
-  mv "${tmp_file}" "${ENV_FILE}"
-}
-
-ensure_present() {
-  local key="${1}"
-  local value="${2}"
-
-  if ! has_var "${key}"; then
-    set_var "${key}" "${value}"
-  fi
-}
-
-ensure_nonempty() {
-  local key="${1}"
-  local value="${2}"
-
-  if [[ -z "$(get_var "${key}")" ]]; then
-    set_var "${key}" "${value}"
-  fi
-}
-
-random_hex() {
-  openssl rand -hex 64
-}
-
-random_b64() {
-  openssl rand -base64 32 | tr -d "\n"
-}
-
-random_password() {
-  openssl rand -hex 32
-}
-
-generate_vapid_keys() {
-  docker run --rm --entrypoint bundle "${MASTODON_IMAGE}" exec ruby \
-    -rwebpush \
-    -e 'v = Webpush.generate_key; puts "VAPID_PRIVATE_KEY=#{v.private_key}"; puts "VAPID_PUBLIC_KEY=#{v.public_key}"'
-}
-
-# A public host name such as social.example.com, without a scheme, port or path
-is_public_domain() {
-  local value="${1,,}"
-
-  [[ "${value}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || return 1
-  case "${value}" in
-    "${DEVICE_DOMAIN_NAME:-umbrel.local}"|*.local|*.localhost|*.internal|*.lan|*.home.arpa)
-      return 1
-      ;;
-  esac
-  [[ ! "${value}" =~ ^[0-9.]+$ ]]
-}
-
-# LOCAL_DOMAIN and WEB_DOMAIN are set in the app's settings in Umbrel, which
-# only reach the containers. Read the values Mastodon will actually get.
-COMPOSE_CONFIG="{}"
-if has_umbrel_helper; then
-  COMPOSE_CONFIG="$(app_compose config --format json 2>/dev/null)" || COMPOSE_CONFIG="{}"
+# Mastodon's default sender is notifications@localhost. The app setting overrides this.
+smtp_from=""
+if [[ -n "${local_domain}" ]]; then
+  smtp_from="SMTP_FROM_ADDRESS=notifications@${local_domain}"
 fi
 
-web_env() {
-  jq -r --arg key "${1}" '.services.web.environment[$key] // empty' <<< "${COMPOSE_CONFIG}"
-}
+tmp_file="$(mktemp "${ENV_FILE}.XXXXXX")"
+printf '%s\n' "${vapid_keys}" "${smtp_from}" > "${tmp_file}"
+chmod 600 "${tmp_file}"
+mv "${tmp_file}" "${ENV_FILE}"
 
-LOCAL_DOMAIN_VALUE="$(web_env LOCAL_DOMAIN)"
-WEB_DOMAIN_VALUE="$(web_env WEB_DOMAIN)"
-WEB_DOMAIN_VALUE="${WEB_DOMAIN_VALUE:-${LOCAL_DOMAIN_VALUE}}"
-INITIALIZED_DOMAIN=""
-if [[ -f "${INIT_SENTINEL}" ]]; then
-  INITIALIZED_DOMAIN="$(head -n 1 "${INIT_SENTINEL}")"
-fi
-
-ensure_present RAILS_ENV production
-ensure_present NODE_ENV production
-ensure_present RAILS_SERVE_STATIC_FILES true
-ensure_present BIND 0.0.0.0
-ensure_present TRUSTED_PROXY_IP "127.0.0.1/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
-
-ensure_present DB_HOST db
-ensure_present DB_PORT 5432
-ensure_present DB_NAME mastodon_production
-ensure_present DB_USER mastodon
-ensure_nonempty DB_PASS "$(random_password)"
-set_var POSTGRES_PASSWORD "$(get_var DB_PASS)"
-
-ensure_present REDIS_HOST redis
-ensure_present REDIS_PORT 6379
-ensure_nonempty REDIS_PASSWORD "$(random_password)"
-
-ensure_nonempty SECRET_KEY_BASE "$(random_hex)"
-ensure_nonempty OTP_SECRET "$(random_hex)"
-ensure_nonempty ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY "$(random_b64)"
-ensure_nonempty ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT "$(random_b64)"
-ensure_nonempty ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY "$(random_b64)"
-
-ensure_present ES_ENABLED false
-ensure_present SINGLE_USER_MODE false
-
-write_setup_page() {
-  local message="${1}"
-
-  cat > "${NGINX_CONFIG_FILE}" <<NGINX
+# Until a public domain is set, show how to set one instead of Mastodon
+if [[ ! "${local_domain}" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ || ! "${web_domain}" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ || "${local_domain}" == *.local ]]; then
+  cat > "${NGINX_CONFIG_FILE}" <<'NGINX'
 server {
   listen 80 default_server;
-  server_name _;
-
-  default_type text/html;
 
   location / {
+    default_type text/html;
     add_header Cache-Control "no-store" always;
-    return 200 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Set up Mastodon</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#191b22;color:#d9e1e8;display:flex;min-height:100vh;align-items:center;justify-content:center}main{max-width:560px;padding:32px 24px;line-height:1.55}h1{color:#fff;font-size:24px;margin:0 0 16px}li{margin:8px 0}code{background:#282c37;padding:2px 6px;border-radius:4px}</style></head><body><main><h1>Mastodon needs a public domain</h1><p>${message}</p><ol><li>Make a domain, such as <code>social.example.com</code>, reach this app over HTTPS, for example with the Cloudflare Tunnel app.</li><li>In Umbrel, open the settings for Mastodon and set <code>LOCAL_DOMAIN</code> to that domain, without https://.</li><li>Mastodon restarts and sets itself up, which can take a few minutes. Then open your domain and sign in with the email and password shown in Umbrel.</li></ol><p>The domain becomes part of every username on your server and cannot be changed later.</p></main></body></html>';
+    return 200 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Set up Mastodon</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#191b22;color:#d9e1e8;display:flex;min-height:100vh;align-items:center;justify-content:center}main{max-width:560px;padding:32px 24px;line-height:1.55}h1{color:#fff;font-size:24px;margin:0 0 16px}li{margin:8px 0}code{background:#282c37;padding:2px 6px;border-radius:4px}</style></head><body><main><h1>Mastodon needs a public domain</h1><ol><li>Make a domain, such as <code>social.example.com</code>, reach this app over HTTPS, for example with the Cloudflare Tunnel app.</li><li>In Umbrel, open the settings for Mastodon and set <code>LOCAL_DOMAIN</code> to that domain, without https://.</li><li>Mastodon restarts, which can take a few minutes. Then open your domain and sign in with the email and password shown in Umbrel.</li></ol><p>The domain becomes part of every username on your server and cannot be changed later.</p></main></body></html>';
   }
 }
 NGINX
-}
+  exit 0
+fi
 
-write_proxy_config() {
-  local server_names="${1}"
-  local web_domain="${2}"
+server_names="${local_domain}"
+if [[ "${web_domain}" != "${local_domain}" ]]; then
+  server_names="${local_domain} ${web_domain}"
+fi
 
-  cat > "${NGINX_CONFIG_FILE}" <<NGINX
+cat > "${NGINX_CONFIG_FILE}" <<NGINX
 # Long domains, such as tunnel host names, need a bigger bucket
 server_names_hash_bucket_size 128;
 
@@ -197,7 +65,6 @@ server_names_hash_bucket_size 128;
 # the Umbrel home screen link, to the public site.
 server {
   listen 80 default_server;
-  server_name _;
 
   location / {
     return 302 https://${web_domain}\$request_uri;
@@ -211,109 +78,23 @@ server {
   client_max_body_size 99m;
 
   proxy_redirect off;
+  proxy_http_version 1.1;
+  proxy_set_header Host \$host;
+  proxy_set_header X-Real-IP \$remote_addr;
+  proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Host \$host;
+  # The tunnel or proxy in front serves the public domain over HTTPS
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_set_header Upgrade \$http_upgrade;
+  proxy_set_header Connection "upgrade";
 
   location /api/v1/streaming {
     proxy_pass http://streaming:4000;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Real-IP \$remote_addr;
-    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Host \$host;
-    # The public domain is served over HTTPS by the tunnel or proxy in front
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header Upgrade \$http_upgrade;
-    proxy_set_header Connection "upgrade";
     proxy_buffering off;
   }
 
   location / {
     proxy_pass http://web:3000;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Real-IP \$remote_addr;
-    proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Host \$host;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header Upgrade \$http_upgrade;
-    proxy_set_header Connection "upgrade";
   }
 }
 NGINX
-}
-
-not_ready() {
-  set_var MASTODON_SETUP_READY false
-  write_setup_page "${1}"
-  chmod 644 "${NGINX_CONFIG_FILE}"
-  echo "mastodon: ${1}"
-  exit 0
-}
-
-if [[ -z "${LOCAL_DOMAIN_VALUE}" ]]; then
-  not_ready "Set LOCAL_DOMAIN in the app settings to finish setting up Mastodon."
-fi
-if ! is_public_domain "${LOCAL_DOMAIN_VALUE}" || ! is_public_domain "${WEB_DOMAIN_VALUE}"; then
-  not_ready "LOCAL_DOMAIN and WEB_DOMAIN must be public domain names, such as social.example.com, without https:// or a port."
-fi
-if [[ -n "${INITIALIZED_DOMAIN}" && "${INITIALIZED_DOMAIN}" != "${LOCAL_DOMAIN_VALUE,,}" ]]; then
-  not_ready "This server was set up as ${INITIALIZED_DOMAIN}, and its domain cannot be changed. Set LOCAL_DOMAIN back to ${INITIALIZED_DOMAIN} in the app settings."
-fi
-
-SERVER_NAMES="${LOCAL_DOMAIN_VALUE,,}"
-if [[ "${WEB_DOMAIN_VALUE,,}" != "${LOCAL_DOMAIN_VALUE,,}" ]]; then
-  SERVER_NAMES="${SERVER_NAMES} ${WEB_DOMAIN_VALUE,,}"
-fi
-write_proxy_config "${SERVER_NAMES}" "${WEB_DOMAIN_VALUE,,}"
-chmod 644 "${NGINX_CONFIG_FILE}"
-
-set_var MASTODON_SETUP_READY true
-set_var SMTP_FROM_ADDRESS "notifications@${LOCAL_DOMAIN_VALUE,,}"
-
-if [[ -z "$(get_var VAPID_PRIVATE_KEY)" || -z "$(get_var VAPID_PUBLIC_KEY)" ]]; then
-  VAPID_KEYS="$(generate_vapid_keys)" || VAPID_KEYS=""
-  VAPID_PRIVATE_KEY="$(printf "%s\n" "${VAPID_KEYS}" | sed -n 's/^VAPID_PRIVATE_KEY=//p' | head -n 1)"
-  VAPID_PUBLIC_KEY="$(printf "%s\n" "${VAPID_KEYS}" | sed -n 's/^VAPID_PUBLIC_KEY=//p' | head -n 1)"
-  if [[ -n "${VAPID_PRIVATE_KEY}" && -n "${VAPID_PUBLIC_KEY}" ]]; then
-    set_var VAPID_PRIVATE_KEY "${VAPID_PRIVATE_KEY}"
-    set_var VAPID_PUBLIC_KEY "${VAPID_PUBLIC_KEY}"
-  else
-    echo "mastodon: could not generate web push keys, will retry on the next start."
-  fi
-fi
-
-if [[ -n "${INITIALIZED_DOMAIN}" ]]; then
-  echo "mastodon: already initialized, preserving existing configuration."
-  exit 0
-fi
-
-if ! has_umbrel_helper; then
-  echo "mastodon: Umbrel app helper not found, skipping first-run bootstrap in this environment."
-  exit 0
-fi
-
-echo "mastodon: starting database and redis for first-run bootstrap."
-app_compose up -d --wait --wait-timeout 180 db redis
-
-echo "mastodon: preparing database."
-app_compose run --rm --no-deps web bundle exec rails db:prepare
-
-echo "mastodon: creating Umbrel owner account."
-app_compose run --rm --no-deps web \
-  bin/tootctl accounts create umbrel \
-    --email "${ADMIN_EMAIL}" \
-    --confirmed \
-    --approve \
-    --role Owner || true
-
-# umbrelOS splits these arguments on spaces, so the Ruby below has none
-if [[ -n "${APP_PASSWORD:-}" ]]; then
-  app_compose run --rm --no-deps -e ADMIN_PASSWORD="${APP_PASSWORD}" web \
-    bin/rails runner "User.find_by!(email:\"${ADMIN_EMAIL}\").update!(password:ENV.fetch(\"ADMIN_PASSWORD\"))"
-else
-  echo "mastodon: APP_PASSWORD is not set, leaving the generated account password unchanged."
-fi
-
-echo "${LOCAL_DOMAIN_VALUE,,}" > "${INIT_SENTINEL}"
-
-echo "mastodon: bootstrap finished, stopping helper services for a clean app start."
-app_compose stop
