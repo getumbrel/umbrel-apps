@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")"
+ENV_FILE="${APP_DIR}/mastodon.env"
+NGINX_CONFIG_FILE="${APP_DIR}/nginx.conf"
+MASTODON_IMAGE="ghcr.io/mastodon/mastodon:v4.7.6@sha256:8d46d6d8ac86f16f00a8944e3ba8cd8d1e3de23b33a59354c751e071b58e18a9"
+
+# Mastodon runs as user 991 and saves uploads here
+chown 991:991 "${APP_DIR}/data/system"
+
+# LOCAL_DOMAIN and WEB_DOMAIN are app settings, which only reach the containers
+compose_config="$("${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" config --format json)"
+local_domain="$(jq -r '.services.web.environment.LOCAL_DOMAIN // empty' <<< "${compose_config}")"
+web_domain="$(jq -r '.services.web.environment.WEB_DOMAIN // empty' <<< "${compose_config}")"
+local_domain="${local_domain,,}"
+web_domain="${web_domain,,}"
+web_domain="${web_domain:-${local_domain}}"
+
+# Web push keys are a key pair, so unlike the secrets in exports.sh they
+# can't be derived. Generate them once and keep them.
+vapid_keys="$(grep '^VAPID_' "${ENV_FILE}" 2>/dev/null || true)"
+if [[ "$(grep -c . <<< "${vapid_keys}")" != 2 ]]; then
+  vapid_keys="$(docker run --rm --entrypoint bundle "${MASTODON_IMAGE}" exec ruby -rwebpush \
+    -e 'k = Webpush.generate_key; puts "VAPID_PRIVATE_KEY=#{k.private_key}", "VAPID_PUBLIC_KEY=#{k.public_key}"')" || vapid_keys=""
+fi
+
+# Mastodon's default sender is notifications@localhost. The app setting overrides this.
+smtp_from=""
+if [[ -n "${local_domain}" ]]; then
+  smtp_from="SMTP_FROM_ADDRESS=notifications@${local_domain}"
+fi
+
+tmp_file="$(mktemp "${ENV_FILE}.XXXXXX")"
+printf '%s\n' "${vapid_keys}" "${smtp_from}" > "${tmp_file}"
+chmod 600 "${tmp_file}"
+mv "${tmp_file}" "${ENV_FILE}"
+
+# Until a public domain is set, show how to set one instead of Mastodon
+if [[ ! "${local_domain}" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ || ! "${web_domain}" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ || "${local_domain}" == *.local ]]; then
+  cat > "${NGINX_CONFIG_FILE}" <<'NGINX'
+server {
+  listen 80 default_server;
+
+  location / {
+    default_type text/html;
+    add_header Cache-Control "no-store" always;
+    return 200 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Set up Mastodon</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#191b22;color:#d9e1e8;display:flex;min-height:100vh;align-items:center;justify-content:center}main{max-width:560px;padding:32px 24px;line-height:1.55}h1{color:#fff;font-size:24px;margin:0 0 16px}li{margin:8px 0}code{background:#282c37;padding:2px 6px;border-radius:4px}</style></head><body><main><h1>Mastodon needs a public domain</h1><ol><li>Make a domain, such as <code>social.example.com</code>, reach this app over HTTPS, for example with the Cloudflare Tunnel app.</li><li>In Umbrel, open the settings for Mastodon and set <code>LOCAL_DOMAIN</code> to that domain, without https://.</li><li>Mastodon restarts, which can take a few minutes. Then open your domain and sign in with the email and password shown in Umbrel.</li></ol><p>The domain becomes part of every username on your server and cannot be changed later.</p></main></body></html>';
+  }
+}
+NGINX
+  exit 0
+fi
+
+server_names="${local_domain}"
+if [[ "${web_domain}" != "${local_domain}" ]]; then
+  server_names="${local_domain} ${web_domain}"
+fi
+
+cat > "${NGINX_CONFIG_FILE}" <<NGINX
+# Long domains, such as tunnel host names, need a bigger bucket
+server_names_hash_bucket_size 128;
+
+# Mastodon only answers on its own domains. Send other addresses, such as
+# the Umbrel home screen link, to the public site.
+server {
+  listen 80 default_server;
+
+  location / {
+    return 302 https://${web_domain}\$request_uri;
+  }
+}
+
+server {
+  listen 80;
+  server_name ${server_names};
+
+  client_max_body_size 99m;
+
+  proxy_redirect off;
+  proxy_http_version 1.1;
+  proxy_set_header Host \$host;
+  proxy_set_header X-Real-IP \$remote_addr;
+  proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Host \$host;
+  # The tunnel or proxy in front serves the public domain over HTTPS
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_set_header Upgrade \$http_upgrade;
+  proxy_set_header Connection "upgrade";
+
+  location /api/v1/streaming {
+    proxy_pass http://streaming:4000;
+    proxy_buffering off;
+  }
+
+  location / {
+    proxy_pass http://web:3000;
+  }
+}
+NGINX
