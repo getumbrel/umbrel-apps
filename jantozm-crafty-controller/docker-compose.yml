@@ -1,0 +1,43 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: jantozm-crafty-controller_web_1
+      APP_PORT: 8080
+
+  # Crafty's web UI only serves HTTPS with a self-signed certificate, which
+  # app_proxy cannot route. This sidecar terminates Crafty's TLS internally
+  # and serves plain HTTP to app_proxy; HTTP is never exposed off-device.
+  web:
+    image: nginx:1.30.5-alpine@sha256:615b06367e419b29d378b4abc498563db191380469007e5b0153f4387470bff4
+    user: "1000:1000"
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    restart: on-failure
+    depends_on:
+      - crafty
+    volumes:
+      - ${APP_DATA_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
+
+  crafty:
+    # Official image, also published at registry.gitlab.com/crafty-controller/crafty-4:4.11.0
+    # with the same digest.
+    image: arcadiatechnology/crafty-4:4.11.0@sha256:7b6e87514259549647e15ceeaf73d238792e6d77e2c79fc744d5badc8d6e997c
+    restart: on-failure
+    stop_grace_period: 2m
+    environment:
+      TZ: Etc/UTC
+    ports:
+      # Java Edition server ports; Crafty's server wizard defaults to 25565.
+      - "25500-25600:25500-25600/tcp"
+      # Bedrock Edition server port.
+      - "19132:19132/udp"
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/crafty/app/config
+      - ${APP_DATA_DIR}/data/servers:/crafty/servers
+      - ${APP_DATA_DIR}/data/backups:/crafty/backups
+      - ${APP_DATA_DIR}/data/logs:/crafty/logs
+      - ${APP_DATA_DIR}/data/import:/crafty/import
+      # Seeds the first-run admin password; Crafty only reads this file when
+      # its database does not exist yet.
+      - ${APP_DATA_DIR}/default.json:/crafty/app/config/default.json
