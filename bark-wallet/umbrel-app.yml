@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: Bark Wallet
-version: "0.12.0"
+version: "0.12.0-patch.1"
 tagline: One wallet for Lightning, Ark, and on-chain
 description: >-
   Send and receive bitcoin across Lightning, Ark, and on-chain from a single, simple wallet. Bark Wallet is self-custodial with no channels to open or liquidity to manage. Just install the wallet and start making payments.
@@ -28,19 +28,20 @@ description: >-
 
   Proudly open source, built as a reference implementation for developers. Fork the code and ship your own.
 releaseNotes: >-
-  This update brings Bark 0.9.0 and makes Lightning sends more reliable.
+  ⚠️ This is a security update. Bark Wallet now asks for a password when you open it.
 
 
-  - Lightning sends now only show as sent once the payment settles, and failed payments show an error instead of closing as sent
-
-  - Lightning payments still in progress after a minute close as in progress and report their outcome once they complete
-
-  - New boards expire sooner by default: 3 days on mainnet, capped at the Ark server's VTXO lifetime
-
-  - Updated the Bark wallet daemon to version 0.9.0
+  You can find your password by right-clicking the Bark Wallet icon on your Umbrel home screen and selecting "Show default credentials".
 
 
-  Full release notes can be found at https://gitlab.com/ark-bitcoin/bark-web/-/releases/v0.12.0
+  - Fixed an issue where other apps installed on the same Umbrel could access the wallet without authentication, including viewing the recovery phrase and sending funds
+
+  - The wallet now requires a password that is unique to your Umbrel, in addition to your Umbrel login
+
+
+  If you have installed apps you do not fully trust alongside Bark Wallet, consider moving your funds to a new wallet with a new recovery phrase.
+
+  Thanks to Gleb Lizunov for reporting this security issue.
 developer: Second
 website: https://second.tech
 dependencies: []
@@ -56,5 +57,6 @@ gallery:
 path: ""
 defaultUsername: ""
 defaultPassword: ""
+deterministicPassword: true
 submitter: Second
 submission: https://github.com/getumbrel/umbrel-apps/pull/5735
