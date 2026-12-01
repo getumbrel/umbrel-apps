@@ -1,0 +1,17 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: reaparr_server_1
+      APP_PORT: 7000
+
+  server:
+    image: reaparr/reaparr:0.40.0@sha256:58dde1ccabf135abbfe0e15bcda952f32921669891cd8fce30350091c2146c37
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/Config
+      - ${APP_DATA_DIR}/data/downloads:/Downloads
+      - ${UMBREL_ROOT}/data/storage/downloads/reaparr/movies:/Movies
+      - ${UMBREL_ROOT}/data/storage/downloads/reaparr/tv:/TvShows
+    restart: on-failure
