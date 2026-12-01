@@ -8,16 +8,18 @@ services:
       APP_PORT: 80
 
   app:
-    image: akaunting/akaunting:3.1.21@sha256:918bbc77981e5b96ab6aa6838491cfa7c98cb4ee7bbf9532ee083e7e66d04255
+    image: akaunting/akaunting:3.3.1@sha256:468ea4f89ad25bc85890909726577ab6bf3515d3bb2d7bb3aded42cbf93263c4
     # does not work rootless
     #user: "1000:1000"
     restart: on-failure
+    entrypoint: ["bash", "/umbrel-bootstrap", "--container"]
     environment:
-      AKAUNTING_SETUP: "true"
       LOCALE: en-US
+      APP_LOCALE: en-US
       DB_HOST: akaunting_db_1
       DB_PORT: 3306
       DB_NAME: akaunting
+      DB_DATABASE: akaunting
       DB_USERNAME: admin
       DB_PASSWORD: akaunting_password
       DB_PREFIX: asd_
@@ -25,8 +27,12 @@ services:
       COMPANY_EMAIL: my@company.com
       ADMIN_EMAIL: umbrel@umbrel.local
       ADMIN_PASSWORD: ${APP_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data/app:/var/www/html/storage/app
+      - ${APP_DATA_DIR}/hooks/pre-start:/umbrel-bootstrap:ro
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   db:
     image: mariadb:11.8.2@sha256:2bcbaec92bd9d4f6591bc8103d3a8e6d0512ee2235506e47a2e129d190444405
@@ -37,5 +43,10 @@ services:
       MYSQL_USER: admin
       MYSQL_PASSWORD: akaunting_password
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     volumes:
       - ${APP_DATA_DIR}/db:/var/lib/mysql

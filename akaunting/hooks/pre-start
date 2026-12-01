@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Umbrel runs this as the pre-start hook, and the app container also uses it as its
+# entrypoint. Upstream's image reruns setup on every start and keeps nothing outside
+# the database, so this installs once, runs upstream's updater on version changes,
+# and keeps uploads in app data.
+if [[ "${1:-}" != "--container" ]]; then
+	mkdir -p "${APP_DATA_DIR}/data/app"
+	exit 0
+fi
+
+cd /var/www/html
+
+data=storage/app
+mkdir -p "${data}/uploads" "${data}/public" "${data}/temp"
+
+# Keep one app key across restarts.
+[[ -s "${data}/.umbrel-app-key" ]] || php -r 'echo "base64:" . base64_encode(random_bytes(32));' > "${data}/.umbrel-app-key"
+export APP_KEY="$(cat "${data}/.umbrel-app-key")"
+
+version="$(php -r '$v = require "config/version.php"; echo "{$v["major"]}.{$v["minor"]}.{$v["patch"]}";')"
+company="$(php -r '
+	$db = new PDO("mysql:host=" . getenv("DB_HOST") . ";port=" . getenv("DB_PORT") . ";dbname=" . getenv("DB_DATABASE"),
+		getenv("DB_USERNAME"), getenv("DB_PASSWORD"), [PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT]);
+	$query = $db->query("SELECT MIN(id) FROM " . getenv("DB_PREFIX") . "companies");
+	echo $query ? $query->fetchColumn() : "";')"
+
+if [[ -z "${company}" ]]; then
+	php artisan install --no-interaction \
+		--db-host="${DB_HOST}" --db-port="${DB_PORT}" --db-name="${DB_DATABASE}" \
+		--db-username="${DB_USERNAME}" --db-password="${DB_PASSWORD}" --db-prefix="${DB_PREFIX}" \
+		--company-name="${COMPANY_NAME}" --company-email="${COMPANY_EMAIL}" \
+		--admin-email="${ADMIN_EMAIL}" --admin-password="${ADMIN_PASSWORD}" --locale="${LOCALE}"
+else
+	export APP_INSTALLED=true
+	# Packages before 3.3.1 didn't record a version. 3.1.19 is the oldest Umbrel shipped.
+	previous="$(cat "${data}/.umbrel-version" 2>/dev/null || echo 3.1.19)"
+	if [[ "${previous}" != "${version}" ]]; then
+		php artisan update:finish core "${company}" "${version}" "${previous}" --no-interaction
+		php artisan migrate --force --no-interaction
+	fi
+fi
+echo "${version}" > "${data}/.umbrel-version"
+
+export APP_INSTALLED=true
+exec /usr/local/bin/akaunting.sh --start
