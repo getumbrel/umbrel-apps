@@ -18,10 +18,26 @@ services:
     image: secondark/bark-web-api:0.12.0@sha256:622bc3f0f57d07dc8bd5c8923f66f66cd4b429b5958042cd88d77c07783ee164
     restart: on-failure
     stop_grace_period: 1m
+    # Other apps share Umbrel's Docker network and can reach this API (directly or through the web container)
+    # without passing Umbrel authentication, so the API must enforce its own login.
+    # Seed the password and session secret files from per-install secrets before starting the API;
+    # the wallet directory is mounted read-only, so they live inside the container.
+    command: >
+      sh -c "umask 077
+      && mkdir -p /tmp/auth
+      && printf '%s' \"$$APP_PASSWORD\" > /tmp/auth/ui_password
+      && printf '%s' \"$$SESSION_SECRET\" > /tmp/auth/ui_session_secret
+      && unset APP_PASSWORD SESSION_SECRET
+      && exec node dist/index.js"
     volumes:
       - ${APP_DATA_DIR}/data/wallet:/wallet-data:ro
     environment:
       PORT: 4001
+      UI_AUTH: "true"
+      UI_PASSWORD_FILE: /tmp/auth/ui_password
+      UI_SESSION_SECRET_FILE: /tmp/auth/ui_session_secret
+      APP_PASSWORD: ${APP_PASSWORD}
+      SESSION_SECRET: ${APP_BARK_WALLET_SESSION_SECRET}
       WALLET_DIR: /wallet-data/.bark
       WALLET_DATA_PATH: /Apps/bark-wallet/data/wallet/.bark/
       # We usually use the full Umbrel container name here, but the web image's bundled nginx config also proxies to barkd.
@@ -39,7 +55,7 @@ services:
     restart: on-failure
     stop_grace_period: 1m
     # Enable the mnemonic endpoint for Bark Web's seed reveal flow.
-    # User-facing access is gated by Umbrel authentication.
+    # barkd requires its bearer token, and the API that holds it requires the Bark Wallet password.
     command: >
       sh -c "mkdir -p /data/.bark
       && chown -R 1000:1000 /data
