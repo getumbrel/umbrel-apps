@@ -28,7 +28,11 @@ services:
       - ${APP_DATA_DIR}/data/customize:/cryptpad/customize
       - ${APP_DATA_DIR}/data/onlyoffice-dist:/cryptpad/www/common/onlyoffice/dist
       - ${APP_DATA_DIR}/data/onlyoffice-conf:/cryptpad/onlyoffice-conf
-      - ${APP_DATA_DIR}/hooks/config:/cryptpad/config:ro
+      # umbrelOS renders these top-level templates at install and update.
+      - ${APP_DATA_DIR}/config.js:/cryptpad/config/config.js:ro
+      - ${APP_DATA_DIR}/infra.js:/cryptpad/config/infra.js:ro
+      - ${APP_DATA_DIR}/browser-store.js:/cryptpad/config/browser-store.js:ro
+      - ${APP_DATA_DIR}/prepare.cjs:/cryptpad/config/prepare.cjs:ro
     tmpfs:
       - /tmp:mode=1777
     healthcheck:

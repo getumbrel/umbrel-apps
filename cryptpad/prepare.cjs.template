@@ -29,14 +29,17 @@ if (!fs.existsSync(appConfig)) {
   const template = fs.readFileSync('customize.dist/application_config.js', 'utf8');
   const marker = 'return AppConfig;';
   if (!template.includes(marker)) throw new Error('Unrecognized upstream application config template');
-  fs.writeFileSync(`${appConfig}.tmp`, template.replace(marker, `AppConfig.loginSalt = ${JSON.stringify(salt)};\n    ${marker}`));
-  fs.renameSync(`${appConfig}.tmp`, appConfig);
+  const freshConfig = template.replace(marker, 'AppConfig.loginSalt = ' + JSON.stringify(salt) + ';\n    ' + marker);
+  fs.writeFileSync(appConfig + '.tmp', freshConfig);
+  fs.renameSync(appConfig + '.tmp', appConfig);
 }
 
 // The Umbrel tile also works when the dashboard was opened by IP or a custom hostname.
-const target = `${origin}/`.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+const target = (origin + '/').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 fs.mkdirSync('customize/www', {recursive: true});
-fs.writeFileSync('customize/www/umbrel-open.html', `<!doctype html><html lang="en"><meta charset="utf-8"><title>Open CryptPad</title><meta http-equiv="refresh" content="0;url=${target}"><a href="${target}">Open CryptPad</a></html>\n`);
+const launcher = '<!doctype html><html lang="en"><meta charset="utf-8"><title>Open CryptPad</title>'
+  + '<meta http-equiv="refresh" content="0;url=' + target + '"><a href="' + target + '">Open CryptPad</a></html>\n';
+fs.writeFileSync('customize/www/umbrel-open.html', launcher);
 
 // Expose the packaged browser adapter through CryptPad's static customization directory.
 // Keep an operator's existing override and the original Node.js module in the image.
@@ -47,7 +50,7 @@ fs.mkdirSync(path.dirname(browserAdapter), {recursive: true});
 const canonicalHost = host => host.toLowerCase().replace(/\.$/, '');
 const gatewayHosts = [process.env.UMBREL_MAIN_HOST, process.env.UMBREL_SANDBOX_HOST].filter(Boolean).map(canonicalHost);
 const useTabForDrive = [origin, sandboxOrigin].some(url => gatewayHosts.includes(canonicalHost(new URL(url).hostname)));
-fs.writeFileSync('customize/www/common/umbrel-store-settings.js', `define({useTabForDrive: ${useTabForDrive}});\n`);
+fs.writeFileSync('customize/www/common/umbrel-store-settings.js', 'define({useTabForDrive: ' + useTabForDrive + '});\n');
 try {
   fs.symlinkSync(path.relative(path.dirname(browserAdapter), 'config/browser-store.js'), browserAdapter);
 } catch (error) {
