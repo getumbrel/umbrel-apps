@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+data_root="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+# Elasticsearch needs write access to its data directory with its bundled UID.
+if [[ -L "$data_root/temporal" || -L "$data_root/temporal/elasticsearch" ]]; then
+  echo "Unexpected symlink in the Elasticsearch data path" >&2
+  exit 1
+fi
+chown --no-dereference 1000:0 "$data_root/temporal/elasticsearch"
