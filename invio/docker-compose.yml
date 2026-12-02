@@ -7,7 +7,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   backend:
-    image: ghcr.io/kittendevv/invio-backend:v2.2.0@sha256:402c3b2255021834fefeeaaae32cd0f68563a2205dbd6b99914a42cf89e699b5
+    image: ghcr.io/kittendevv/invio-backend:v2.6.0@sha256:a0ae57f5f60f1ea0b465e0cc716f1e741de308f15a1c9dad4560d2039d946114
     environment:
       ADMIN_USER: "admin"
       ADMIN_PASS: ${APP_PASSWORD}
@@ -21,14 +21,14 @@ services:
     restart: on-failure
 
   frontend:
-    image: ghcr.io/kittendevv/invio-frontend:v2.2.0@sha256:b2a48dc3bfa04771a2b658905268dfc766958c72be6f783f141e313c189c61b8
+    image: ghcr.io/kittendevv/invio-frontend:v2.6.0@sha256:1586dae95f8fc132f23cd1b7cad1760bf1059b16d2d70d61d195c20d9aa26782
     environment:
       PORT: 8000
       BACKEND_URL: http://invio_backend_1:3000
       COOKIE_SECURE: "false"
       FRONTEND_SECURE_HEADERS_DISABLED: "false"
       ENABLE_HSTS: "false"
-      ORIGIN: "http://${DEVICE_DOMAIN_NAME}:8003"
+      # Leave ORIGIN unset to use Invio's same-host form-origin validation.
     depends_on:
       - backend
     restart: on-failure

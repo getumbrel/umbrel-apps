@@ -19,7 +19,7 @@ services:
         condition: service_completed_successfully
     environment:
       SECRET_KEY: ${APP_SEED}
-      CSRF_TRUSTED_ORIGINS: http://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT},http://${DEVICE_HOSTNAME}:${APP_WGER_PORT},${APP_WGER_LOCAL_URLS}
+      CSRF_TRUSTED_ORIGINS: http://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT},https://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT},http://${DEVICE_HOSTNAME}:${APP_WGER_PORT},https://${DEVICE_HOSTNAME}:${APP_WGER_PORT},${APP_WGER_LOCAL_URLS}
       SITE_URL: http://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT}
       MEDIA_URL: http://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT}/media/
       PS_DATABASE_URI: postgres://wger:wger@db:5432/wger
@@ -75,7 +75,7 @@ services:
     restart: on-failure
 
   nginx:
-    image: nginx:alpine3.22@sha256:b3c656d55d7ad751196f21b7fd2e8d4da9cb430e32f646adcf92441b72f82b14
+    image: nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598
     depends_on:
       - web
       - powersync

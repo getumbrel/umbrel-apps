@@ -1,8 +1,10 @@
 manifestVersion: 1.1
 id: localai
+storage:
+  dataRoot: data
 category: ai
 name: LocalAI
-version: "v4.12.1"
+version: "v5.1.1"
 tagline: Drop-in OpenAI replacement
 description: >-
   LocalAI is the free, Open Source OpenAI alternative. LocalAI act as a drop-in replacement REST API that's compatible with OpenAI API specifications for local inferencing.
@@ -16,11 +18,22 @@ description: >-
   Before running a model, make sure your device has enough free RAM to support it. Attempting to run a model that exceeds your available memory could cause your device to crash or become unresponsive. Always check the model requirements before downloading or starting it.
 permissions:
   - GPU
-releaseNotes: >-
-  Security update that strengthens protections when fetching user-supplied image, audio, and video URLs. Redirect destinations are now validated at every step, and connections use the validated address to prevent access to private or reserved networks.
+releaseNotes: |-
+  This update restores search and scrolling in All chats, shows when setup is checking whether a model fits, and updates the llama.cpp backend.
 
+  Chats are now stored on the server. Without separate LocalAI accounts, people with access to this app share the same chat history. To keep older browser-only chats, follow the upgrade guide to export and import them from the browser that holds them.
 
-  Full release notes can be found at https://github.com/mudler/LocalAI/releases/tag/v4.12.1
+  New chats turn on agent tools by default, which need more context than small models have. If a chat fails with a context window error, turn tools off in the chat or use a model with a larger context size.
+
+  Studio and Talk are now available as separate add-ons. Models configured with the removed liquid-audio backend need a compatible replacement.
+
+  If you set up P2P (sharing work between several LocalAI machines) yourself, remove the old shared-token settings before updating and pair each machine again. Old settings can prevent startup. Upgrade distributed frontends and workers together.
+
+  If you use other tools that change model settings through LocalAI's old model configuration API, update them first: that API has been removed.
+
+  P2P migration guide: https://github.com/mudler/LocalAI/blob/a4c62209b744e778bd8b1a6632f16e85536ddafd/docs/content/administration/p2p-migration.md
+  Upgrade guide: https://localai.io/docs/features/chats-migration/
+  Full release notes: https://github.com/mudler/LocalAI/releases/tag/v5.1.1
 backupIgnore:
   - data/models/*
   - data/backends/*
@@ -31,10 +44,10 @@ repo: https://github.com/mudler/LocalAI
 support: https://github.com/mudler/LocalAI/discussions
 port: 8793
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
-  - 4.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
+  - 4.webp
 path: ""
 defaultUsername: ""
 defaultPassword: ""

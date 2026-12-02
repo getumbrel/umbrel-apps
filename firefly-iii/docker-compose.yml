@@ -8,11 +8,12 @@ services:
       PROXY_AUTH_WHITELIST: "/api/*"
 
   server:
-    image: fireflyiii/core:version-6.7.9@sha256:4409f9f0f87378ba95d40811352f4f49338d276bb638c1e6d18a5579f332fbe8
+    image: fireflyiii/core:version-6.7.15@sha256:f394519b738e72e55ad4f99916f30d04c2668709501a7f4267b50288ffe8db37
     # This image runs under the user/group www-data:www-data
     # user: "1000:1000"
     restart: on-failure
     environment:
+      TRUSTED_PROXIES: ${NETWORK_IP}/16
       APP_KEY: $APP_FIREFLY_III_APP_KEY
       DB_HOST: firefly-iii_db_1
       DB_PORT: 3306

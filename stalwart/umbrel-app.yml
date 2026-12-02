@@ -3,7 +3,7 @@ id: stalwart
 name: Stalwart
 tagline: All-in-one Mail & Collaboration server
 category: files
-version: "v0.16.27"
+version: "v1.2.2"
 port: 8745
 description: >-
   📧 Stalwart is a fast, secure, and scalable open-source server for email, calendars, contacts, and file sharing, built in Rust for top-tier performance and safety.
@@ -45,32 +45,46 @@ submission: https://github.com/getumbrel/umbrel-apps/pull/4112
 repo: https://github.com/stalwartlabs/stalwart
 support: https://github.com/stalwartlabs/stalwart/issues
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
-  - 4.jpg
-  - 5.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
+  - 4.webp
+  - 5.webp
 releaseNotes: >-
-  ⚠️ Upgrading from v0.15.x or earlier is a breaking migration. Back up first, including any external databases and blob storage, and allow time for the migration to finish. Umbrel migrates accounts and supported settings, but custom mail routing, listeners, spam rules, ACME renewal settings, and other unsupported configuration must be reviewed and recreated as needed.
+  ⚠️ Expect a longer update. This release migrates your mail and settings to Stalwart v1, and Stalwart is unavailable until it finishes. Umbrel may remain at 99% while the migration is running. Larger mailboxes take longer. Keep Umbrel powered on and do not restart it during the update.
 
 
-  After a legacy upgrade, recalculate account disk quotas from the Tasks section of Stalwart, followed by tenant quotas if used. Clients using STARTTLS submission (10587), IMAP (10143), or POP3 (10110) need their listeners recreated or must switch to implicit TLS on 10465, 10993, or 10995 respectively. Update CalDAV, CardDAV, and WebDAV paths to use full email addresses with @ encoded as %40, and update external-directory filters where applicable. Your Umbrel-provided admin login remains available; custom administrator roles must be reassigned.
+  Back up your app before updating, and make sure there is free space for a second copy of your mail store plus 512 MiB. The migration uses Stalwart's official migration tool and verifies every account. Your v0.16 data is kept untouched. If the migration cannot complete, Stalwart stays stopped with your data intact, and restarting the app retries it.
 
 
-  Read the full migration guide before upgrading: https://github.com/stalwartlabs/stalwart/blob/v0.16.27/UPGRADING/v0_16.md
+  After updating, apps signed in with OAuth must sign in again and may need to be registered again. Calendar and contact clients resynchronise, and searches may be incomplete while indexes rebuild. On a fresh installation, restart the app after completing setup to enable the admin login.
 
 
-  These migration steps do not apply to existing v0.16 installations.
+  If you are upgrading from v0.15.x or earlier, your data is first migrated to v0.16. Custom mail routing, listeners, spam rules and other unsupported configuration must be recreated, and custom administrator roles reassigned. See https://github.com/stalwartlabs/stalwart/blob/v0.16.27/UPGRADING/v0_16.md
 
 
-  Changes in v0.16.27 include:
-    - Fixes mail change notifications when messages are appended, copied, or moved into another account's mailbox
-    - Fixes incomplete IMAP search results when combining minimum, maximum, and saved-result options
-    - Fixes calendar updates that could display both the original and rescheduled occurrence in Apple Calendar
-    - Fixes OAuth loopback redirects and WebDAV file and folder names in Windows Explorer
+  ⚠️ If you send outgoing mail through an SMTP relay that needs a username and password, enter them again in the relay route's authentication setting after updating. They aren't carried over.
 
 
-  Full release notes: https://github.com/stalwartlabs/stalwart/releases/tag/v0.16.27
+  Changes in v1.2.2 include:
+    - Adds scheduled, compressed and optionally encrypted backups for RocksDB and SQLite, plus mirrored blob storage
+    - Detects QR codes in email images to improve spam filtering
+    - Adds OAuth 2.0 authentication for SMTP relay routes and IMAP compression
+    - Improves shared group mailboxes, Outlook synchronization and Apple Mail account setup
+    - Fixes IMAP message searches, mail delivery notifications and calendar invitation identities
+    - Includes security fixes for TLS listeners, mail permissions, authentication and spam checks
+
+
+  After updating, refresh the spam filter rules so the new QR code checks are used: in the admin panel, go to Tasks > Create task, choose "Perform spam filter maintenance operations", then "Download and update the spam filter rules from the configured source".
+
+
+  After upgrading, ensure the WebUI is v2.1.1 or newer. The standard user, group and administrator roles are updated automatically on the first start so mail rules, blocked and safe sender lists, calendar settings and passkeys work for everyone. If you have created your own roles, add the new permissions to them in the admin panel.
+
+
+  If you use Netcup for DNS and are upgrading from before v1.1.1, update your provider settings with a CloudDNS API key in the apiKey field. The provider supports CloudDNS domains only.
+
+
+  Full release notes: https://github.com/stalwartlabs/stalwart/releases/tag/v1.2.2
 
 dependencies: []
 path: "/admin"

@@ -6,7 +6,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   migrate:
-    image: ghcr.io/kanbn/kan-migrate:0.6.0@sha256:3296fd28e037a93dda478981494a72c6905ecd4f0d0739e79139172844acbc4b
+    image: ghcr.io/kanbn/kan-migrate:0.8.0@sha256:cc827c51e1385eac1c1088338a16fda996349f4998600015269afccb9211cc7e
     environment:
       POSTGRES_URL: 'postgresql://kanuser:kanpassword@kan_db_1:5432/kan?sslmode=disable'
     depends_on:
@@ -15,14 +15,15 @@ services:
     restart: on-failure
 
   server:
-    image: ghcr.io/kanbn/kan:0.6.0@sha256:0087a72a123d8462c66ddce3a303049d4ec92f03cfba297d41466605ef8cb5b5
+    image: ghcr.io/kanbn/kan:0.8.0@sha256:5ccb03c783f6d2abd6acbefadf91bdf757702e848426ac0878920670397dbcec
     environment:
       NEXT_PUBLIC_BASE_URL: http://${DEVICE_DOMAIN_NAME}:8373
       BETTER_AUTH_SECRET: ${APP_SEED}
       POSTGRES_URL: 'postgresql://kanuser:kanpassword@kan_db_1:5432/kan?sslmode=disable'
       NEXT_PUBLIC_ALLOW_CREDENTIALS: "true"
     depends_on:
-      - db
+      migrate:
+        condition: service_completed_successfully
     restart: on-failure
 
   db:

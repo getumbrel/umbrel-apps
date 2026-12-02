@@ -5,7 +5,7 @@ storage:
 name: Open WebUI
 tagline: Chat with Ollama models like DeepSeek-R1 and LLama, or use an OpenAI API key
 category: ai
-version: "0.12.3"
+version: "0.13.5"
 port: 2876
 description: >-
   Open WebUI lets you chat with advanced AI models running locally on your own device or connect to online models using an API key.
@@ -31,26 +31,54 @@ submission: https://github.com/getumbrel/umbrel-apps/pull/1977
 repo: https://github.com/open-webui/open-webui
 support: https://github.com/open-webui/open-webui/issues
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
 defaultUsername: ""
 defaultPassword: ""
 dependencies:
   - ollama
 releaseNotes: >-
-  This update includes database changes. Back up your Open WebUI data before updating.
+  Back up your Open WebUI database and associated data before updating. This release converts existing chat history to a new database format that is incompatible with older versions.
 
 
   Key highlights:
-    - Adds workspace search across chats, shared folders, channel messages, and notes
-    - Adds optional end-to-end encrypted channel chats, disabled by default
-    - Improves revision comparisons, document previews, and collaboration in shared chats
-    - Fixes PDF exports of long chats and notes, imported chat tags, and shared-folder access settings
-    - Improves OAuth token refresh, tool behavior, and read-aloud playback
+    - Includes security fixes; updating promptly is recommended
+    - Speeds up long chats, shared chat searches, and page loading
+    - Adds project folder workspaces and automatic model selection with routers
+    - Shows source excerpts and cited documents beside your conversation
+    - Fixes queued attachments, conversation branching, and PDF exports
 
 
-  Model-attached and selected skills now send their full instructions with each message. Remove skills attached only for discovery to avoid extra prompt length.
+  Custom API clients must read messages from chat.history instead of the flat messages list. Terminal connections are now called Machines; existing permissions are preserved. Saved Arena configurations become routers; recreate the built-in Arena as a random router if you used it.
 
-  Full release notes are available at https://github.com/open-webui/open-webui/releases/tag/v0.12.3
+
+  If you use Docling, confirm its server supports background conversion jobs before updating. Newly configured OpenAI connections default to the Responses API; select Chat Completions explicitly if your integration requires it.
+
+
+  Direct Connections and Direct Integrations have been replaced by Tether. Models, tools, and terminals added in personal settings must be added again in the Tether app (0.1.14 or later; 0.1.16 for MCP servers). Server-managed model connections are unaffected.
+
+
+  Connections to a Terminals server require Terminals 0.4.0 or later and its manual migration from 0.3.x. Select new terminals for affected models, folders, automations, and chats. Re-select coding agent models in pins, defaults, and automations; existing agent chats start a new agent session with their previous conversation as context.
+
+
+  Existing image settings migrate to image connections. Image environment variables are no longer read when persistent configuration is enabled. Custom API clients should use write_access for chat reply permissions and update listeners to the new typed events socket messages.
+
+
+  Attached files are no longer preloaded by default with native function calling. If your model lacks file tools, enable Preload files in the model's Features (previously Capabilities). Side chats are saved as regular chats unless Temporary Chat is enabled. Custom pipes should support context arriving as hidden tool results.
+
+
+  Chat files, system prompts, and advanced parameters are now in Controls next to the message input. Desktop and browser tabs require a separately configured compatible Open Terminal connection. Sub-agent limits now default to unlimited; review these limits in Admin Settings if you use agent workflows.
+
+
+  Existing note attachments move to the end of the note's first page.
+
+
+  Change sharing through each item's Access settings. Custom functions, tools, and Python packages must support Python 3.12.
+
+
+  Selected and model-attached skills still send their full instructions by default. Enable on-demand skill loading in Admin Settings > General to avoid unnecessary prompt length.
+
+
+  Full release notes are available at https://github.com/open-webui/open-webui/releases/tag/v0.13.5
 path: ""

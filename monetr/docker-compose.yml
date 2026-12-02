@@ -9,6 +9,7 @@ services:
   db:
     image: postgres:17.9@sha256:7ad98329d513dd497293b951c195ca354274a77f12ddbbbbf85e68a811823d72
     user: "1000:1000"
+    restart: on-failure
     environment:
       POSTGRES_PASSWORD: m0netrPass123
       POSTGRES_USER: postgres
@@ -24,6 +25,7 @@ services:
   valkey:
     image: valkey/valkey:9@sha256:3b55fbaa0cd93cf0d9d961f405e4dfcc70efe325e2d84da207a0a8e6d8fde4f9
     user: "1000:1000"
+    restart: on-failure
     volumes:
       - ${APP_DATA_DIR}/data/valkey:/data
     healthcheck:
@@ -33,8 +35,9 @@ services:
       retries: 10
 
   monetr:
-    image: ghcr.io/monetr/monetr:1.20.0@sha256:4e73445a7bf7267378990f7d66bebcf7d65d2775b099f37e15548ccd864166de
+    image: ghcr.io/monetr/monetr:1.22.3@sha256:bfab25f44965e91e4d358e5a531a83af5c20d252c30b529128d0fe47a8f67ddf
     user: "1000:1000"
+    restart: on-failure
     command:
       - serve
       - --migrate

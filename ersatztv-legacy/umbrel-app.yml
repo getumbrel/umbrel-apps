@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: media
 name: ErsatzTV Legacy
-version: "26.11.4"
+version: "26.14.0"
 tagline: Build your own live TV channels
 description: >-
   ErsatzTV Legacy transforms your personal media library into custom live TV channels with IPTV, XMLTV guide data, channel scheduling, and browser playback.
@@ -18,12 +18,20 @@ description: >-
 
   This package uses the ErsatzTV Legacy release stream, which upstream continues to maintain for security updates while ErsatzTV Next remains an experimental rewrite.
 releaseNotes: >-
-  - Adds encrypted uploads of playback troubleshooting results to share with the ErsatzTV maintainer.
-  - Improves Dolby Vision detection, watermark performance, and hardware-accelerated playback, including RKMPP support on arm64.
-  - Fixes channels falling behind schedule after playout updates and improves subtitle rendering and transcoding performance.
-  - Fixes playback failures involving Jellyfin external audio files and repairs affected extracted ASS subtitles automatically.
+  All channels now use the Next streaming engine. Existing legacy channels migrate automatically on startup: MPEG-TS (Legacy) becomes MPEG-TS, and HLS Direct becomes HLS Segmenter. Existing legacy playlist and lineup URLs redirect to the Next engine. Check channel playback after updating.
 
-  Full release notes can be found at https://github.com/ErsatzTV/legacy/releases/tag/v26.11.4
+
+  - Fixes frozen video or early fallback when seeking in MKV and MP4 files with video copy enabled.
+
+  - Fixes audio gradually drifting out of sync at item boundaries in MPEG-TS clients such as Plex Live TV and VLC.
+
+  - Fixes H.264 encoding hangs with AMD VAAPI hardware acceleration in Docker.
+
+
+  Streaming JWT authentication has been removed upstream. Umbrel's standard package does not configure it and already allows IPTV clients to access streaming endpoints without login. If you manually configured JWT__ISSUERSIGNINGKEY, streams remain disabled until you remove it. Protect remote streaming access with a VPN or reverse proxy.
+
+
+  Full release notes can be found at https://github.com/ErsatzTV/legacy/releases/tag/v26.14.0
 developer: ErsatzTV
 website: https://ersatztv.org
 dependencies: []

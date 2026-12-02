@@ -1,0 +1,6 @@
+export APP_MASTODON_DB_PASSWORD=$(derive_entropy "env-${app_entropy_identifier}-DB_PASSWORD")
+export APP_MASTODON_REDIS_PASSWORD=$(derive_entropy "env-${app_entropy_identifier}-REDIS_PASSWORD")
+export APP_MASTODON_SECRET_KEY_BASE=$(derive_entropy "env-${app_entropy_identifier}-SECRET_KEY_BASE")
+export APP_MASTODON_AR_DETERMINISTIC_KEY=$(derive_entropy "env-${app_entropy_identifier}-AR_DETERMINISTIC_KEY")
+export APP_MASTODON_AR_KEY_DERIVATION_SALT=$(derive_entropy "env-${app_entropy_identifier}-AR_KEY_DERIVATION_SALT")
+export APP_MASTODON_AR_PRIMARY_KEY=$(derive_entropy "env-${app_entropy_identifier}-AR_PRIMARY_KEY")

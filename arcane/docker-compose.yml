@@ -14,6 +14,9 @@ services:
     restart: on-failure
     environment:
       DOCKER_ENSURE_BRIDGE: "dind0:10.32.0.1/16"
+      # Keep Docker on the nftables backend selected by entrypoint.sh.
+      # An empty value disables legacy auto-selection; "false" enables it.
+      DOCKER_IPTABLES_LEGACY: ""
     entrypoint: /entrypoint.sh
     command: >
       dockerd
@@ -25,12 +28,24 @@ services:
     volumes:
       - ${APP_DATA_DIR}/entrypoint.sh:/entrypoint.sh
       - ${APP_DATA_DIR}/data/docker:/data
+    # Arcane picks up the socket's group only once at startup, so it must not
+    # start before dockerd has created the socket.
+    healthcheck:
+      test: ["CMD", "docker", "--host", "unix:///data/docker.sock", "version"]
+      # Each check is an exec into dind, which logs a cgroup warning in the system log.
+      # Check every 5s while starting, then only every 5 minutes once healthy.
+      start_period: 5m
+      start_interval: 5s
+      interval: 5m
+      timeout: 10s
+      retries: 3
 
   arcane:
-    image: ghcr.io/getarcaneapp/arcane:v2.17.0@sha256:47af3e1aa8492eb17276d0dcc6c55fb1dfde98cfd928c12f2961023221891f5a
+    image: ghcr.io/getarcaneapp/arcane:v2.17.3@sha256:2e0dc9f5ef03599181a49baf6470055d82e24d9cb15bbc62498ea642c0f882a7
     stop_grace_period: 15s
     depends_on:
-      - docker
+      docker:
+        condition: service_healthy
     restart: on-failure
     environment:
       APP_URL: http://${DEVICE_DOMAIN_NAME}:3552

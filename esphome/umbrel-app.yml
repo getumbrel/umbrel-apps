@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: automation
 name: ESPHome
-version: "2026.10.0"
+version: "2026.11.1"
 tagline: Intelligently manage all your ESP8266/ESP32 devices
 description: >-
   ESPHome is a system to control your ESP8266/ESP32 by simple yet powerful configuration files and control them remotely through Home Automation systems.
@@ -15,23 +15,26 @@ repo: https://github.com/esphome/esphome
 support: https://community.home-assistant.io/c/esphome
 port: 6052
 gallery:
-  - 1.jpg
-  - 2.jpg
-  - 3.jpg
+  - 1.webp
+  - 2.webp
+  - 3.webp
 path: ""
 defaultUsername: ""
 defaultPassword: ""
 torOnly: false
 releaseNotes: >-
-  ⚠️ Review the upstream upgrade checklist before updating device firmware. ESP8266 now uses the native Arduino toolchain and the first compile is a clean build; set `toolchain: platformio` under `esp8266:` temporarily if your board or custom framework needs the old toolchain. Sendspin requires Music Assistant 2.10.7 or newer (or 2.11.0b4 or newer).
+  ⚠️ Review the upstream upgrade checklist before rebuilding device firmware. Sub-devices under `esphome: devices:` now need `relation: via` or `relation: child`. ESP32 builds require ESP-IDF 5.1 or newer. HTTP-request scripts may need `mode: queued` or `mode: parallel` to preserve repeated runs. Check power-meter calibration on Beken and Realtek chips, renamed configuration options, custom lambdas, and external components.
 
 
-  Check existing light boot-state settings, speaker codec and mute automations, remote-receiver buffer sizes, Climate IR modes, USB UART filters, e-paper settings, and custom lambdas or external components for breaking changes described upstream.
+  If upgrading from before 2026.10, ESP8266 now defaults to the native Arduino toolchain; `toolchain: platformio` remains a temporary fallback for custom frameworks. Sendspin requires Music Assistant 2.10.7 or newer (or 2.11.0b4 or newer). Review the October upgrade checklist too: https://esphome.io/blog/2026/10/21/esphome-2026-10/
 
 
-  This release adds compressed OTA uploads on more platforms, faster firmware builds, lower memory usage, native API outgoing connections, and new sensor, audio, USB bridge, and touchscreen components.
+  This update fixes ESP8266 preference saving and rejects incomplete web firmware uploads instead of flashing them. It also improves ESP32 HTTPS request reliability, fixes voice-assistant responses stopped before playback, corrects image and grayscale rendering, and resolves build conflicts when using WireGuard with Sendspin.
 
 
-  Full release notes can be found at https://esphome.io/blog/2026/10/21/esphome-2026-10/
+  Upgrade checklist: https://esphome.io/blog/2026/11/18/esphome-2026-11/
+
+
+  Full release notes can be found at https://github.com/esphome/esphome/releases/tag/2026.11.1
 submitter: ShonP40
 submission: https://github.com/getumbrel/umbrel-apps/pull/43

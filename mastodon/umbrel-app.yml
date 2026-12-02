@@ -1,0 +1,114 @@
+manifestVersion: 2.0
+id: mastodon
+storage:
+  dataRoot: data
+environment:
+  - name: LOCAL_DOMAIN
+    services:
+      - web
+      - streaming
+      - sidekiq
+      - migrate
+    note: >-
+      Required. Your server's public domain without https://, such as social.example.com. It must reach this app over HTTPS (for example with Cloudflare Tunnel) and can't be changed later.
+  - name: WEB_DOMAIN
+    services:
+      - web
+      - streaming
+      - sidekiq
+      - migrate
+    note: >-
+      Optional. Only needed if your Mastodon website runs on a different domain than your usernames, such as social.example.com for usernames ending in @example.com. Leave empty to use the domain above. Like the domain above, it can't be changed later.
+  - name: SINGLE_USER_MODE
+    services:
+      - web
+      - sidekiq
+    default: "false"
+    options:
+      - "false"
+      - "true"
+    note: >-
+      Turn on for a personal server just for you. Sign-ups are closed and visitors land on your profile.
+  - name: SMTP_SERVER
+    services:
+      - web
+      - sidekiq
+    note: >-
+      Optional. SMTP server host name, such as smtp.example.com. Needed for account confirmation, password reset and notification emails.
+  - name: SMTP_PORT
+    services:
+      - web
+      - sidekiq
+    default: "587"
+    note: >-
+      SMTP server port. Use 587 for most providers. For providers that require an encrypted connection from the start, use 465 and turn on SMTP_TLS.
+  - name: SMTP_TLS
+    services:
+      - web
+      - sidekiq
+    default: "false"
+    options:
+      - "false"
+      - "true"
+    note: >-
+      Turn on only when using port 465.
+  - name: SMTP_LOGIN
+    services:
+      - web
+      - sidekiq
+    note: >-
+      SMTP username.
+  - name: SMTP_PASSWORD
+    services:
+      - web
+      - sidekiq
+    note: >-
+      SMTP password or app password.
+  - name: SMTP_FROM_ADDRESS
+    services:
+      - web
+      - sidekiq
+    note: >-
+      Sender address, such as notifications@social.example.com. Use an address your SMTP provider lets you send from. Defaults to notifications@ followed by your domain.
+category: social
+name: Mastodon
+version: "4.7.6"
+tagline: Self-hosted social networking
+description: >-
+  ⚠️ Mastodon is a public social server, so it needs a domain of your own that reaches your Umbrel over HTTPS. It's open to the internet and doesn't use your Umbrel login.
+
+
+  To set it up:
+
+
+  1. Point a domain, such as social.example.com, at Mastodon over HTTPS. The Cloudflare Tunnel app is the easiest way to do this.
+
+  2. Right-click Mastodon on your home screen, open Settings, and under Advanced > Environment variables set LOCAL_DOMAIN to your domain. Choose it carefully: it becomes part of every username on your server and can't be changed later.
+
+  3. Mastodon restarts and sets itself up, which takes a few minutes. Then open your domain and sign in with the email and password shown in Umbrel.
+
+
+  To send sign-up and notification emails, add your email provider's SMTP details in the same settings.
+
+
+  Mastodon is a decentralized social network built on the open ActivityPub protocol. Host your own community, publish posts, and follow people on Mastodon and other compatible servers across the fediverse, all while keeping control of your social data.
+
+
+  This Umbrel package runs the official Mastodon server with PostgreSQL, Redis, Sidekiq and the streaming service.
+releaseNotes: ""
+developer: Mastodon gGmbH
+website: https://joinmastodon.org
+dependencies: []
+repo: https://github.com/mastodon/mastodon
+support: https://github.com/mastodon/mastodon/discussions
+port: 8388
+gallery:
+  - 1.webp
+  - 2.webp
+  - 3.webp
+  - 4.webp
+path: ""
+defaultUsername: "umbrel@umbrel.local"
+deterministicPassword: true
+submitter: caydyan
+submission: https://github.com/getumbrel/umbrel-apps/pull/5734

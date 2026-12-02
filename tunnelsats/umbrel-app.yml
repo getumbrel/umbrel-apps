@@ -1,0 +1,92 @@
+manifestVersion: 1.1
+id: tunnelsats
+storage:
+  dataRoot: data
+category: bitcoin
+name: TunnelSats
+version: "3.6.4"
+tagline: Run your Lightning node on clearnet without exposing your home IP
+description: >-
+  ⚠️ TunnelSats is a paid service. You buy and renew a subscription with Lightning inside the app. After you activate it, the app shows the settings to add to your Lightning Node or Core Lightning config, and you restart that app yourself.
+
+
+  ⚠️ Once you activate or import a WireGuard subscription, TunnelSats enables a fail-closed kill switch for your Lightning node's clearnet traffic so your home IP cannot leak if the tunnel drops. Before you activate a subscription, your node's networking is not touched. Tor connections always keep working.
+
+
+  ⚠️ Before uninstalling an active setup, open Uninstall in the app and follow its steps. They undo your node config changes and lift the kill switch. If you skip them after activating a subscription, your node stays off clearnet until you restart your Umbrel. Uninstalling also deletes your WireGuard config, so download a backup in the app first if you want to restore your subscription later.
+
+
+  TunnelSats connects your Umbrel to a TunnelSats server over WireGuard and sends only your Lightning node's traffic through it. Other nodes reach you on the server's public IP address, so you get the speed and reliability of clearnet without revealing your home IP. The rest of your Umbrel's traffic is not touched.
+
+
+  It works with Lightning Node (LND) and Core Lightning, and is useful if you have a dynamic home IP, are behind CGNAT, or want clearnet peering without the latency of Tor. If the tunnel goes down, your node's traffic is blocked instead of falling back to your home connection.
+
+
+  - Buy and renew in the app with Lightning, or renew automatically with Nostr Wallet Connect
+
+  - Choose from exit servers around the world
+
+  - Home screen widgets for tunnel status, data used and days left
+releaseNotes: |-
+  🚨 **Installed TunnelSats from the TunnelSats Community App Store before November 27? Read this before updating.**
+  This update replaces your app with the version from the Umbrel App Store, and your subscription won't carry over on its own. Until it's set up again, your node stays off clearnet (Tor keeps working).
+  - **To stay with the Community App Store:** don't update. Uninstall TunnelSats (skip the in-app Restore step), then install TunnelSats (Community) from the TunnelSats Community App Store. Your subscription loads automatically.
+  - **To switch to the Umbrel App Store version:** update, import your saved tunnelsats.conf file in the Subscribe / Import tab, then restart your Umbrel.
+
+  **What's new:** Fresh installs no longer block your node's clearnet connections until you activate a subscription. This update also improves compatibility with umbrelOS 2.0 and Tailscale, makes the kill switch and status widgets more reliable, and lets wallets like Zeus connect to your node over your local network and Tailscale.
+
+developer: TunnelSats Team
+website: https://tunnelsats.com
+dependencies: []
+repo: https://github.com/Tunnelsats/ts-umbrel-app
+support: https://tunnelsats.com/join-telegram
+
+port: 9739
+gallery:
+  - 1.webp
+  - 2.webp
+  - 3.webp
+  - 4.webp
+path: ""
+
+defaultUsername: ""
+defaultPassword: ""
+
+widgets:
+  - id: "status"
+    type: "four-stats"
+    refresh: "15s"
+    endpoint: "tunnelsats-web:9740/api/local/widgets/status"
+    link: ""
+    example:
+      type: "four-stats"
+      link: ""
+      items:
+        - title: "LND Shield"
+          text: "🟢 Active"
+          subtext: ""
+        - title: "Exit Node"
+          text: "🇺🇸 us3"
+          subtext: ""
+        - title: "Data Used"
+          text: "14.2"
+          subtext: "GB"
+        - title: "Expires ⚡"
+          text: "28"
+          subtext: "days"
+  - id: "overview"
+    type: "text-with-progress"
+    refresh: "15s"
+    endpoint: "tunnelsats-web:9740/api/local/widgets/overview"
+    link: ""
+    example:
+      type: "text-with-progress"
+      link: ""
+      title: "🟢 Active · LND · 🇺🇸 us3"
+      text: "28 days"
+      subtext: "left · ⚡ Auto"
+      progressLabel: "14.2 / 100 GB (14%)"
+      progress: 0.14
+
+submitter: Tunnelsats
+submission: https://github.com/getumbrel/umbrel-apps/pull/4919

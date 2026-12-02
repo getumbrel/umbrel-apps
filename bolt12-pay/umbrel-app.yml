@@ -5,10 +5,10 @@ storage:
 name: BOLT12 Pay
 tagline: Self-hosted Lightning payments and identity with BOLT12, BIP353, LNURL, and Nostr
 category: bitcoin
-version: 0.3.15
+version: 0.3.32
 port: 8367
 description: |-
-  BOLT12 Pay is a self-hosted Lightning payments and identity app for LND nodes.
+  BOLT12 Pay brings BOLT12 Offers to your LND node. You can connect an existing Phoenixd wallet as an additional payment backend.
   It supports BOLT12 Offers, BIP353 and LNURL Lightning Addresses, optional BOLT11 fallback invoices, Nostr identities, NIP-05 and Zaps.
 
   ## 🚀 Before you install
@@ -25,7 +25,7 @@ description: |-
 
   https://umbrel.local:8367
 
-  On first launch, the setup screen opens automatically.
+  For a fresh installation, find the initial BOLT12 Pay password under App settings → Default credentials. Existing installations keep their saved BOLT12 Pay password.
 
   UmbrelOS 2.0 uses local HTTPS. Install Umbrel's Local HTTPS CA on every computer that opens the app. Allow camera access for the address including port 8367 if you want to use the QR scanner.
 
@@ -84,13 +84,28 @@ submission: https://github.com/getumbrel/umbrel-apps/pull/5429
 repo: https://github.com/Alex71btc/lndk-pay
 support: https://github.com/Alex71btc/lndk-pay/issues
 releaseNotes: |
-  Incoming BOLT12 payment messages now appear in Lightning Activity separately from the offer memo, including messages sent by Phoenix and phoenixd.
+  BOLT12 Pay 0.3.32 - Important Security Update
 
-  Payer notes are saved by payment hash, remain searchable after restarts, and preserve Unicode, emojis and line breaks without additional app-level truncation. Messages are displayed safely as text.
+  - Includes all security improvements from 0.3.31.
+  - Hardened API authentication, CSRF and browser security.
+  - Restored Nostr Zap receipts for LND and Phoenixd.
+  - Restored native Zap notifications.
+  - Hardened outgoing Zap receipt relay connections.
+  - Added NWC compatibility warnings in all five languages.
 
-  Includes matching multi-architecture LNDK server and CLI builds while retaining native onion messaging, amountless offers, offer memos and invoice reuse for repeated requests. Run only one LNDK instance per LND node to avoid competing invoice responses.
+  All users are strongly encouraged to upgrade.
 
-  Existing data, payment history, NWC connections, aliases, identities and Keysend messages are preserved. Migration is automatic; notes discarded by older versions cannot be recovered. The existing signed Android Companion is unchanged and remains available.
+  If an NWC connection is marked as incompatible, create a
+  new connection, reconnect your client and verify that it
+  works before deleting the old connection.
+
+  Do not downgrade to 0.3.30.
+
+  Special thanks to dritzps and Matt Hill (Start9).
+
+  LNDK is unchanged.
+
+  https://github.com/Alex71btc/lndk-pay/releases/tag/v0.3.32
 
 dependencies:
   - lightning
@@ -103,5 +118,5 @@ gallery:
 
 path: ""
 defaultUsername: ""
-defaultPassword: ""
+deterministicPassword: true
 torOnly: false
