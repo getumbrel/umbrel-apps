@@ -1,5 +1,3 @@
-version: "3.7"
-
 services:
   app_proxy:
     environment:
@@ -10,8 +8,6 @@ services:
     image: basedminingco/pool-dashboard:1.2.1@sha256:8bc8d1b03b4959c2c99b7f904b9a68130f6e3c02c64f69cc2d38378dd06b935a
     restart: on-failure
     stop_grace_period: 1m
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     environment:
       # nginx reaches the host-networked scanner over the Umbrel bridge and adds
       # the token server-side on the /local/ proxy, so it never reaches browsers.
@@ -22,6 +18,7 @@ services:
     image: basedminingco/pool-dashboard:1.2.1@sha256:8bc8d1b03b4959c2c99b7f904b9a68130f6e3c02c64f69cc2d38378dd06b935a
     restart: on-failure
     network_mode: host
+    init: true
     command: ["python3", "/opt/scanner/scanner.py"]
     environment:
       SCANNER_PORT: "47800"
