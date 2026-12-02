@@ -1,7 +1,7 @@
 services:
   app_proxy:
     environment:
-      APP_HOST: denny-postiz_postiz_1
+      APP_HOST: postiz_postiz_1
       APP_PORT: 5000
       PROXY_AUTH_ADD: "false"
 
@@ -12,9 +12,9 @@ services:
     environment:
       POSTIZ_LAN_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
       JWT_SECRET: ${APP_SEED}
-      DATABASE_URL: postgresql://postiz:${APP_DENNY_POSTIZ_DB_PASSWORD}@denny-postiz-db:5432/postiz
-      REDIS_URL: redis://denny-postiz-cache:6379
-      TEMPORAL_ADDRESS: denny-postiz-workflows:7233
+      DATABASE_URL: postgresql://postiz:${APP_POSTIZ_DB_PASSWORD}@postiz-db:5432/postiz
+      REDIS_URL: redis://postiz-cache:6379
+      TEMPORAL_ADDRESS: postiz-workflows:7233
       TEMPORAL_NAMESPACE: default
       BACKEND_INTERNAL_URL: http://127.0.0.1:3000
       IS_GENERAL: "true"
@@ -68,10 +68,10 @@ services:
     restart: on-failure
     networks:
       backend:
-        aliases: [denny-postiz-db]
+        aliases: [postiz-db]
     environment:
       POSTGRES_USER: postiz
-      POSTGRES_PASSWORD: ${APP_DENNY_POSTIZ_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${APP_POSTIZ_DB_PASSWORD}
       POSTGRES_DB: postiz
     volumes:
       - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
@@ -86,7 +86,7 @@ services:
     restart: on-failure
     networks:
       backend:
-        aliases: [denny-postiz-cache]
+        aliases: [postiz-cache]
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - ${APP_DATA_DIR}/data/redis:/data
@@ -124,7 +124,7 @@ services:
     networks: [backend]
     environment:
       POSTGRES_USER: temporal
-      POSTGRES_PASSWORD: ${APP_DENNY_POSTIZ_TEMPORAL_DB_PASSWORD}
+      POSTGRES_PASSWORD: ${APP_POSTIZ_TEMPORAL_DB_PASSWORD}
     volumes:
       - ${APP_DATA_DIR}/data/temporal/postgres:/var/lib/postgresql/data
     healthcheck:
@@ -138,12 +138,12 @@ services:
     restart: on-failure
     networks:
       backend:
-        aliases: [denny-postiz-workflows]
+        aliases: [postiz-workflows]
     environment:
       DB: postgres12
       DB_PORT: "5432"
       POSTGRES_USER: temporal
-      POSTGRES_PWD: ${APP_DENNY_POSTIZ_TEMPORAL_DB_PASSWORD}
+      POSTGRES_PWD: ${APP_POSTIZ_TEMPORAL_DB_PASSWORD}
       POSTGRES_SEEDS: temporal-postgres
       DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/development-sql.yaml
       ENABLE_ES: "true"
