@@ -1,28 +1,14 @@
-version: "3.7"
-
 services:
   app_proxy:
     environment:
       APP_HOST: tela_proxy_1
       APP_PORT: 80
-      # tela is a multi-user team wiki that ships its own email-first auth, and
-      # exposes endpoints that cannot carry an Umbrel session cookie: the MCP
-      # server (/api/mcp, bearer-authed), WebDAV sync (/dav, PAT-as-Basic),
-      # public/blog spaces, and password-gated share links. Fronting the whole
-      # app with Umbrel's single-owner auth would lock out non-owner teammates
-      # and break those clients — so the app owns access control (WHITELIST "*").
-      # The one exception is first-run admin setup: gate /setup + /api/setup
-      # behind Umbrel auth so only the box owner can claim the first admin
-      # account (a LAN device can't race to it). Blacklist wins over whitelist;
-      # bare rules match that exact path, so /api/setup/status stays public.
-      PROXY_AUTH_ADD: "true"
-      PROXY_AUTH_WHITELIST: "*"
-      PROXY_AUTH_BLACKLIST: "/setup,/api/setup"
+      # tela has its own accounts, and teammates, share links, public spaces,
+      # AI agents and WebDAV clients can't pass the Umbrel login.
+      PROXY_AUTH_ADD: "false"
 
-  # Caddy — the single web entrypoint. Serves the SPA and reverse-proxies
-  # /api to the backend. Listens on :80 internally; app_proxy fronts it.
   proxy:
-    image: ghcr.io/zcag/tela-proxy:0.9.0@sha256:1c4b7d612cf2ee10e2d3f9a3d6008ce229f94ac61ce9306ecfc5b7069eb1c992
+    image: ghcr.io/zcag/tela-proxy:0.12.2@sha256:0e97863e993d06e4cabc0e8fb3a1945da429bc53894d433516e3c34c74ff1d69
     restart: on-failure
     environment:
       TELA_SITE_ADDRESS: ":80"
@@ -32,26 +18,26 @@ services:
       - backend
       - frontend
 
-  # Go API server. Runs its embedded Postgres migrations on first connect.
   backend:
-    image: ghcr.io/zcag/tela-backend:0.9.0@sha256:78479914ff63e7481d8c5a046367f45db4a6c500a11347a07f86f3af72ccb616
+    image: ghcr.io/zcag/tela-backend:0.12.2@sha256:108a9f6f4fd52dbec3b35e75d6702d56237ce3e69b138b36fa5ff7c935ab3c09
+    init: true
     restart: on-failure
     environment:
       TELA_PUBLIC_BASE_URL: "http://${DEVICE_DOMAIN_NAME}:${APP_TELA_PORT}"
       TELA_DATABASE_URL: "postgres://tela:${APP_TELA_POSTGRES_PASSWORD}@postgres:5432/tela?sslmode=disable"
       TELA_SHARE_SECRET: ${APP_TELA_SHARE_SECRET}
       TELA_API_KEY_SECRET: ${APP_TELA_API_KEY_SECRET}
-      # This package ships no SMTP relay, so email verification / password-reset
-      # links would only land in the container logs. Seed self-registration
-      # closed on first boot; the admin creates users from the app UI (and can
-      # flip this on later in Settings → Instance if they wire up SMTP). Seed is
-      # ignored once set, so a later admin choice always wins.
+      # Creates the admin on first boot so nobody else can claim it through the
+      # setup page. Ignored once any user exists.
+      TELA_ADMIN_USERNAME: umbrel
+      TELA_ADMIN_PASSWORD: ${APP_PASSWORD}
+      # No SMTP is set up, so start with self-registration closed. Only applies
+      # on first boot; the admin can change it later in Settings.
       TELA_REGISTRATION_OPEN: "false"
-      # PDF export: the backend POSTs to gotenberg, which renders the reader via
-      # the internal proxy origin (never a public URL).
+      # Umbrel handles app updates, so skip tela's daily update check.
+      TELA_UPDATE_CHECK: "0"
       TELA_GOTENBERG_URL: http://gotenberg:3000
       TELA_PDF_RENDER_BASE_URL: http://proxy
-      # Slidev deck render sidecar.
       TELA_DECK_URL: http://deck:3344
     depends_on:
       postgres:
@@ -61,15 +47,10 @@ services:
       deck:
         condition: service_started
 
-  # nginx serving the built React frontend assets.
   frontend:
-    image: ghcr.io/zcag/tela-frontend:0.9.0@sha256:a17dcf8160e516360c303ae789df935bef147cd032438893f8fc1989111b6fbc
+    image: ghcr.io/zcag/tela-frontend:0.12.2@sha256:d6fd3fa3b819c24e4a01f6dd616cd53ee39a10350a70ba83ab2d435a33adaf23
     restart: on-failure
 
-  # Primary datastore. pgvector/pgvector ships the `vector` extension on top of
-  # the official postgres:17 image — tela's semantic search needs CREATE
-  # EXTENSION vector. All user content, pages, and uploaded attachments live
-  # here (tela has no on-disk blob store), so this volume holds everything.
   postgres:
     image: pgvector/pgvector:0.8.3-pg17@sha256:be400b50812ab2cc908ed78593fda2e51e3b45fe774fa637f1c7b16e68531d95
     restart: on-failure
@@ -86,15 +67,12 @@ services:
       retries: 20
       start_period: 10s
 
-  # PDF export engine (headless-Chromium HTML→PDF). Internal only.
   gotenberg:
     image: gotenberg/gotenberg:8.34.0@sha256:67097317623a503ba2a6a7e9ae8db6929a1f7e1bbd88077bacf2d325fbdab923
     restart: on-failure
 
-  # Deck render sidecar — Slidev markdown → slide images / PDF. The /data cache
-  # is regenerable (excluded from backups via backupIgnore).
   deck:
-    image: ghcr.io/zcag/tela-deck:0.9.0@sha256:630d334f622228850e5442f90f8feff79813c3d886e35c1ce3e22e87a6997a31
+    image: ghcr.io/zcag/tela-deck:0.12.2@sha256:7b536df61c2f3549e8df8d1414343b2bf1209b645c2b7a5f766ba5e9e843aada
     restart: on-failure
     volumes:
       - ${APP_DATA_DIR}/data/deck:/data
