@@ -21,15 +21,35 @@ description: >-
 
   LaWallet NWC is pre-alpha software. Do not use it with real funds until you
   are comfortable with the risks.
-releaseNotes: >-
-  Nostr sign-in now also works when you open the app locally at umbrel.local:2288 after a public domain is set.
+releaseNotes: |-
+  ![LaWallet v2.11.0 — BIP-353. BOLT12. Hardened.](https://raw.githubusercontent.com/lawalletio/lawallet-nwc/main/docs/changelogs/assets/v2.11.0.png)
 
+  ## Summary
 
-  New: publish a silent payment address and a BOLT12 offer for each lightning address over BIP-353 DNS, a redesigned Integrations page, and a tabbed address page.
+  A lightning address can now be paid **on-chain and over BOLT12 at the same
+  name** (#430, #435). Each address can publish a BIP-352 silent payment address
+  and a BOLT12 offer in one BIP-353 DNS record, so wallets that support it pay
+  `₿user@domain` directly. The record is written through a new Cloudflare or
+  Vercel DNS integration, and operators turn each protocol on under Settings ▸
+  Infrastructure. The address page is split into Setup, Recent invoices and
+  Danger tabs, and the address list shows a BIP-353 badge (#437).
 
+  The **Integrations** page is redesigned (#431): a searchable card grid with
+  brand icons, status badges and a setup dialog with a connection test.
 
-  Fixes: lightning address invoices are verified before they count as paid, account linking and device tokens are stricter, the NWC listener copes with rate-limited relays, and swap quotes are more accurate.
+  Remote wallets gain a **custody** property (#425). A `backend` wallet's NWC
+  connection string stays on the instance and is never returned to a client.
 
+  A **security pass** (#426) closes three holes found in an internal review:
+  lightning address invoices are now verified against the wallet's bolt11 and
+  preimage before they count as paid, account-link and passkey proofs must carry
+  a purpose marker, and QR device tokens only reach routes that opt in.
+
+  Nostr sign-in works again from a node's **local address** (`umbrel.local:2288`,
+  `<name>.local` on StartOS) after a public domain is configured (#438), as
+  reported by the Umbrel team on getumbrel/umbrel-apps#5801.
+
+  Rel…
 
   Full release notes: https://github.com/lawalletio/lawallet-nwc/releases/tag/v2.11.0
 
