@@ -2,7 +2,9 @@ const {readFileSync} = require('node:fs')
 const origin = require('./origin.cjs')
 
 // Extend the pinned image's configuration so uploads keep all upstream response headers and MIME restrictions.
+// One loopback address lets nginx reconnect as soon as each service is listening after a restart.
 const upstream = readFileSync('/etc/nginx/nginx.conf', 'utf8')
+  .replaceAll('proxy_pass http://localhost:', 'proxy_pass http://127.0.0.1:')
 function after(config, marker, addition) {
   if (config.split(marker).length !== 2) throw new Error('Unexpected Postiz nginx configuration at ' + marker)
   return config.replace(marker, () => marker + '\n' + addition)
