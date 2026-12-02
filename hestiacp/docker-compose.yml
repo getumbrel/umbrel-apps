@@ -1,9 +1,9 @@
 version: "3.7"
 
 services:
-  # HestiaCP serves a self-signed HTTPS panel on 8083. Umbrel's app_proxy
-  # validates upstream TLS and can't skip it, so a tiny socat sidecar tunnels
-  # plain HTTP to TLS to the panel.
+  # HestiaCP serves its panel only over HTTPS (self-signed) on 8083, but
+  # umbrelOS's app gateway only talks plain HTTP to the app, so a tiny socat
+  # sidecar bridges plain HTTP to TLS for the panel.
   app_proxy:
     environment:
       APP_HOST: hestiacp_sslproxy_1
