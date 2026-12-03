@@ -1,0 +1,74 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: standby_web_1
+      APP_PORT: 3100
+
+  web:
+    image: ghcr.io/thefuckisalommy/standby:0.8.33@sha256:d803fafc88d855d4d3b4dcc46463b710885a721645ad43d3dab1a4fc7ffb5d6e
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m30s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PORT: 3100
+      STANDBY_BIND: 0.0.0.0
+      STANDBY_DEPLOYMENT: umbrel
+      STANDBY_PASSWORD: ${APP_PASSWORD}
+      STANDBY_ALLOWED_HOSTS: ${APP_DOMAIN},${APP_HIDDEN_SERVICE}
+      DATA_DIR: /data
+      CHECKIN_DIR: /checkin
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+      - ${APP_DATA_DIR}/data/checkin:/checkin
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3100/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # Check-in receiver: the check-in-only front door, on the LAN
+  # at port 3101 — NOT behind Umbrel's app-auth proxy, because a key
+  # holder has no Umbrel login. It runs the same image with a different
+  # command, and it mounts ONLY the shared /checkin directory: the key
+  # hashes the app publishes (keys.json) and the check-in timestamps it
+  # writes (last.json). It never mounts /data, so it cannot see the
+  # transactions — even from inside its own container. A key presented
+  # here can only record a check-in; it cannot read, broadcast, or
+  # change anything. (It shares the Umbrel network with the web
+  # service, as every app does — the app login above is what keeps it,
+  # and every other container, out of the web API.) The main app merges
+  # a newer timestamp from last.json on every status read and on the
+  # hourly tick.
+  checkin:
+    image: ghcr.io/thefuckisalommy/standby:0.8.33@sha256:d803fafc88d855d4d3b4dcc46463b710885a721645ad43d3dab1a4fc7ffb5d6e
+    command: ["node", "checkin-receiver/server.js"]
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PORT: 3101
+      STANDBY_BIND: 0.0.0.0
+      STANDBY_DEPLOYMENT: umbrel
+      STANDBY_ALLOWED_HOSTS: ${APP_DOMAIN},${APP_HIDDEN_SERVICE}
+      CHECKIN_DIR: /checkin
+    volumes:
+      - ${APP_DATA_DIR}/data/checkin:/checkin
+    ports:
+      - "3101:3101"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3101/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
