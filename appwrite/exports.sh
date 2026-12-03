@@ -1,0 +1,7 @@
+export APP_APPWRITE_OPENSSL_KEY="$(derive_entropy "${app_entropy_identifier}-openssl-key")"
+export APP_APPWRITE_TRACKING_SECRET="$(derive_entropy "${app_entropy_identifier}-tracking-secret")"
+export APP_APPWRITE_EXECUTOR_SECRET="$(derive_entropy "${app_entropy_identifier}-executor-secret")"
+export APP_APPWRITE_JOBS_SECRET="$(derive_entropy "${app_entropy_identifier}-jobs-secret")"
+export APP_APPWRITE_GEO_SECRET="$(derive_entropy "${app_entropy_identifier}-geo-secret")"
+export APP_APPWRITE_DB_PASSWORD="$(derive_entropy "${app_entropy_identifier}-db-password")"
+export APP_APPWRITE_CLICKHOUSE_PASSWORD="$(derive_entropy "${app_entropy_identifier}-clickhouse-password")"
