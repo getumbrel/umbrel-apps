@@ -1,0 +1,18 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: c0mpute_worker_1
+      APP_PORT: 8080
+
+  worker:
+    image: ghcr.io/profullstack/c0mpute-worker:0.3.146@sha256:56963760220e4422456f18c01b0a910af8d8d8779327b6880088af02b2aa216e
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      C0MPUTE_UI_BIND: "0.0.0.0:8080"
+      C0MPUTE_REF: store-umbrel
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
