@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+APP_DIR="${APP_DATA_DIR:-$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")}"
+DATA_DIR="${APP_DATA_ROOT:-${APP_DIR}/data}"
+
 # Current umbrelOS releases include python3. This block uses only Python's
 # standard library, so it has no third-party Python dependencies.
 #
 # Do not create or chown folders in Umbrel's shared Downloads storage here.
 # umbrelOS provisions that storage, and LazyLibrarian runs as UID/GID 1000
 # and creates its required subdirectories with its default 0755 permissions.
-python3 - "${APP_DATA_DIR}" "${UMBREL_ROOT}" <<'PY'
+python3 - "${APP_DIR}" "${DATA_DIR}" "${UMBREL_ROOT}" <<'PY'
 import configparser
 import os
 from pathlib import Path
@@ -16,8 +19,9 @@ import sys
 import tempfile
 
 app_data_dir = Path(sys.argv[1])
-umbrel_root = Path(sys.argv[2])
-config_path = app_data_dir / "data/config/config.ini"
+data_dir = Path(sys.argv[2])
+umbrel_root = Path(sys.argv[3])
+config_path = data_dir / "config/config.ini"
 torrent_flag = app_data_dir / "TORRENT_CLIENT_CONFIGURED_BY_UMBREL"
 sabnzbd_flag = app_data_dir / "SABNZBD_CONFIGURED_BY_UMBREL"
 
