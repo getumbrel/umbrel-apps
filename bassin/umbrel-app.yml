@@ -1,5 +1,5 @@
 manifestVersion: 1
-version: "2.1.20"
+version: "2.1.21"
 id: bassin
 name: Bassin
 tagline: Solo Bitcoin Mining Pool (ckPool)
@@ -22,17 +22,14 @@ category: bitcoin
 dependencies:
   - bitcoin
 releaseNotes: >-
-  Bassin's mining engine (CKPool) is now maintained by blockdyor, Bassin's developer, who has taken over its upkeep from the Umbrel team. Your pool settings and payout address carry over unchanged.
+  Updates CKPool to v1.2.0-5 and makes Bassin significantly smaller and faster.
 
 
-  This update brings the redesigned Bassin interface, Stratum V2, and safer Settings while mining.
-
-
-    - Optional Noise-encrypted Stratum V2 (port 3457) and Job Declaration (port 3458) can be enabled anytime in Settings → Stratum V2 (Stratum V1 remains active by default on port 3456)
-    - Support for Bitcoin Core's mining interface (IPC) when enabled in Bitcoin Node, with automatic fallback to RPC and ZMQ (works with both Bitcoin Core and Bitcoin Knots)
-    - Settings now requires your Bassin app password and uses Save and Save & Restart Pool, so the pool only restarts when you choose
-    - New Worker Best Diff Leaderboard and Hashrate Averages widgets
-    - Lower memory use
+    - Updates CKPool to upstream bb7991c6 (Stratum V2 vardiff fix for fractional difficulty channels, highdiff floor fix for suggest_difficulty, and SV2 passthrough), compiled with portable -O3 and LTO (-flto=auto)
+    - Displays the CKPool build revision (CKPool v1.2.0-5) in the Bassin top bar
+    - Cuts the Bassin UI image download size nearly in half (79 MiB to 40.4 MiB) by replacing the 121 MiB offline GeoIP MMDB with a compact 51.4 MiB pure-Python binary lookup table (zero persistent RAM, zero external requests)
+    - Adds pre-compressed static gzip assets with immutable browser caching and lazy-loads the 3D globe asynchronously for faster initial page loads
+    - Strips unused fonts, favicons, UI components, packages, and redundant GeoJSON metadata
 
 
   Full changelog: https://github.com/blockdyor/bassin/blob/main/docs/whats-new.md
