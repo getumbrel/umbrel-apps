@@ -55,7 +55,7 @@ services:
         ipv4_address: ${APP_BITCOIN_CASH_NODE_NODE_IP}
 
   web:
-    image: ghcr.io/danhaus93-ops/bchn-dashboard:8bb17f3689d837dbd370ac0d35e4a158ea12b75a@sha256:7c292722411525908ddb80ac56915db88213e245ac0e3e8a683a3d4ebcd2ae24
+    image: ghcr.io/danhaus93-ops/bchn-dashboard:db30e426ea243b426e5f5152f20941905352fc1d@sha256:41c3989f19fe418be8af9d8442fd5ee9850f108cc318a1bd4433877abbae6fa1
     restart: on-failure
     user: "1000:1000"
     volumes:
@@ -64,10 +64,13 @@ services:
       - bitcoind
     environment:
       PORT: 3000
-      APP_VERSION: v29.1.37
+      APP_VERSION: v29.1.38
       TOR_IP: ${APP_BITCOIN_CASH_NODE_TOR_IP}
       RPC_HOST: bitcoind
       RPC_PORT: "8332"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
+      # Settings password: shown to the owner by umbrelOS (deterministicPassword);
+      # other apps on the network never see it.
+      APP_PASSWORD: ${APP_PASSWORD}
       PUBLIC_HOST: ${DEVICE_DOMAIN_NAME}
