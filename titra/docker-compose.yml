@@ -1,0 +1,24 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: titra_web_1
+      APP_PORT: 3000
+
+  web:
+    image: titraio/titra:v1.2.1@sha256:473e77d3210ca77fc7fb802908266f9a085dfafe4be03a3863bd92616aef0245
+    restart: on-failure
+    depends_on:
+      - titra-mongodb
+    environment:
+      ROOT_URL: "http://${DEVICE_DOMAIN_NAME}:3471"
+      MONGO_URL: "mongodb://titra:${APP_SEED}@titra-mongodb:27017/titra?authSource=admin&directConnection=true"
+      PORT: "3000"
+
+  titra-mongodb:
+    image: mongo:8.0.38@sha256:479e85ced54ffb8a40dade1dcde2da2a9ae858515b9415e9cc54bfb8f0575d01
+    restart: on-failure
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: titra
+      MONGO_INITDB_ROOT_PASSWORD: ${APP_SEED}
+    volumes:
+      - ${APP_DATA_DIR}/data/mongodb:/data/db
