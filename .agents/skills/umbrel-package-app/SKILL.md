@@ -1,6 +1,6 @@
 ---
 name: umbrel-package-app
-description: Use when packaging a new app for the Umbrel App Store, including upstream discovery, manifest and compose authoring, Umbrel runtime rules, persistence, and readiness for testing.
+description: Use when packaging a new app for the Umbrel App Store or a community app store, including upstream discovery, manifest and compose authoring, Umbrel runtime rules, persistence, and readiness for testing.
 ---
 
 # Umbrel Package App
@@ -8,6 +8,28 @@ description: Use when packaging a new app for the Umbrel App Store, including up
 Create an Umbrel App Store package for a self-hosted app.
 
 Keep changes scoped to the requested app unless the task explicitly requires shared changes.
+
+## Who Submits Apps
+
+"Getting an App on Umbrel" in the repo `README.md` says which apps the App Store takes and who submits them. Read it before writing files if the goal is a pull request to the official App Store. This section is how to apply it.
+
+- Ask the user whether they develop or maintain the app, when it is not clear.
+- Check whether the app is established: how long the project has existed, its release history, and whether people other than its authors use it (issues and discussions from other users, forks, stars, mentions elsewhere, packages on other self-hosting platforms). No single number decides it, and a small app can qualify if the people it is for rely on it.
+- If the user does not develop the app, do not prepare a pull request. Help them search the existing app requests and add a 👍, or open a new app request with the "App request" issue form.
+- If the app is not established yet, tell the user plainly and kindly, and offer to package it for a community app store instead (https://github.com/getumbrel/umbrel-community-app-store). Do not open a pull request here in the meantime.
+- If the user develops an established app, they can submit it themselves with this skill, or open an app request and let Umbrel package it. Mention both options.
+- If it is unclear which case applies, for example a new app from a team that already has a track record, suggest opening an app request that describes the app and asks.
+
+These checks are only for pull requests to the official App Store. They do not apply when packaging for a community app store or for the user's own device.
+
+## Community App Stores
+
+When packaging for a community app store instead of the official App Store, follow this skill with these differences:
+
+- Start from the template at https://github.com/getumbrel/umbrel-community-app-store and set the store's `id` and `name` in `umbrel-app-store.yml`.
+- The app ID and its folder name must start with the store ID and a dash, for example `sparkles-hello-world` in a store with the ID `sparkles`. Use the prefixed ID wherever the app ID appears, such as container names in `APP_HOST`.
+- Set `icon` and `gallery` in the manifest to full URLs of images the developer hosts. The official App Store rules to omit `icon` and use `gallery: []` do not apply.
+- Set `submission` to the app's own repository, since there is no pull request to this repository. The developer publishes by pushing to their own store repository, and users add that repository's URL in umbrelOS.
 
 ## App Store Gates
 
@@ -423,6 +445,7 @@ Use `umbrel-test-app`. A package is not ready until it installs through Umbrel, 
 
 ## PR Readiness
 
+- In the PR body, state what the "Who Submits Apps" checks found: the user's role in the project, how long the project has existed, its release history, and the evidence that people beyond its authors use it.
 - Keep the diff scoped to one app unless the task explicitly requires shared changes.
 - Do not include generated secrets, rendered templates, runtime data, screenshots, or unrelated files.
 - In the PR body, include the app/version, upstream project URL, image source, testing performed, and any host access, permissions, default credentials, or notable setup behavior.

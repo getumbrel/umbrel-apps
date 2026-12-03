@@ -1,4 +1,15 @@
 <!--
+Before you open this:
+
+The App Store takes apps that people already rely on, submitted by the developers
+who build them.
+- Don't develop the app? Open an app request instead.
+- New or personal project? Start with a community app store:
+  https://github.com/getumbrel/umbrel-community-app-store
+
+We update most apps ourselves, so update pull requests are only needed from
+an app's own developers. More in "Getting an App on Umbrel" in the README.
+
 Title format:
 - Add <app name>
 - Update <app name> to <version>
@@ -14,6 +25,8 @@ New app / App update / Metadata only
 App ID:
 Upstream project:
 Version:
+
+- [ ] I am a developer or maintainer of this app
 
 ## Summary
 

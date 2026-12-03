@@ -11,6 +11,10 @@ This skill contains the normal update workflow. Consult `umbrel-package-app` onl
 
 Keep changes scoped to the requested app unless the task explicitly requires shared changes.
 
+## Who Opens Update PRs
+
+Umbrel updates most App Store apps itself, and some are updated by their own developers; see "Keeping apps up to date" in the repo `README.md`. Before preparing an update pull request, ask whether the user develops or maintains the app, when it is not clear. If they do not, help them open an "App package issue" instead.
+
 ## What Umbrel Sees
 
 - Umbrel shows an available app update when the app-store manifest `version` for an installed `id` differs from the installed app's `version`.

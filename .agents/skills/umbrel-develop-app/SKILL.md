@@ -123,6 +123,12 @@ Design storage so data survives container recreation and upgrades do not require
 - Never log secrets, tokens, cookies, private URLs, or personal data.
 - Document runtime data directories, required ports, environment variables or secret files, optional integrations, and destructive maintenance tasks.
 
+## Getting It To Users
+
+Most new apps start out in a community app store (https://github.com/getumbrel/umbrel-community-app-store), where they can find users and build a release history. Do not assume a new app can launch with an official App Store pull request. There are exceptions, such as a new app from a team that already has a track record. When that might apply, suggest opening an app request to ask before packaging.
+
+Use `umbrel-package-app` to package for either. "Getting an App on Umbrel" in the umbrel-apps `README.md` says how apps get into the App Store.
+
 ## Good App Shapes
 
 Use these as common shapes, not as the only acceptable categories:
