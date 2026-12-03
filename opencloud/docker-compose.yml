@@ -1,63 +1,103 @@
-version: "3.7"
-
 services:
   app_proxy:
     environment:
       APP_HOST: opencloud_gateway_1
       APP_PORT: 8080
-      # OpenCloud authenticates users itself. OIDC discovery, token exchange,
-      # desktop/mobile clients and public shares must work without Umbrel cookies.
+      # OpenCloud authenticates clients itself and serves password-protected share links.
       PROXY_AUTH_ADD: "false"
 
   gateway:
-    image: nginxinc/nginx-unprivileged:1.30.0-alpine@sha256:808f7846d21a9c94cf53833e8807a00a33fd0b65cc47fb05b79efe366c2d201f
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
     user: "1000:1000"
     restart: on-failure
-    # Skip image entrypoint scripts; Umbrel renders the complete config.
-    entrypoint: ["nginx"]
-    command: ["-g", "daemon off;"]
+    networks: [default, backend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:mode=1777
     volumes:
       - ${APP_DATA_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
+    entrypoint: ["nginx"]
+    command: ["-g", "daemon off;"]
 
   web:
-    image: opencloudeu/opencloud-rolling:8.0.1@sha256:1e78144071ab3fc20d2533dd4c5709d24b7e1669c96439fdf7c73cb2808a5d5e
+    image: &opencloud_image opencloudeu/opencloud-rolling:9.2.0@sha256:99698aea6bd88cf28004c773941cf69e2d24da136a3a45f9819b90b60506d14d
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m
+    networks:
+      backend:
+        aliases: [opencloud-backend]
+      previews:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         umask 077
+        if [ "$$OPENCLOUD_OLD_DATA" = "true" ] && [ ! -d /var/lib/opencloud/idm ]; then
+          echo "Previous PR data found. Stop OpenCloud and restore the old data into data/files with its matching data/config before restarting. See PR #6131." >&2
+          exit 1
+        fi
         if [ ! -e /etc/opencloud/opencloud.yaml ]; then
+          # Never initialize a new identity over existing data without its config.
+          existing_data="$$(find /var/lib/opencloud -mindepth 1 -maxdepth 1 ! -name .gitkeep ! -name lost+found -print)"
+          if [ -n "$$existing_data" ]; then
+            echo "OpenCloud storage already contains data. Restore its matching configuration before starting the server." >&2
+            exit 1
+          fi
           opencloud init --insecure=false --config-path /etc/opencloud --quiet
         fi
         exec opencloud server
     environment:
-      OC_URL: https://${APP_DOMAIN}:${APP_PROXY_PORT}
+      OC_URL: https://${APP_OPENCLOUD_HOST}:${APP_PROXY_PORT}
+      OPENCLOUD_OLD_DATA: ${APP_OPENCLOUD_OLD_DATA:-false}
       OC_CONFIG_DIR: /etc/opencloud
       OC_BASE_DATA_PATH: /var/lib/opencloud
-      OC_LOG_LEVEL: info
-      OC_LOG_COLOR: "false"
-      OC_LOG_PRETTY: "false"
       OC_INSECURE: "false"
       PROXY_HTTP_ADDR: 0.0.0.0:9200
       PROXY_TLS: "false"
       IDM_ADMIN_PASSWORD: ${APP_PASSWORD}
       IDM_CREATE_DEMO_USERS: "false"
-      # Trust only the public Umbrel CA in addition to the image's system CAs.
+      OC_EXCLUDE_RUN_SERVICES: thumbnails
+      WEBDAV_THUMBNAILS_GENERATOR_URL: http://thumbnails:9186
       SSL_CERT_FILE: /run/umbrel-ca.pem
     extra_hosts:
-      # Containers do not resolve .local through mDNS. Reach Umbrel's HTTPS
-      # listener via the host while keeping the OIDC hostname and TLS SNI intact.
-      - ${APP_DOMAIN}:host-gateway
+      - ${APP_OPENCLOUD_HOST}:host-gateway
     volumes:
       - ${APP_DATA_DIR}/data/config:/etc/opencloud
-      - ${APP_DATA_DIR}/data/storage:/var/lib/opencloud
-      # Public certificate only; no CA key, host directory or Docker socket.
+      - ${APP_DATA_DIR}/data/files:/var/lib/opencloud
       - ${UMBREL_ROOT}/lan-ingress/ca.pem:/run/umbrel-ca.pem:ro
+    depends_on:
+      thumbnails: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9205/healthz"]
+      test: ["CMD", "opencloud", "proxy", "health"]
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 90s
+
+  thumbnails:
+    image: *opencloud_image
+    user: "1000:1000"
+    command: ["thumbnails", "server"]
+    restart: on-failure
+    networks: [previews]
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      THUMBNAILS_HTTP_ADDR: 0.0.0.0:9186
+      MICRO_REGISTRY: memory
+    healthcheck:
+      test: ["CMD", "opencloud", "thumbnails", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+networks:
+  backend: {}
+  previews:
+    internal: true
