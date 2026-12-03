@@ -7,13 +7,14 @@ services:
       PROXY_AUTH_ADD: "false"
 
   app:
-    image: rocketchat/rocket.chat:9.0.0@sha256:ce4f33c7efc0f0cc672ed9c3de46d32d811a4b109df2247817d9a80ba283f415
+    image: rocketchat/rocket.chat:9.1.0@sha256:213e80ff6a85099564716b849568d0cb6471f0bb96a75d24e739147f535c7512
     restart: on-failure
     environment:
       MONGO_URL: mongodb://rocketchat_db_1:27017/rocketchat?replicaSet=rs0
       ROOT_URL: https://${DEVICE_DOMAIN_NAME}:3112
       PORT: "3000"
       DEPLOY_METHOD: docker
+      MOLECULER_ENCRYPTION_SECRET: ${APP_SEED}
     depends_on:
       db:
         condition: service_healthy
