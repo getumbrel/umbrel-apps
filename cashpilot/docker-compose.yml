@@ -1,0 +1,43 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: cashpilot_ui_1
+      APP_PORT: 8080
+      # These endpoints authenticate the caller with a CashPilot worker key.
+      PROXY_AUTH_WHITELIST: "/api/workers/heartbeat,/api/workers/earnings-import,/api/workers/retire"
+
+  ui:
+    image: drumsergio/cashpilot:3.4.0@sha256:e843d83d5534eaa4c7654a11de9cc3d3ca06446b4f36463a49dc4cbb352dea37
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      CASHPILOT_UMBREL_SETUP_TOKEN: "${APP_PASSWORD:?missing Umbrel app password}"
+      CASHPILOT_API_KEY: "${APP_CASHPILOT_FLEET_KEY:?missing Umbrel fleet key}"
+    volumes:
+      - "${APP_DATA_DIR}/data/ui:/data"
+    command:
+      - sh
+      - -ec
+      - |
+        python - <<'PY'
+        import asyncio
+        import os
+
+        from app import database
+
+        async def seed_setup():
+            try:
+                database.verify_encryption_key_matches()
+                await database.init_db()
+                if not await database.has_any_users():
+                    await database.set_config("_setup_token", os.environ["CASHPILOT_UMBREL_SETUP_TOKEN"])
+            finally:
+                await database.close_shared()
+
+        asyncio.run(seed_setup())
+        PY
+        unset CASHPILOT_UMBREL_SETUP_TOKEN
+        exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8080 --no-access-log
