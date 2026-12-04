@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.62.2"
+version: "3.63.0"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,6 +44,12 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: >-
+  This update adds optional mirroring of GitHub container images and discussions, and copies pull request comments, reviews, and labels. Container images and discussions are off by default and require the appropriate source and destination token permissions.
+
+  Copy comments and reviews is on by default for mirrored pull requests. The next sync makes a one-time pass through existing pull requests to add their comments, using roughly one additional GitHub request per pull request.
+
+  Incomplete pull request details are retried on later syncs. Log lines now identify their repository, and startup no longer sends refused repair requests for repositories that have not yet been mirrored. No new database migration is required for this release.
+
   This update prevents browsers and password managers from autofilling saved login credentials into source and destination username, token, and secret fields. If autofill previously replaced these settings, enter the correct username and token again on the Configuration page.
 
   🔒 This update adds checks that make mirrors private when their source repositories become private. Visibility checks can reuse a cached result for up to an hour; make the destination private yourself before adding sensitive content to a newly private source. Existing mirrors also receive replacement source tokens on Gitea 1.27 and later; Forgejo and older Gitea instead make inaccessible mirrors private.
@@ -90,5 +96,5 @@ releaseNotes: >-
 
   New configurations start with scheduling off unless enabled through environment variables. Repository cleanup no longer automatically archives or deletes destination copies when a source disappears. If updating from before 3.17 and using registered OAuth provider clients, rotate each client secret after upgrading.
 
-  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.62.2
+  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.63.0
 path: ""
