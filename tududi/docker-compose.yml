@@ -8,22 +8,34 @@ services:
       PROXY_AUTH_ADD: "false"
 
   web:
-    image: chrisvel/tududi:1.2.4@sha256:4dd5842ab6065435fe70dad71fe23fcc261e8d15991fde13009c595f77726fca
+    image: chrisvel/tududi:2.1.6@sha256:45bfc09171664b21d7f62f15a1260214c258f980e2e32b785e506618178200c8
     restart: on-failure
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
       TUDUDI_USER_EMAIL: "admin@umbrel.local"
       TUDUDI_USER_PASSWORD: "${APP_PASSWORD}"
-      TUDUDI_SESSION_SECRET: "${APP_SEED}"
-
-      TUDUDI_ALLOWED_ORIGINS: "http://${DEVICE_DOMAIN_NAME}:3382"
-      TUDUDI_TRUST_PROXY: "1"
-
-      DB_FILE: "/app/db/production.sqlite3"
-      TUDUDI_UPLOAD_PATH: "/app/uploads"
-
+      TUDUDI_SESSION_SECRET: "${APP_TUDUDI_SESSION_SECRET}"
+      TUDUDI_TRUST_PROXY: "true"
+      DATABASE_URL: "postgres://tududi:${APP_TUDUDI_DB_PASSWORD}@tududi_db_1:5432/tududi"
       PUID: "1000"
       PGID: "1000"
-
     volumes:
-      - ${APP_DATA_DIR}/data/db:/app/db
       - ${APP_DATA_DIR}/data/uploads:/app/uploads
+      - ${APP_DATA_DIR}/data/backups:/app/backups
+
+  db:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: on-failure
+    environment:
+      POSTGRES_DB: tududi
+      POSTGRES_USER: tududi
+      POSTGRES_PASSWORD: "${APP_TUDUDI_DB_PASSWORD}"
+    volumes:
+      - ${APP_DATA_DIR}/data/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tududi -d tududi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
