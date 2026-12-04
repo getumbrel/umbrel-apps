@@ -8,7 +8,7 @@ services:
       PROXY_AUTH_WHITELIST: /metrics
 
   init-permissions:
-    image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
     user: "0:0"
     restart: on-failure
     environment:
@@ -105,8 +105,12 @@ services:
 
         echo "[init-permissions] complete"
 
+  # ckpool built unmodified from upstream commit c6650dd (v1.2.0-216) by
+  # github.com/danhaus93-ops/lonestrike-ckpool, for any x86-64 or ARM64 CPU.
+  # Replaces the 590fb2a image, which a crafted mining username crashes
+  # (upstream fix c6c7d05).
   ckpool:
-    image: ghcr.io/getumbrel/docker-ckpool-solo:590fb2a@sha256:4e6b8f4f9c7d74c2111a6e082a2bbdc936fa510989a81e7cef714d1da944336b
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r2@sha256:d2736d7cbe1184730bfe22d755c1afa1fa33bee9d5e67d1c65b36ccf61121266
     user: "1000:1000"
     depends_on:
       init-permissions:
@@ -131,7 +135,7 @@ services:
       - ${APP_DATA_DIR}/data/ckpool/logs:/var/log/ckpool
 
   stunnel:
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.7.6@sha256:408c8d029404fed02013431ee46ddd57f62f76314fd3f1e79528d62e0d46c96d
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.7.9@sha256:bfa15564128a6f185c9b0c2e3f4ab4a7e237f3b1a72d79ea66925d5db26dcb2c
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -146,7 +150,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.7.6@sha256:7098a4726cbf7560de60712820f4a941b260a1c685ec8a4f7c54ba599415ee84
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.7.9@sha256:6522df91fffe00d2f36b28ab291d053b4e97d23fd2805b10e0244a98d8d74ee4
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -166,6 +170,8 @@ services:
       - ${APP_DATA_DIR}/data/config:/app/config
     environment:
       - NODE_ENV=production
+      # umbrelOS's app password (deterministicPassword): a browser trades it for the API key
+      - APP_PASSWORD=${APP_PASSWORD}
       - CKPOOL_LOG_DIR=/var/log/ckpool
       - CKPOOL_CONFIG_DIR=/etc/ckpool
       - CONFIG_DIR=/app/config
@@ -188,7 +194,7 @@ services:
       - STRATUM_PORT_TLS=32224
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.7.6@sha256:be99981206f0a67dc4b7dc016f9225fe176b4a5a3c997bd34e4808155ca6b440
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.7.9@sha256:2626be2d4d52786c3bb31ad1ffdad18dcf27e1fbe42a2322c4f3aab334665d2f
     restart: on-failure
     security_opt:
       - no-new-privileges:true
