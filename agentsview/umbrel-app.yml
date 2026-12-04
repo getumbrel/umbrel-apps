@@ -1,0 +1,70 @@
+manifestVersion: 1
+id: agentsview
+storage:
+  dataRoot: data
+folderAccess:
+  - id: claude-code-sessions
+    name: Claude Code sessions
+    note: Select a copy of a computer's ~/.claude/projects folder. AgentsView reads it and never changes it.
+    mounts:
+      - service: server
+        targetPath: /agents/claude
+        readOnly: true
+  - id: codex-sessions
+    name: Codex sessions
+    note: Select a copy of a computer's ~/.codex/sessions folder. AgentsView reads it and never changes it.
+    mounts:
+      - service: server
+        targetPath: /agents/codex
+        readOnly: true
+category: developer
+name: AgentsView
+version: "0.49.1"
+tagline: Browse, search, and track costs across your AI coding agents
+description: >-
+  AgentsView keeps a searchable archive of your AI coding agent sessions on
+  your Umbrel. Read full transcripts with tool calls and code, search across
+  every session, and see token use and cost by day, project, agent, and model.
+
+
+  Setup note: when you first open AgentsView, it asks for a token. Paste the
+  password shown on this app's info screen. A new install has no sessions yet.
+  Add them in one of these ways:
+
+
+  - Import a Claude.ai or ChatGPT data export in the browser: open More
+  actions (the "…" button in the header) and choose Import conversations.
+
+  - Copy or sync a computer's Claude Code (~/.claude/projects) or Codex
+  (~/.codex/sessions) folder to your Umbrel, for example with a file-sync app
+  or a network share, then select that folder in this app's settings (umbrelOS
+  2.0 or later). AgentsView reads it without changing it and picks up new
+  sessions as they arrive.
+
+
+  The archive, full-text index, and settings are stored in an embedded SQLite
+  database on your Umbrel. Session content is not sent anywhere unless you turn
+  on a feature that shares it. The server downloads public model-pricing
+  catalogs from GitHub and OpenRouter to estimate costs.
+
+
+  The agentsview command-line tool and its MCP server can read this archive
+  from another computer: pass `--server http://umbrel.local:8497` and set
+  `AGENTSVIEW_SERVER_TOKEN` to the same password.
+releaseNotes: ""
+
+developer: kenn.io
+website: https://agentsview.io
+dependencies: []
+repo: https://github.com/kenn-io/agentsview
+support: https://github.com/kenn-io/agentsview/issues
+
+port: 8497
+gallery: []
+path: ""
+
+defaultUsername: ""
+deterministicPassword: true
+
+submitter: salmonumbrella
+submission: https://github.com/getumbrel/umbrel-apps/pull/XXXX
