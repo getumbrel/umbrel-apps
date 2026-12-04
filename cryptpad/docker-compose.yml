@@ -1,0 +1,48 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: cryptpad_cryptpad_1
+      APP_PORT: 3000
+      # The isolated editor frame and shared links use CryptPad's own authentication.
+      PROXY_AUTH_ADD: "false"
+
+  cryptpad:
+    image: cryptpad/cryptpad:version-2026.10.2@sha256:b6755f9337ffbf84636ab76031362896547ade43cab5c56023132b592d9486e7
+    user: "4001:4001"
+    init: true
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      UMBREL_MAIN_HOST: ${APP_CRYPTPAD_HOST:-${DEVICE_DOMAIN_NAME}}
+      UMBREL_SANDBOX_HOST: ${APP_CRYPTPAD_SANDBOX_HOST:-${DEVICE_HOSTNAME}}
+      UMBREL_APP_PORT: ${APP_PROXY_PORT:-3790}
+      HOME: /tmp
+    entrypoint: ["/bin/sh", "-ec", "node config/prepare.cjs && exec /bin/bash ./docker-entrypoint.sh node server.js"]
+    volumes:
+      - ${APP_DATA_DIR}/data/blob:/cryptpad/blob
+      - ${APP_DATA_DIR}/data/block:/cryptpad/block
+      - ${APP_DATA_DIR}/data/app_data:/cryptpad/data
+      - ${APP_DATA_DIR}/data/files:/cryptpad/datastore
+      - ${APP_DATA_DIR}/data/customize:/cryptpad/customize
+      - ${APP_DATA_DIR}/data/onlyoffice-dist:/cryptpad/www/common/onlyoffice/dist
+      - ${APP_DATA_DIR}/data/onlyoffice-conf:/cryptpad/onlyoffice-conf
+      # umbrelOS renders these top-level templates at install and update.
+      - ${APP_DATA_DIR}/config.js:/cryptpad/config/config.js:ro
+      - ${APP_DATA_DIR}/infra.js:/cryptpad/config/infra.js:ro
+      - ${APP_DATA_DIR}/browser-store.js:/cryptpad/config/browser-store.js:ro
+      - ${APP_DATA_DIR}/prepare.cjs:/cryptpad/config/prepare.cjs:ro
+    tmpfs:
+      - /tmp:mode=1777
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:3000/api/config"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 5m
+    stop_grace_period: 30s
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
