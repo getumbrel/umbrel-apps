@@ -1,0 +1,38 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: zennotes_web_1
+      APP_PORT: 7878
+      PROXY_AUTH_ADD: "false"
+
+  web:
+    image: adibhanna/zennotes:2.97.0@sha256:a665171b4aeefacb74e2af1b95ffc8f084024d721ea3351aa8a61b07a5108b7a
+    user: "1000:1000"
+    restart: on-failure
+
+    read_only: true
+
+    tmpfs:
+      - /tmp
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    environment:
+      ZENNOTES_BIND: "0.0.0.0:7878"
+      ZENNOTES_CONFIG_PATH: "/data/server.json"
+      ZENNOTES_DEFAULT_VAULT_PATH: "/workspace"
+      ZENNOTES_BROWSE_ROOTS: "/workspace"
+      ZENNOTES_AUTH_TOKEN: "${APP_PASSWORD}"
+      ZENNOTES_ALLOW_INSECURE_NOAUTH: "0"
+      ZENNOTES_PERSIST_SESSIONS: "1"
+      ZENNOTES_TRUSTED_PROXIES: "10.21.0.1/32"
+
+    volumes:
+      - ${APP_DATA_DIR}/data/vault:/workspace
+      - ${APP_DATA_DIR}/data/app_data:/data
