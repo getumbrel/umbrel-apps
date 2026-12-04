@@ -9,11 +9,12 @@ services:
       PROXY_AUTH_WHITELIST: "/mcp,/mcp/*,/.well-known/*,/api/auth/mcp/*,/api/auth/device/*,/api/auth/cli-login"
 
   web:
-    image: ghcr.io/usefulsoftwareco/executor-selfhost:v1.5.34@sha256:4a5997d38c38bf2c4554297fcf021e9c7089dbf3e5a27c92cb0657580f0c484a
+    image: ghcr.io/usefulsoftwareco/executor-selfhost:v1.6.11@sha256:ea8b4d1019cc00c81cb4236d8edc07a12ac75ef465593b89ae652c0800cd33c1
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m
     environment:
       EXECUTOR_WEB_BASE_URL: "http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}"
+      EXECUTOR_TRUSTED_ORIGINS: ${APP_EXECUTOR_TRUSTED_ORIGINS}
     volumes:
       - ${APP_DATA_DIR}/data:/data
