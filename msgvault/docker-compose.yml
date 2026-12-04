@@ -1,0 +1,36 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: msgvault_server_1
+      APP_PORT: 8080
+      # The msgvault CLI, API clients and MCP clients cannot present Umbrel's
+      # browser session, so their paths bypass app_proxy's session auth:
+      # /api/v1/* is the HTTP API (CLI remote mode, `msgvault export-token`) and
+      # /mcp is the read-only MCP endpoint. msgvault enforces its own auth on
+      # both: every request needs the API key below (Authorization: Bearer or
+      # X-Api-Key) or a browser session opened with that key. The web UI and
+      # its sign-in endpoint stay behind Umbrel auth.
+      PROXY_AUTH_WHITELIST: "/api/v1/*,/mcp"
+
+  server:
+    image: ghcr.io/kenn-io/msgvault:0.26.0@sha256:f913b0dffc7490b5cfb76da08b5ed32b8c5c120ea76a7f7c1025fedf02042ec9
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      # Listen on all interfaces so app_proxy can reach the server, on a fixed
+      # port (the default is loopback on an ephemeral port).
+      MSGVAULT_BIND_ADDR: "0.0.0.0"
+      MSGVAULT_API_PORT: "8080"
+      # Umbrel injects a deterministic per-install secret as APP_PASSWORD and
+      # shows it on the app's info screen. msgvault uses it as the API key: the
+      # web UI asks for it at sign-in, and API, CLI and MCP clients send it.
+      MSGVAULT_API_KEY: "${APP_PASSWORD}"
+      # Trust the forwarded scheme and host that app_proxy sends from Umbrel's
+      # app network. Without this, the web UI's same-origin check rejects
+      # requests when Umbrel is opened over HTTPS.
+      MSGVAULT_TRUSTED_PROXIES: "${NETWORK_IP}/16"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
