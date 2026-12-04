@@ -31,7 +31,9 @@ services:
         ipv4_address: ${APP_BITCOIN_CASH_NODE_TOR_IP}
 
   bitcoind:
-    image: mainnet/bitcoin-cash-node:v29.0.0@sha256:5144a579369cbab859119b04c86e4e078cf8ef830a1cb721be96bdc0b7498a35
+    # BCHN v29.2.0, built from BCHN's own release tarballs (SHA-256 pinned):
+    # https://github.com/danhaus93-ops/umbrel-bch-apps/tree/master/bchn
+    image: ghcr.io/danhaus93-ops/bitcoin-cash-node:v29.2.0@sha256:3f57f32451ac269127b6b7a4246d508c5f34f7392de4eb1507c7573d079ca000
     user: "1000:1000"
     # The dashboard stops bitcoind cleanly when applying Tor or storage settings,
     # so it must restart after successful exits.
@@ -79,9 +81,11 @@ services:
       - bitcoind
     environment:
       PORT: 3000
-      APP_VERSION: v29.1.38
+      APP_VERSION: v29.1.41
       TOR_IP: ${APP_BITCOIN_CASH_NODE_TOR_IP}
-      RPC_HOST: bitcoind
+      # By IP: "bitcoind" is shared on umbrel_main_network (the Bitcoin and
+      # Knots apps have one too), so the bare name could reach theirs.
+      RPC_HOST: ${APP_BITCOIN_CASH_NODE_NODE_IP}
       RPC_PORT: "8332"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
