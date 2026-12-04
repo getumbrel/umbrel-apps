@@ -7,29 +7,10 @@ services:
       APP_PORT: 7878
       PROXY_AUTH_ADD: "false"
 
-  permissions:
-    image: busybox:1.38.0@sha256:fd8d9aa63ba2f0982b5304e1ee8d3b90a210bc1ffb5314d980eb6962f1a9715d
-    user: "0:0"
-    restart: "no"
-    command:
-      - sh
-      - -c
-      - |
-        mkdir -p /workspace /data
-        chown -R 1000:1000 /workspace /data
-        chmod -R u+rwX /workspace /data
-    volumes:
-      - ${APP_DATA_DIR}/data/vault:/workspace
-      - ${APP_DATA_DIR}/data/app_data:/data
-
   web:
-    image: adibhanna/zennotes:2.13.1@sha256:90d175efc9417bb882dabba5a3d13076ec7984b90215e562154a7f13b27b2616
+    image: adibhanna/zennotes:2.96.0@sha256:5e42ccd138cebf9077c113477a72706d04900ea3fe2c60acdd99669cf64cf936
     user: "1000:1000"
     restart: on-failure
-
-    depends_on:
-      permissions:
-        condition: service_completed_successfully
 
     read_only: true
 
@@ -50,6 +31,7 @@ services:
       ZENNOTES_AUTH_TOKEN: "${APP_PASSWORD}"
       ZENNOTES_ALLOW_INSECURE_NOAUTH: "0"
       ZENNOTES_PERSIST_SESSIONS: "1"
+      ZENNOTES_TRUSTED_PROXIES: "10.21.0.1/32"
 
     volumes:
       - ${APP_DATA_DIR}/data/vault:/workspace
