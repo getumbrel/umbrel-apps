@@ -5,7 +5,7 @@ services:
       APP_PORT: 3000
 
   pool:
-    image: ghcr.io/danhaus93-ops/asicseer-pool:56c54ace144de796cbd095f857ed9f051ea4d18b@sha256:a0bf1263de4e13fa5b0925c7c98333e6db18c3c642a8bbdc0384efd3dedbc208
+    image: ghcr.io/danhaus93-ops/asicseer-pool:db30e426ea243b426e5f5152f20941905352fc1d@sha256:ea9e91834ae8d1ea9d90074349c93789fe0bb7bf15844e5a15c1bd96bbfb5188
     restart: on-failure
     stop_grace_period: 30s
     environment:
@@ -24,7 +24,7 @@ services:
       - "3383:3333"
 
   dashboard:
-    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:ffab65b7061b0a21142f557be6d1bb3628b9d897@sha256:58cd1a60cbbcad4eb6256841d6d542cdfd96645098f9edc68757c5e872e9e6ed
+    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:db30e426ea243b426e5f5152f20941905352fc1d@sha256:60b9fa670c70f37e4576aae4228a5a4673bdbd434efe5a8619a8b9db9ffffe8c
     restart: on-failure
     environment:
       POOL_LOGDIR: /pool/logs
@@ -34,7 +34,9 @@ services:
       RPC_PORT: "${APP_BITCOIN_CASH_NODE_RPC_PORT}"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
-      APP_VERSION: v1.4.74
+      APP_VERSION: v1.4.76
+      # SV2 pool monitoring API, by this app's container name
+      SV2_MON_URL: http://lonestrike-cash_sv2-pool_1:9090
       # Settings password (GHSA-m3p8-h8vg-ffp2). umbrelOS shows it to the owner
       # (deterministicPassword in umbrel-app.yml); other apps never see it.
       APP_PASSWORD: ${APP_PASSWORD}
@@ -45,7 +47,7 @@ services:
       - pool
 
   sv2-bridge:
-    image: ghcr.io/danhaus93-ops/bchn-sv2-bridge:1b5a40b8d3101f2643aac2234f81a5850c2c9fa6@sha256:ee9dbaf78fe02d363a2ac3cd886b9cee22d1f55fc9071bd4131bf22b4928ea39
+    image: ghcr.io/danhaus93-ops/bchn-sv2-bridge:db30e426ea243b426e5f5152f20941905352fc1d@sha256:74fd731d11fc642832e0f80fdcae1e732394933ed64d74aaae8e1f375eae2d5d
     restart: on-failure
     environment:
       BCHN_RPC_URL: http://${APP_BITCOIN_CASH_NODE_NODE_IP}:${APP_BITCOIN_CASH_NODE_RPC_PORT}
@@ -69,7 +71,9 @@ services:
     environment:
       # Optional override; normally set via the dashboard's Stratum V2 card.
       PAYOUT_ADDRESS: ""
-      BRIDGE_ADDR: sv2-bridge:8443
+      # By container name: the bare "sv2-bridge" alias is shared across
+      # umbrel_main_network and could resolve to another app's container.
+      BRIDGE_ADDR: lonestrike-cash_sv2-bridge_1:8443
     volumes:
       - ${APP_DATA_DIR}/data/sv2:/data
     ports:
