@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="${APP_DATA_DIR:-$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")}"
+DATA_DIR="${APP_DATA_ROOT:-${APP_DIR}/data}"
+
+# Crafty's image entrypoint runs as root, then drops to its bundled `crafty`
+# user whose primary group is root. umbrelOS prepares app data dirs owned by
+# 1000:1000, so grant group-root write access on the mounted top-level dirs.
+for dir in config servers backups logs import; do
+  if [ -d "${DATA_DIR}/${dir}" ]; then
+    chgrp 0 "${DATA_DIR}/${dir}" 2>/dev/null || true
+    chmod g+rwx "${DATA_DIR}/${dir}" 2>/dev/null || true
+  fi
+done

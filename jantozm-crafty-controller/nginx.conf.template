@@ -1,0 +1,41 @@
+worker_processes auto;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+  worker_connections 1024;
+}
+
+http {
+  access_log off;
+  client_body_temp_path /tmp/client_temp;
+  proxy_temp_path /tmp/proxy_temp;
+  fastcgi_temp_path /tmp/fastcgi_temp;
+  uwsgi_temp_path /tmp/uwsgi_temp;
+  scgi_temp_path /tmp/scgi_temp;
+
+  map ${APP_CRAFTY_CONTROLLER_NGINX_DOLLAR}http_upgrade ${APP_CRAFTY_CONTROLLER_NGINX_DOLLAR}connection_upgrade {
+    default upgrade;
+    '' close;
+  }
+
+  server {
+    listen 8080;
+    client_max_body_size 0;
+
+    location / {
+      proxy_pass https://jantozm-crafty-controller_crafty_1:8443;
+      # Crafty uses a self-signed certificate.
+      proxy_ssl_verify off;
+      proxy_http_version 1.1;
+      proxy_set_header Host ${APP_CRAFTY_CONTROLLER_NGINX_DOLLAR}host;
+      proxy_set_header X-Forwarded-Proto ${APP_CRAFTY_CONTROLLER_NGINX_DOLLAR}scheme;
+      proxy_set_header X-Forwarded-For ${APP_CRAFTY_CONTROLLER_NGINX_DOLLAR}proxy_add_x_forwarded_for;
+      proxy_set_header Upgrade ${APP_CRAFTY_CONTROLLER_NGINX_DOLLAR}http_upgrade;
+      proxy_set_header Connection ${APP_CRAFTY_CONTROLLER_NGINX_DOLLAR}connection_upgrade;
+      proxy_buffering off;
+      proxy_read_timeout 3600s;
+      proxy_send_timeout 3600s;
+    }
+  }
+}
