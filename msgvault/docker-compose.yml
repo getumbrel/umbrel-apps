@@ -5,38 +5,32 @@ services:
     environment:
       APP_HOST: msgvault_server_1
       APP_PORT: 8080
-      # The msgvault CLI and MCP/API clients (e.g. `msgvault export-token` ->
-      # POST /api/v1/auth/token/{email}) cannot present Umbrel's browser session,
-      # so they must bypass app_proxy's session auth. These paths are all guarded
-      # by msgvault's own api_key, so this is safe; /docs stays behind Umbrel auth
-      # since it is a browser page.
-      PROXY_AUTH_WHITELIST: "/api/v1/*,/openapi.json,/openapi.yaml"
+      # The msgvault CLI, API clients and MCP clients cannot present Umbrel's
+      # browser session, so their paths bypass app_proxy's session auth:
+      # /api/v1/* is the HTTP API (CLI remote mode, `msgvault export-token`) and
+      # /mcp is the read-only MCP endpoint. msgvault enforces its own auth on
+      # both: every request needs the API key below (Authorization: Bearer or
+      # X-Api-Key) or a browser session opened with that key. The web UI and
+      # its sign-in endpoint stay behind Umbrel auth.
+      PROXY_AUTH_WHITELIST: "/api/v1/*,/mcp"
 
   server:
-    image: ghcr.io/kenn-io/msgvault:0.18.0@sha256:0f8d8db70ca3b5a63ec049f017f86497be2d2b1748409afa4cd50619a6eae732
+    image: ghcr.io/kenn-io/msgvault:0.26.0@sha256:f913b0dffc7490b5cfb76da08b5ed32b8c5c120ea76a7f7c1025fedf02042ec9
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m
     environment:
+      # Listen on all interfaces so app_proxy can reach the server, on a fixed
+      # port (the default is loopback on an ephemeral port).
+      MSGVAULT_BIND_ADDR: "0.0.0.0"
+      MSGVAULT_API_PORT: "8080"
       # Umbrel injects a deterministic per-install secret as APP_PASSWORD and
-      # shows it on the app's info screen. msgvault uses it as the API key that
-      # guards its non-loopback HTTP API (sent as Authorization: Bearer or
-      # X-Api-Key). /health stays public so the image healthcheck still works.
+      # shows it on the app's info screen. msgvault uses it as the API key: the
+      # web UI asks for it at sign-in, and API, CLI and MCP clients send it.
       MSGVAULT_API_KEY: "${APP_PASSWORD}"
-    # The image entrypoint is `msgvault`, so override it to write a first-run
-    # config.toml before starting the daemon: bind on all interfaces so the
-    # app_proxy can reach the server, pin the API port to 8080 (the default is
-    # an ephemeral port), and set the API key. The file is only written when
-    # absent, so any later hand edits (extra sync schedules, etc.) survive.
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -e
-        CONFIG="$${MSGVAULT_HOME:-/data}/config.toml"
-        if [ ! -f "$$CONFIG" ]; then
-          umask 077
-          printf '[server]\nbind_addr = "0.0.0.0"\napi_port = 8080\napi_key = "%s"\n' "$$MSGVAULT_API_KEY" > "$$CONFIG"
-        fi
-        exec msgvault serve
+      # Trust the forwarded scheme and host that app_proxy sends from Umbrel's
+      # app network. Without this, the web UI's same-origin check rejects
+      # requests when Umbrel is opened over HTTPS.
+      MSGVAULT_TRUSTED_PROXIES: "${NETWORK_IP}/16"
     volumes:
       - ${APP_DATA_DIR}/data:/data
