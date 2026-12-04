@@ -1,0 +1,38 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: agentsview_server_1
+      APP_PORT: 8080
+      # The agentsview CLI and MCP server on other computers (`--server`) cannot
+      # present Umbrel's browser session. AgentsView requires its own bearer
+      # token on every /api/ route, so these paths stay protected; the web UI
+      # itself stays behind Umbrel auth.
+      PROXY_AUTH_WHITELIST: "/api/*"
+
+  server:
+    image: ghcr.io/kenn-io/agentsview:0.49.1@sha256:43960ee6b477dcc006e60a6cc38e4342d8820926c4ab86601743abdfd6fc0113
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    # AgentsView records its process in /data/daemon.<pid>.json and removes the
+    # record on a clean stop. After a hard kill the record can survive, and
+    # because the server is always PID 1 here, the next start can take it for a
+    # live daemon and refuse to open the archive. Nothing else runs in this
+    # container, so a record found at start is always stale: remove it.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      # Umbrel updates the app, so the server's own GitHub release check is off.
+      - rm -f /data/daemon.*.json; exec /usr/local/bin/agentsview --no-update-check
+    environment:
+      # Umbrel derives a per-install secret as APP_PASSWORD and shows it on the
+      # app's info screen. AgentsView uses it as the bearer token for its API;
+      # the web UI asks for it once per browser.
+      AGENTSVIEW_AUTH_TOKEN: "${APP_PASSWORD}"
+      # Optional session folders, chosen in the app's settings (folderAccess in
+      # umbrel-app.yml). A folder that is not mounted is skipped with a warning.
+      CLAUDE_PROJECTS_DIR: /agents/claude
+      CODEX_SESSIONS_DIR: /agents/codex
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
