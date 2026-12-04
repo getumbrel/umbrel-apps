@@ -1,0 +1,215 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: nod_server_1
+      APP_PORT: 4310
+      # Telegram, WhatsApp and Composio call these from the internet. Nod checks
+      # their signatures or secrets itself; everything else keeps Umbrel's login.
+      PROXY_AUTH_WHITELIST: "/api/webhooks/*"
+
+  server:
+    image: ghcr.io/aiacos/nod-server:0.10.8@sha256:977c280e02af0927560a7b345b0f9ad7d7245745652b2f9d818fbb9bdf7ac5ca
+    restart: on-failure
+    init: true
+    environment:
+      NODE_ENV: production
+      NOD_ENVIRONMENT: production
+      NOD_HOST: 0.0.0.0
+      PORT: 4310
+      NOD_DATA_ROOT: /var/lib/nod
+      # Nod accepts exactly one origin. Users who open it on another address
+      # (IP, Tailscale, own domain) change NOD_PUBLIC_URL in the app settings.
+      NOD_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:4310
+      NOD_AUTH_TOKEN: ${APP_PASSWORD}
+      NOD_VAULT_KEY: ${APP_NOD_VAULT_KEY}
+      DATABASE_URL: postgresql://nod:${APP_NOD_POSTGRES_PASSWORD}@nod_postgres_1:5432/nod
+      # Nod runs commands in its workspace and browser with `docker exec`,
+      # through Nod's own filtered proxy (runtime service) on a private socket.
+      DOCKER_HOST: unix:///run/nod/runtime.sock
+      WORKSPACE_CONTAINER: nod-workspace-umbrel
+      BROWSER_CONTAINER: nod-browser-umbrel
+    volumes:
+      - ${APP_DATA_DIR}/data/server:/var/lib/nod
+      - ${APP_DATA_DIR}/data/workspaces:/var/lib/nod/workspaces
+      - ${APP_DATA_DIR}/data/runtime:/run/nod
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=1777,size=256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 512
+    mem_limit: 2g
+    depends_on:
+      postgres:
+        condition: service_healthy
+      runtime:
+        condition: service_started
+      sandbox:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "/app/healthcheck.mjs"]
+      interval: 15s
+      timeout: 6s
+      retries: 10
+      start_period: 60s
+
+  postgres:
+    image: postgres:17.11-alpine@sha256:e5d2edd28b1f8d40a0a6c0c9cdc545b19b56a0d5d88f94bc11a97d970d4700d0
+    restart: on-failure
+    environment:
+      POSTGRES_USER: nod
+      POSTGRES_PASSWORD: ${APP_NOD_POSTGRES_PASSWORD}
+      POSTGRES_DB: nod
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nod -d nod"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Private Docker engine for Nod's workspace and browser, so Nod never gets
+  # the host's Docker socket. The same pattern as the openhands package.
+  docker:
+    image: docker:29.8.2-dind@sha256:1e08cdb63405ca788aea94ef35b792d1e299607c667d33d7bcbcae1fd2611ced
+    privileged: true
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      # Only the unix socket below, no TCP listener.
+      DOCKER_TLS_CERTDIR: ""
+    command:
+      - dockerd
+      - --host=unix:///run/dind/docker.sock
+      - --data-root=/var/lib/docker
+    volumes:
+      - ${APP_DATA_DIR}/data/docker:/var/lib/docker
+      - ${APP_DATA_DIR}/data/docker-run:/run/dind
+      - ${APP_DATA_DIR}/data/workspaces:/nod/workspaces
+      - ${APP_DATA_DIR}/data/workspace-tools:/nod/workspace-tools
+      - ${APP_DATA_DIR}/data/browser:/nod/browser
+    tmpfs:
+      - /var/run
+    healthcheck:
+      test: ["CMD", "docker", "-H", "unix:///run/dind/docker.sock", "version"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Starts Nod's workspace and browser inside the private engine, with the
+  # same settings as upstream's self-host compose file, then exits.
+  sandbox:
+    image: docker:29.8.2-cli@sha256:35cfcf893c20f2931f4909151b5407aaaeab711277de7ce8b8f521f095d54c32
+    restart: on-failure
+    depends_on:
+      docker:
+        condition: service_healthy
+    environment:
+      DOCKER_HOST: unix:///run/dind/docker.sock
+      NOD_SANDBOX_COMPOSE: |
+        name: nod-sandbox
+        services:
+          browser:
+            image: ghcr.io/aiacos/nod-browser:0.10.8@sha256:ef5300768b298b8e653a8f3b3ed8e2391ee4bb2b37664ffe31263b421d8f38af
+            container_name: nod-browser-umbrel
+            hostname: nod-browser
+            restart: unless-stopped
+            init: true
+            cap_drop: [ALL]
+            security_opt: [no-new-privileges:true]
+            read_only: true
+            pids_limit: 1024
+            mem_limit: 3g
+            shm_size: 512m
+            volumes:
+              - /nod/browser:/data
+            tmpfs:
+              - /tmp:size=512m
+              - /home/node:uid=1000,gid=1000,mode=700,size=256m
+            networks: [browser]
+            healthcheck:
+              test: ["CMD", "node", "-e", "const s=require('node:net').connect('/data/control.sock');s.on('connect',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"]
+              interval: 5s
+              timeout: 3s
+              retries: 30
+          workspace:
+            image: ghcr.io/aiacos/nod-workspace:0.10.8@sha256:fc02ce51d16503077ebe203f50e6605a1ea00180b42f6ffaf3a133b1702a2ebc
+            container_name: nod-workspace-umbrel
+            restart: unless-stopped
+            init: true
+            cap_drop: [ALL]
+            security_opt: [no-new-privileges:true]
+            pids_limit: 512
+            mem_limit: 2g
+            volumes:
+              - /nod/workspaces:/workspace
+              - /nod/workspace-tools:/home/node
+            network_mode: service:workspace-network
+            depends_on:
+              workspace-network:
+                condition: service_healthy
+                restart: true
+            command: ["sleep", "infinity"]
+          workspace-network:
+            image: ghcr.io/aiacos/nod-workspace:0.10.8@sha256:fc02ce51d16503077ebe203f50e6605a1ea00180b42f6ffaf3a133b1702a2ebc
+            dns: [1.1.1.1, 8.8.8.8]
+            user: root
+            restart: unless-stopped
+            init: true
+            entrypoint: /usr/local/bin/nod-workspace-network
+            cap_drop: [ALL]
+            cap_add: [NET_ADMIN]
+            security_opt: [no-new-privileges:true]
+            read_only: true
+            tmpfs:
+              - /tmp:size=1m
+            pids_limit: 32
+            mem_limit: 64m
+            networks: [workspace]
+            healthcheck:
+              test: ["CMD", "test", "-f", "/tmp/network-ready"]
+              interval: 2s
+              timeout: 3s
+              retries: 10
+        networks:
+          browser: {}
+          workspace: {}
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        printf '%s\n' "$${NOD_SANDBOX_COMPOSE}" > /tmp/compose.yml
+        docker compose --file /tmp/compose.yml up --detach --wait --remove-orphans
+        docker image prune --force
+    volumes:
+      - ${APP_DATA_DIR}/data/docker-run:/run/dind
+
+  # Nod's own Docker proxy (docker-proxy.mjs), unmodified: it only allows
+  # `docker exec` into the workspace and browser above. It has no network and
+  # listens on a socket that only the server mounts.
+  runtime:
+    image: ghcr.io/aiacos/nod-runtime:0.10.8@sha256:550a531aaa1e85170848bf4bd815d88980d657486376af51007c66974cc22199
+    restart: on-failure
+    init: true
+    network_mode: none
+    # The server's user, plus the private engine's docker group (2375 in the
+    # docker:dind image) for its socket, so no capabilities are needed.
+    user: "1000:1000"
+    group_add: ["2375"]
+    environment:
+      WORKSPACE_CONTAINER: nod-workspace-umbrel
+      BROWSER_CONTAINER: nod-browser-umbrel
+      NOD_RUNTIME_SOCKET: /nod-runtime/runtime.sock
+      NOD_RUNTIME_SOCKET_UID: 1000
+    volumes:
+      - ${APP_DATA_DIR}/data/docker-run:/var/run
+      - ${APP_DATA_DIR}/data/runtime:/nod-runtime
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 128m
+    depends_on:
+      docker:
+        condition: service_healthy
