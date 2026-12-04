@@ -8,14 +8,12 @@ services:
       PROXY_AUTH_WHITELIST: "/api/*"
 
   web:
-    image: ghcr.io/blizzhacker/romarr:1.20.0@sha256:00d9c7ef14ebd5a39a51a358ed091fd02b6a8683aa7182e0a7c0ac3eafa16e6b
+    image: ghcr.io/blizzhacker/romarr:1.21.2@sha256:40cd31d2d777da6671254d9d4235346ba395978c89ba37bab995ab89f810ada1
     restart: on-failure
     stop_grace_period: 1m
     volumes:
       - ${APP_DATA_DIR}/data/config:/config
       - ${UMBREL_ROOT}/data/storage/downloads:/downloads
     environment:
-      PUID: "1000"
-      PGID: "1000"
-      TZ: ${TZ}
       LIBRARY_PATH: /downloads/roms
+      ROMARR_PASSWORD: ${APP_PASSWORD}
