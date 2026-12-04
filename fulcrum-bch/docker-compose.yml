@@ -74,8 +74,17 @@ services:
       - 50022:50022   # Electrum SSL
 
   web:
-    image: ghcr.io/danhaus93-ops/fulcrum-info:56c54ace144de796cbd095f857ed9f051ea4d18b@sha256:14c1285b933e96195f41266137e4c6535b13f5dd6d8cc2ad557311bb0169b5a5
+    image: ghcr.io/danhaus93-ops/fulcrum-info:de5bab336c06fddf5c5a4acd71f303c865c46413@sha256:de8942c62e72c6d7c8f4988f3c5d45e58cfb34c901f3babc5bbfb81ccf10fd46
     restart: on-failure
+    # The info page asks the node for its chain tip and Fulcrum for its stats.
+    # Both addresses and the node login are filled into the image's nginx
+    # config at start, so nothing is baked in and no shared network alias
+    # (other apps also have "bitcoind" and "fulcrum" services) is used.
+    environment:
+      NODE_RPC_URL: http://${APP_BITCOIN_CASH_NODE_NODE_IP}:${APP_BITCOIN_CASH_NODE_RPC_PORT}
+      RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
+      RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
+      FULCRUM_STATS_URL: http://fulcrum-bch_fulcrum_1:8081
     volumes:
       - ${APP_DATA_DIR}/data/fulcrum:/fdata:ro
     depends_on:
