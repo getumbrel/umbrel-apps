@@ -20,7 +20,7 @@ People trust their Umbrel with a lot: their photos, their files, the things they
 
 - **Established.** It has been around for a while, and people well beyond its authors already self-host it and rely on it.
 - **Actively maintained.** Releases keep coming, and bugs and security issues get fixed.
-- **Open and verifiable.** Public source code, a clear license, and official container images.
+- **Open and verifiable.** Official container images, ideally with public source code and a clear license.
 - **At home on umbrelOS.** One click to install, and everything after that happens in the browser. See the [App Store Standard](#app-store-standard) below.
 
 There's no star count to hit, and an app doesn't have to be big. Some of the best ones serve a small crowd well. What we ask is simpler: do the people it's for already know and trust it, and will it still be looked after a year from now?
