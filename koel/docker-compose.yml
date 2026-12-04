@@ -1,0 +1,63 @@
+version: "3.7"
+services:
+  app_proxy:
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      APP_HOST: koel_web_1
+      APP_PORT: 80
+      PROXY_AUTH_ADD: "false"
+  web:
+    image: phanan/koel:10.0.0@sha256:2d65b7fabe6181aac8a5352c83a981e3183a219c25eb3e8f8ef1973e7c067901
+    restart: on-failure
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: koel_database_1
+      DB_PORT: 5432
+      DB_USERNAME: koel
+      DB_PASSWORD: ${APP_KOEL_DB_PASSWORD}
+      DB_DATABASE: koel
+      APP_KEY: ${APP_KOEL_APP_KEY}
+      APP_ENV: production
+      APP_DEBUG: "false"
+      OPTIMIZE_CONFIG: "true"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        touch /var/www/html/.env
+        chown www-data:www-data /var/www/html/storage/app/public/images /var/www/html/storage/search-indexes
+        exec /usr/local/bin/koel-entrypoint apache2-foreground
+    volumes:
+      - ${UMBREL_ROOT}/data/storage/downloads/music:/music
+      - ${APP_DATA_DIR}/data/images:/var/www/html/storage/app/public/images
+      - ${APP_DATA_DIR}/data/search-indexes:/var/www/html/storage/search-indexes
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test -s /var/run/apache2/apache2.pid
+      interval: 2s
+      timeout: 2s
+      retries: 30
+      start_period: 5s
+  database:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: on-failure
+    environment:
+      POSTGRES_DB: koel
+      POSTGRES_USER: koel
+      POSTGRES_PASSWORD: ${APP_KOEL_DB_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data/db:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready --username=koel --dbname=koel
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
