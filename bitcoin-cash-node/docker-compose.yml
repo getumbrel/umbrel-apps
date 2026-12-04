@@ -10,6 +10,19 @@ services:
     restart: on-failure
     environment:
       HOME: /tmp
+      TOR_CONTROL_PASS: ${APP_BITCOIN_CASH_NODE_TOR_CONTROL_PASS}
+    # Other apps can reach the control port, so it gets this Umbrel's own
+    # password, hashed at start; tor is not started without one. Tor adds a
+    # command-line HashedControlPassword to the torrc's, so any in the torrc
+    # (older ones held a public hash) are dropped first.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$${TOR_CONTROL_PASS:-}" ]; then echo "[tor] no control password from umbrelOS; not starting" >&2; exit 1; fi
+        h="$$(tor --quiet --hash-password "$$TOR_CONTROL_PASS" | tail -n 1)"
+        case "$$h" in 16:*) ;; *) echo "[tor] could not hash the control password" >&2; exit 1 ;; esac
+        grep -v '^[[:space:]]*HashedControlPassword' /etc/tor/torrc > /tmp/torrc
+        exec tor -f /tmp/torrc HashedControlPassword "$$h"
     volumes:
       - ${APP_DATA_DIR}/torrc:/etc/tor/torrc:ro
       - ${APP_DATA_DIR}/data/tor:/data
@@ -48,6 +61,8 @@ services:
       - -maxconnections=64
       # Publish block notifications to compatible companion apps.
       - -zmqpubhashblock=tcp://0.0.0.0:28332
+      # Tor control password; on the command line it beats bitcoin.conf.
+      - -torpassword=${APP_BITCOIN_CASH_NODE_TOR_CONTROL_PASS}
     ports:
       - 8335:8335   # BCH P2P — forward this on your router for clearnet inbound peers
     networks:
@@ -55,7 +70,7 @@ services:
         ipv4_address: ${APP_BITCOIN_CASH_NODE_NODE_IP}
 
   web:
-    image: ghcr.io/danhaus93-ops/bchn-dashboard:8bb17f3689d837dbd370ac0d35e4a158ea12b75a@sha256:7c292722411525908ddb80ac56915db88213e245ac0e3e8a683a3d4ebcd2ae24
+    image: ghcr.io/danhaus93-ops/bchn-dashboard:db30e426ea243b426e5f5152f20941905352fc1d@sha256:41c3989f19fe418be8af9d8442fd5ee9850f108cc318a1bd4433877abbae6fa1
     restart: on-failure
     user: "1000:1000"
     volumes:
@@ -64,10 +79,13 @@ services:
       - bitcoind
     environment:
       PORT: 3000
-      APP_VERSION: v29.1.37
+      APP_VERSION: v29.1.38
       TOR_IP: ${APP_BITCOIN_CASH_NODE_TOR_IP}
       RPC_HOST: bitcoind
       RPC_PORT: "8332"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
+      # Settings password: shown to the owner by umbrelOS (deterministicPassword);
+      # other apps on the network never see it.
+      APP_PASSWORD: ${APP_PASSWORD}
       PUBLIC_HOST: ${DEVICE_DOMAIN_NAME}
