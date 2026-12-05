@@ -1,0 +1,20 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: brave_web_1
+      APP_PORT: 3000
+
+  web:
+    image: ghcr.io/linuxserver/brave:1.100.62-ls149@sha256:60e1e9fa02d65c14211b9face5f015eae2ebae33bb926699806552c1928cc903
+    restart: on-failure
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      FILE_MANAGER_PATH: /config/Downloads
+      DISABLE_SUDO: "true"
+      DISABLE_TERMINALS: "true"
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
+    shm_size: "1gb"
