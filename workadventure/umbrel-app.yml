@@ -1,0 +1,52 @@
+manifestVersion: 2.0
+id: workadventure
+storage:
+  dataRoot: data
+environment:
+  - name: WA_PUBLIC_URL
+    services: [gateway, play, back, map-storage]
+    note: Optional public HTTPS origin, for example https://office.example.com. Defaults to your Umbrel's local HTTPS address.
+  - name: NODE_IP
+    services: [livekit]
+    note: IPv4 address that participants can reach for group media. Defaults to the Umbrel's LAN address. Set your public IPv4 when forwarding the media ports.
+  - name: MAP_EDITOR_ALLOW_ALL_USERS
+    services: [play]
+    default: "false"
+    options: ["false", "true"]
+    note: Allow every participant to edit your stored maps. Enable only for a trusted group.
+  - name: STUN_SERVER
+    services: [play]
+    note: Optional STUN URL for peer connections across networks.
+  - name: TURN_SERVER
+    services: [play]
+    note: Optional comma-separated TURN relay URLs for peer calls from restricted networks.
+  - name: TURN_STATIC_AUTH_SECRET
+    services: [play]
+    note: Shared secret from your TURN server for generating short-lived credentials.
+category: social
+name: WorkAdventure
+version: "1.35.2"
+tagline: A virtual office where walking up to someone starts a conversation
+description: >-
+  Pick a pixel avatar and meet in a shared office. Walk up to a colleague to talk, share your screen or chat with people nearby. A doorway connects the office to a separate conference room, and both maps are stored on your Umbrel.
+
+
+  Trust your Umbrel's HTTPS certificate on each device, open WorkAdventure and choose a name. Share the room link with people on the same network. Anyone who can reach the office can join as a guest. To upload maps, sign in at /map-storage/ with the admin credentials shown by Umbrel.
+
+
+  To invite people over the internet, route a public HTTPS address to the app and set WA_PUBLIC_URL in its settings. For larger conversations, forward TCP port 4786 and UDP port 4787 to your Umbrel and set NODE_IP to your public IPv4 address. Persistent direct messages require a separately configured Matrix server and identity provider.
+releaseNotes: ""
+developer: WorkAdventure
+website: https://workadventu.re/
+dependencies: []
+repo: https://github.com/workadventure/workadventure
+support: https://github.com/workadventure/workadventure/issues
+port: 4785
+gallery: []
+path: /umbrel-launch
+requiresHttps: true
+defaultUsername: admin
+defaultPassword: ""
+deterministicPassword: true
+submitter: dennysubke
+submission: https://github.com/getumbrel/umbrel-apps/pulls
