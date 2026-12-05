@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+# A restored data root can arrive without its package-created subdirectories.
+# Create the two bind mounts before Docker can create them as root.
+cd "${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+for directory in config files; do
+  [ ! -L "$directory" ] || exit 1
+  mkdir -p -- "$directory"
+  chown --no-dereference 1000:1000 "$directory"
+done
