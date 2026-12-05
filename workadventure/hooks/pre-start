@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+# umbrelOS copies runtime/ on install. Refresh it from the matching store
+# package after an update, while keeping offline restarts on the installed copy.
+if [ -n "${SCRIPT_APP_REPO_DIR:-}" ] && cmp -s "${SCRIPT_APP_REPO_DIR}/umbrel-app.yml" "${APP_DATA_DIR}/umbrel-app.yml"; then
+    rsync --archive --checksum --delay-updates "${SCRIPT_APP_REPO_DIR}/runtime/" "${APP_DATA_DIR}/runtime/"
+fi
+
+cd "${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+for directory in maps redis; do
+    [ ! -L "$directory" ] || exit 1
+    mkdir -p "$directory"
+done
+chown --no-dereference 1000:1000 maps
