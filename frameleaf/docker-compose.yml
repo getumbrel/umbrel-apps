@@ -9,7 +9,7 @@ services:
       PROXY_AUTH_BLACKLIST: "/api/auth/admin-sign-up"
 
   server:
-    image: ghcr.io/frameleaf/frameleaf-server:frameleaf-v1.2.3@sha256:cdfdcd65823670ab5f74eba6d6a4a03d89bd799972ab5c2bc22d4096b7359037
+    image: ghcr.io/frameleaf/frameleaf-server:frameleaf-v1.3.4@sha256:861536930e60d9a78adb61b077662e12992a70f4896424338e63892cf2038da2
     volumes:
       - ${APP_DATA_DIR}/data/library:/data
       # The bundled Studio render worker enrols from here; machine-learning mounts it read-only.
@@ -30,7 +30,7 @@ services:
     restart: on-failure
 
   machine-learning:
-    image: ghcr.io/frameleaf/frameleaf-machine-learning:frameleaf-v1.2.3@sha256:f881002a3cc643e4ab818c100c0f7438278e0bfd0580630ecb072f9ed7ad79cb
+    image: ghcr.io/frameleaf/frameleaf-machine-learning:frameleaf-v1.3.4@sha256:0b38d6e7abf9f34f9b6f81388ad2483c9a338693794765bca1479846cf2beb57
     # No server environment here: the inference worker never receives database credentials.
     # The entrypoint makes /cache writable and drops to its own unprivileged user.
     volumes:
@@ -41,12 +41,14 @@ services:
     restart: on-failure
 
   postgres:
-    image: ghcr.io/frameleaf/frameleaf-postgres:19beta4-pgvector0.8.7@sha256:7b155ed85302ab66c1022309f1f70f0b79f98f70bd52af8d7d3611a0cbf08cf0
+    image: ghcr.io/frameleaf/frameleaf-postgres:19.0-pgvector0.8.7@sha256:2f2403e2215ffbdec795220b63fd0c8bbbf52f5dc6114e2e2f7ecf651c95fde7
     environment:
       POSTGRES_USER: frameleaf
       POSTGRES_PASSWORD: ${APP_FRAMELEAF_DB_PASSWORD}
       POSTGRES_DB: frameleaf
       POSTGRES_INITDB_ARGS: "--data-checksums"
+    # Background work writes a lot of WAL: compress it, checkpoint less often and give it room.
+    command: ["postgres", "-c", "wal_compression=zstd", "-c", "checkpoint_timeout=15min", "-c", "wal_buffers=16MB", "-c", "max_connections=200"]
     volumes:
       # PostgreSQL 18+ layout: the data directory lives in a versioned folder below /var/lib/postgresql.
       - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql
