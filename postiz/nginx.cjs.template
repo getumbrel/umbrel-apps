@@ -1,0 +1,47 @@
+const {readFileSync} = require('node:fs')
+const origin = require('./origin.cjs')
+
+// Extend the pinned image's configuration so uploads keep all upstream response headers and MIME restrictions.
+// One loopback address lets nginx reconnect as soon as each service is listening after a restart.
+const upstream = readFileSync('/etc/nginx/nginx.conf', 'utf8')
+  .replaceAll('proxy_pass http://localhost:', 'proxy_pass http://127.0.0.1:')
+function after(config, marker, addition) {
+  if (config.split(marker).length !== 2) throw new Error('Unexpected Postiz nginx configuration at ' + marker)
+  return config.replace(marker, () => marker + '\n' + addition)
+}
+
+// Emit nginx's dollar signs after Umbrel has expanded shell variables in this template.
+// The frontend, API and cookies always share one host, even when opened by LAN IP or a short hostname.
+let config = after(upstream, 'http {', `
+    proxy_cookie_domain ~.+ ${'$'}host;
+    map ${'$'}host ${'$'}postiz_onion_secure { default ""; ~*\\.onion$ nosecure; }
+    map ${'$'}host ${'$'}postiz_onion_samesite { default ""; ~*\\.onion$ samesite=lax; }
+    proxy_cookie_flags ~^(auth|showorg|impersonate|oauth_state|org)$ ${'$'}postiz_onion_secure ${'$'}postiz_onion_samesite;`)
+
+config = after(config, 'server_name _;', `
+        location = /umbrel-launch {
+            alias /opt/umbrel/launch.html;
+            default_type text/html;
+        }`)
+
+if (origin.protocol === 'https:') {
+  // The browser knows its real scheme when a reverse proxy reaches Umbrel over HTTP.
+  config = after(config, 'http {', `
+    map ${'$'}http_x_forwarded_proto ${'$'}postiz_bootstrap {
+        https "";
+        default '<script src="/umbrel-https.js"></script>';
+    }
+    map ${'$'}postiz_bootstrap ${'$'}postiz_accept_encoding {
+        "" ${'$'}http_accept_encoding;
+        default "";
+    }`)
+  config = after(config, 'server_name _;', `
+        location = /umbrel-https.js {
+            alias /opt/umbrel/umbrel-https.js;
+            default_type application/javascript;
+        }`)
+  config = after(config, 'location / {', `
+            proxy_set_header Accept-Encoding ${'$'}postiz_accept_encoding;
+            sub_filter '<head>' '<head>${'$'}postiz_bootstrap';`)
+}
+process.stdout.write(config)
