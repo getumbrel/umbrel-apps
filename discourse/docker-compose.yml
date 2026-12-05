@@ -1,0 +1,85 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: discourse_web_1
+      APP_PORT: 80
+      # Discourse handles logins, public topics and private categories itself.
+      PROXY_AUTH_ADD: "false"
+
+  web:
+    image: discourse/discourse:2026.7.7@sha256:fe7f925124488583c25ae3ca1529ca11034577ca88e6a8fd230c298b22a83793
+    restart: on-failure
+    stop_grace_period: 1m
+    networks: [default, backend]
+    environment:
+      DISCOURSE_HOSTNAME: ${APP_DISCOURSE_HOST}
+      DISCOURSE_PORT: ${APP_PROXY_PORT}
+      DISCOURSE_FORCE_HTTPS: "true"
+      DISCOURSE_SECRET_KEY_BASE: ${APP_DISCOURSE_SECRET_KEY}
+      DISCOURSE_DB_HOST: discourse-db
+      DISCOURSE_DB_USERNAME: discourse
+      DISCOURSE_DB_PASSWORD: ${APP_DISCOURSE_DB_PASSWORD}
+      DISCOURSE_REDIS_HOST: discourse-cache
+      DISCOURSE_SMTP_PORT: "587"
+      UMBREL_ADMIN_PASSWORD: ${APP_PASSWORD}
+      UNICORN_WORKERS: "2"
+      UNICORN_SIDEKIQS: "1"
+      RAISE_SEED_ERRORS: "1"
+      DISABLE_LETSENCRYPT: "1"
+    # Apply Discourse's per-IP limits to the address supplied by the Umbrel gateway.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        printf 'set_real_ip_from %s;\nreal_ip_header X-Forwarded-For;\nreal_ip_recursive on;\n' "${GATEWAY_IP}" > /etc/nginx/conf.d/outlets/server/15-umbrel-gateway.conf
+        exec /sbin/boot
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+    volumes:
+      - ${APP_DATA_DIR}/data/shared:/shared
+      - ${APP_DATA_DIR}/bootstrap-admin.rb:/var/www/discourse/db/fixtures/999_umbrel_admin.rb:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 8 -H \"Host: $$DISCOURSE_HOSTNAME\" -H 'X-Forwarded-Proto: https' http://127.0.0.1/srv/status | grep -qx ok"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10m
+      retries: 5
+
+  db:
+    image: discourse/postgres:pg18@sha256:87973ea22a0067c4ad99871a7f1d705a5ddf21d0cb0f9061588e3b3b4d195e06
+    restart: on-failure
+    stop_grace_period: 1m
+    networks:
+      backend:
+        aliases: [discourse-db]
+    environment:
+      DB_USER: discourse
+      DB_PASSWORD: ${APP_DISCOURSE_DB_PASSWORD}
+      DB_SYNCHRONOUS_COMMIT: "on"
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U discourse -d discourse"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  cache:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: on-failure
+    networks:
+      backend:
+        aliases: [discourse-cache]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ${APP_DATA_DIR}/data/redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  backend:
+    internal: true
