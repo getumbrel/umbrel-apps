@@ -1,0 +1,85 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: peertube_gateway_1
+      APP_PORT: 8080
+      PROXY_AUTH_ADD: "false"
+    networks: [default, peertube]
+
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    restart: on-failure
+    entrypoint: [nginx, -g, "daemon off;"]
+    volumes:
+      - ${APP_DATA_DIR}/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${APP_DATA_DIR}/runtime/launch:/launch:ro
+    networks: [peertube]
+
+  web:
+    image: chocobozzz/peertube:v9.0.0@sha256:60413e76886d5bd9217471bf40a8a992d0fdd0bf714d4d028c7d0d0654742bd7
+    restart: on-failure
+    init: true
+    user: "999:999"
+    command: ["/bin/sh", "-ec", "node /umbrel/setup.cjs && exec node dist/server"]
+    environment:
+      UMBREL_LAN_HOST: ${APP_PEERTUBE_HOST}
+      UMBREL_WEB_PORT: ${APP_PROXY_PORT:-8871}
+      NODE_EXTRA_CA_CERTS: /run/umbrel-ca.pem
+      PT_INITIAL_ROOT_PASSWORD: ${APP_PEERTUBE_PASSWORD}
+      PEERTUBE_SECRET: ${APP_SEED}
+      PEERTUBE_DB_HOSTNAME: db
+      PEERTUBE_DB_NAME: peertube
+      PEERTUBE_DB_USERNAME: peertube
+      PEERTUBE_DB_PASSWORD: ${APP_PEERTUBE_DB_PASSWORD}
+      PEERTUBE_REDIS_HOSTNAME: redis
+      PEERTUBE_LIVE_RTMP_PORT: "19355"
+      # Upstream logs the initial root password at info level.
+      PEERTUBE_LOG_LEVEL: warn
+    extra_hosts:
+      - ${APP_PEERTUBE_HOST}:host-gateway
+    ports:
+      - "19355:19355/tcp"
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
+      - ${APP_DATA_DIR}/data/media:/data
+      - ${APP_DATA_DIR}/runtime/launch:/launch
+      - ${APP_DATA_DIR}/setup.cjs:/umbrel/setup.cjs:ro
+      - ${APP_DATA_DIR}/setup.html:/umbrel/setup.html:ro
+      - ${UMBREL_ROOT}/lan-ingress/ca.pem:/run/umbrel-ca.pem:ro
+    networks: [peertube]
+
+  db:
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: on-failure
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: peertube
+      POSTGRES_USER: peertube
+      POSTGRES_PASSWORD: ${APP_PEERTUBE_DB_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, peertube, -d, peertube]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [peertube]
+
+  redis:
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    restart: on-failure
+    command: [redis-server, --appendonly, "yes"]
+    volumes:
+      - ${APP_DATA_DIR}/data/redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [peertube]
+
+networks:
+  peertube: {}
