@@ -1,0 +1,111 @@
+#!/bin/sh
+set -eu
+# These files live outside the movable data volume and refresh with each package update.
+cd "$APP_DATA_DIR"
+[ ! -L runtime ]
+mkdir -p runtime
+cat > runtime/start.sh.tmp <<'PIXELFED_START'
+#!/bin/sh
+set -eu
+cd /var/www/html
+
+if [ -n "${PIXELFED_PUBLIC_DOMAIN:-}" ]; then
+    if ! php -r 'exit(filter_var(getenv("PIXELFED_PUBLIC_DOMAIN"), FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) && str_contains(getenv("PIXELFED_PUBLIC_DOMAIN"), ".") ? 0 : 1);'; then
+        echo 'Enter a public hostname such as photos.example.org in the Pixelfed app settings.' >&2
+        exit 1
+    fi
+    APP_DOMAIN=$PIXELFED_PUBLIC_DOMAIN
+    APP_URL="https://$APP_DOMAIN"
+    ACTIVITY_PUB=true
+else
+    APP_DOMAIN=$PIXELFED_LAN_HOST
+    APP_URL="https://$APP_DOMAIN:$PIXELFED_LAN_PORT"
+    ACTIVITY_PUB=false
+fi
+export APP_URL APP_DOMAIN ACTIVITY_PUB
+export ADMIN_DOMAIN="$APP_DOMAIN" AP_INBOX="$ACTIVITY_PUB" AP_OUTBOX="$ACTIVITY_PUB" AP_SHAREDINBOX="$ACTIVITY_PUB" AP_REMOTE_FOLLOW="$ACTIVITY_PUB"
+if [ -n "${MAIL_HOST:-}" ]; then export MAIL_MAILER=smtp; else export MAIL_MAILER=array; fi
+
+# Each container caches the same public origin for its web and console routes.
+rm -f bootstrap/cache/config.php
+php artisan config:cache
+case "$1" in
+    web)
+        php artisan migrate --force --no-interaction
+        php /opt/umbrel/bootstrap.php
+        [ -L public/storage ] || php artisan storage:link
+        unset PIXELFED_ADMIN_PASSWORD
+        # Caddy expands its environment once when it loads the site configuration.
+        export CADDY_SERVER_EXTRA_DIRECTIVES="
+            @otherHost {
+                not host $APP_DOMAIN
+                not path /api/service/health-check /healthcheck
+            }
+            redir @otherHost $APP_URL{uri} 302
+            @serviceWorker path /sw.js
+            header @serviceWorker Cache-Control no-cache
+        "
+        set -- frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile
+        ;;
+    worker) set -- php artisan horizon ;;
+    scheduler) set -- php artisan schedule:work ;;
+    *) exit 2 ;;
+esac
+exec docker-php-serversideup-entrypoint "$@"
+PIXELFED_START
+cat > runtime/bootstrap.php.tmp <<'PIXELFED_BOOTSTRAP'
+<?php
+
+use App\Models\Place;
+use App\Models\User;
+use App\Services\ConfigCacheService;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Laravel\Passport\ClientRepository;
+
+require '/var/www/html/vendor/autoload.php';
+$app = require '/var/www/html/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+
+ConfigCacheService::put('federation.activitypub.enabled', (bool) config('federation.activitypub.enabled'));
+if (Artisan::call('instance:actor') !== 0) {
+    throw new RuntimeException('Could not initialize the instance actor.');
+}
+$privateKey = storage_path('oauth-private.key');
+$publicKey = storage_path('oauth-public.key');
+if (!is_file($privateKey) && !is_file($publicKey)) {
+    if (Artisan::call('passport:keys') !== 0) {
+        throw new RuntimeException('Could not generate the OAuth key pair.');
+    }
+}
+if (!is_readable($privateKey) || !is_readable($publicKey)) {
+    throw new RuntimeException('Restore the missing OAuth key from your Pixelfed backup.');
+}
+if (!DB::table('oauth_clients')->where('personal_access_client', true)->where('revoked', false)->exists()) {
+    app(ClientRepository::class)->createPersonalAccessGrantClient('Pixelfed', 'users');
+}
+DB::transaction(function () {
+    if (!Place::query()->exists()) {
+        Artisan::call('import:cities');
+        if (!Place::query()->exists()) {
+            throw new RuntimeException('Could not load the bundled city directory.');
+        }
+    }
+});
+DB::transaction(function () {
+    if (!User::query()->exists()) {
+        $password = getenv('PIXELFED_ADMIN_PASSWORD');
+        if (!$password) {
+            throw new RuntimeException('Missing Umbrel administrator password.');
+        }
+        Artisan::call('user:create', [
+            '--name' => 'Photo Admin', '--username' => 'photoadmin',
+            '--email' => 'admin@pixelfed.invalid', '--password' => $password,
+            '--is_admin' => 'true', '--confirm_email' => 'true',
+        ]);
+    }
+});
+PIXELFED_BOOTSTRAP
+mv runtime/start.sh.tmp runtime/start.sh
+mv runtime/bootstrap.php.tmp runtime/bootstrap.php
