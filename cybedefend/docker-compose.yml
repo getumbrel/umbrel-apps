@@ -1,0 +1,1497 @@
+# CybeDefend Community Edition: open source application security platform.
+# https://github.com/CybeDefend/cybedefend
+#
+# The upstream compose file (deploy/community/docker-compose.yml, release
+# v1.0.2) adapted to umbrelOS:
+# - `web` is the app's front: it serves the dashboard and, under /cybedefend/
+#   (the storage bucket, path-style), the object storage, so the URLs the
+#   platform signs for browsers use the app's own HTTPS origin;
+# - the helper files the upstream compose mounts from its folder (scripts,
+#   SQL, the nginx configuration, the Permify schema) are downloaded by the
+#   `files` job from the same release tag into data/files, each checked
+#   against its SHA-256 before anything else starts;
+# - the object storage runs as one SeaweedFS container;
+# - everything lives under data/: PostgreSQL, Redis and the object storage
+#   (durable), and what the one-shot jobs rebuild at every start: the release
+#   files (data/files) and the per-service secrets derived from the master key
+#   (data/secrets, data/run). Those three are left out of backups.
+# - the anonymous /tmp volumes are upstream's: large temporary files (imports,
+#   repository clones, reports) on disk rather than in memory.
+
+services:
+
+  app_proxy:
+    environment:
+      APP_HOST: cybedefend_web_1
+      APP_PORT: 8080
+      # The API authenticates every call itself (personal access tokens for
+      # the CLI and CI imports, webhooks), so it skips the Umbrel login.
+      PROXY_AUTH_WHITELIST: /api/*
+
+  # The app port: the dashboard, and the object storage under /cybedefend/.
+  # Host and request line pass through unchanged: the storage checks them
+  # against each signed URL.
+  web:
+    image: nginx:1.31.9-alpine3.24@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7
+    restart: on-failure
+    user: "101:101"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    entrypoint:
+      - sh
+      - -c
+      - |
+        cat > /tmp/nginx.conf <<'EOF'
+        worker_processes 1;
+        pid /tmp/nginx.pid;
+        error_log stderr warn;
+        events { worker_connections 1024; }
+        http {
+          server_tokens off;
+          access_log off;
+          client_body_temp_path /tmp/client_body;
+          proxy_temp_path /tmp/proxy;
+          fastcgi_temp_path /tmp/fastcgi;
+          uwsgi_temp_path /tmp/uwsgi;
+          scgi_temp_path /tmp/scgi;
+          map $$http_x_forwarded_proto $$cd_proto { "" $$scheme; default $$http_x_forwarded_proto; }
+          server {
+            listen 8080;
+            # The dashboard and the storage enforce their own limits.
+            client_max_body_size 0;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $$http_host;
+            proxy_set_header X-Forwarded-Proto $$cd_proto;
+            proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_read_timeout 3600s;
+            proxy_send_timeout 3600s;
+            location /cybedefend/ {
+              proxy_pass http://storage:9000;
+            }
+            location / {
+              proxy_pass http://dashboard:8080;
+            }
+          }
+        }
+        EOF
+        exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+    expose:
+      - 8080
+    depends_on:
+      dashboard:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://127.0.0.1:8080/
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  # Gives the secrets folders to root, the user init-secrets writes them as,
+  # and the Redis folders to the Redis image's user (999).
+  data-permissions:
+    image: node:26.12.1-alpine3.24@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797
+    restart: on-failure
+    user: "0:0"
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    read_only: true
+    command:
+      - sh
+      - -c
+      - chown 0:0 /appdata/run /appdata/secrets /appdata/secrets/* && chown 999:1000 /appdata/redis /appdata/mcp-redis
+    volumes:
+      - ${APP_DATA_DIR}/data:/appdata
+
+  # The release's helper files, downloaded and checked at every start.
+  files:
+    image: node:26.12.1-alpine3.24@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797
+    restart: on-failure
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -eu
+        base="https://raw.githubusercontent.com/CybeDefend/cybedefend/v1.0.2"
+        cd /files
+        while read -r sum dest src; do
+          [ -n "$$sum" ] || continue
+          mkdir -p "$$(dirname "$$dest")"
+          wget -q -T 30 -O /tmp/download "$$base/$$src"
+          echo "$$sum  /tmp/download" | sha256sum -c -s || { echo "files: $$src does not match its SHA-256" >&2; exit 1; }
+          case "$$dest" in *.sh) mode=0555 ;; *) mode=0444 ;; esac
+          cp /tmp/download "$$dest.new" && chmod "$$mode" "$$dest.new" && mv -f "$$dest.new" "$$dest"
+        done <<'EOF'
+        415d4a5a53886ab9a654e67b3601420dc7a25658c3e6897fddaab4a84fd7e06d runtime/derive-secrets.mjs deploy/community/runtime/derive-secrets.mjs
+        690884e5e0fd8e60b86e3e9398407e3926fad3994cfab0c2a6eb564747513564 runtime/redis-auth.cjs deploy/community/runtime/redis-auth.cjs
+        b399d3189ce5e94a22f339bd4ee379d7fc5db121ebcccf488635ed24ee7ce2f4 runtime/hkdf.mjs deploy/community/runtime/hkdf.mjs
+        a5cdfdd6438e7ba2fab5b23132c61644e35a6176ac803cc8d2685f794f3c9b8a runtime/grpc-health.cjs deploy/community/runtime/grpc-health.cjs
+        389a0dccd831bc6aea0288f2d8b980793023be98c166605e214db25e36ff5a61 runtime/scheduler.mjs deploy/community/runtime/scheduler.mjs
+        43976887c51d1381207d108196a9957f3254cfceeb9980bc7e57b496d036ad8d runtime/schedules/analysis-reporting.json deploy/community/runtime/schedules/analysis-reporting.json
+        ad8e7fe6d5ebf74f7ce31105e9dc4942c3988f0f00af284a97c76eec45469654 runtime/schedules/external-integrations.json deploy/community/runtime/schedules/external-integrations.json
+        91be3f6a68476c04a54f2b162de5e34def916f65f7feb3187b20bd720eac42e2 initdb/init.sql deploy/community/postgres/init.sql
+        15708c668612bdb2ac447df2215dd28f72a3359a12e72bd337a1d75f48cf48af postgres/roles.sh deploy/community/postgres/roles.sh
+        fd4824458d6488df1c92b874b553e2bf4596482f5e4046634072349ca0ed0925 postgres/roles.sql deploy/community/postgres/roles.sql
+        77a96603f23593425e7b7c60d253155af5292c558b426e9a45b31124b4ae547c postgres/superuser.sql deploy/community/postgres/superuser.sql
+        e0c0b9dff5dcf10f4efc33d2aff848a425ee90987bb94894616b64a5659b2b92 permify/load-schema.mjs deploy/community/permify/load-schema.mjs
+        ee3bf890da7a91379137f56bb8c4bf8752bd72e705aa24fff2ae0e2741ba8289 schema/schema.perm charts/cybedefend/files/schema.perm
+        05005debf5471c4d712ab48a9a22abf910c8319005a7d00bdd82a843242fcc0f nginx/nginx.conf deploy/community/nginx/nginx.conf
+        a53750a839f741588c3a23bf97f58544d74584db4204e3aab15371431fd60412 nginx/templates/default.conf.template deploy/community/nginx/templates/default.conf.template
+        50cbcfb7e16d85c3156363a45add0226e63245c13387e11c021aeb36057f1ef8 nginx/entrypoint.d/15-cybedefend-trusted-proxies.sh deploy/community/nginx/entrypoint.d/15-cybedefend-trusted-proxies.sh
+        EOF
+        echo "files: release v1.0.2 ready"
+    volumes:
+      - ${APP_DATA_DIR}/data/files:/files
+
+  # ─── Infrastructure ───────────────────────────────────────────────────
+  postgres:
+    image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql:size=1m
+      - /tmp:size=64m
+    environment:
+      POSTGRES_USER: cybedefend
+      POSTGRES_PASSWORD_FILE: /run/cybedefend-secrets/superuser-password
+      POSTGRES_DB: postgres
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql
+      - ${APP_DATA_DIR}/data/files/initdb:/docker-entrypoint-initdb.d:ro
+      - ${APP_DATA_DIR}/data/secrets/postgres-server:/run/cybedefend-secrets:ro
+    depends_on:
+      init-secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - pg_isready
+        - -h
+        - 127.0.0.1
+        - -U
+        - cybedefend
+        - -d
+        - postgres
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  redis:
+    image: redis:7.4.12-alpine3.21@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+    restart: on-failure
+    user: "999:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    entrypoint:
+      - sh
+      - -c
+      - |
+        password="$$(cat /run/cybedefend-secrets/redis-password)" && [ -n "$$password" ] || { echo "redis: /run/cybedefend-secrets/redis-password is missing or empty" >&2; exit 1; }
+        exec docker-entrypoint.sh redis-server - --appendonly yes <<EOF
+        requirepass $$password
+        EOF
+    volumes:
+      - ${APP_DATA_DIR}/data/redis:/data
+      - ${APP_DATA_DIR}/data/secrets/redis:/run/cybedefend-secrets:ro
+    depends_on:
+      init-secrets:
+        condition: service_completed_successfully
+      data-permissions:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$$(cat /run/cybedefend-secrets/redis-password)" redis-cli ping | grep -qx PONG
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Derives every secret of the stack from the master key, one volume per
+  # consumer. The only container that reads the master key.
+  init-secrets:
+    image: node:26.12.1-alpine3.24@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    command:
+      - node
+      - /opt/cybedefend/runtime/derive-secrets.mjs
+      - /run/cybedefend-secrets
+      - /run/cybedefend
+    environment:
+      CYBEDEFEND_SECRET_KEY_FILE: /run/cybedefend-master/secret-key
+    volumes:
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/secret-key:/run/cybedefend-master/secret-key:ro
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend
+      - ${APP_DATA_DIR}/data/secrets/gateway:/run/cybedefend-secrets/gateway
+      - ${APP_DATA_DIR}/data/secrets/global-management:/run/cybedefend-secrets/global-management
+      - ${APP_DATA_DIR}/data/secrets/security-scanning:/run/cybedefend-secrets/security-scanning
+      - ${APP_DATA_DIR}/data/secrets/analysis-reporting:/run/cybedefend-secrets/analysis-reporting
+      - ${APP_DATA_DIR}/data/secrets/file-management:/run/cybedefend-secrets/file-management
+      - ${APP_DATA_DIR}/data/secrets/external-integrations:/run/cybedefend-secrets/external-integrations
+      - ${APP_DATA_DIR}/data/secrets/policy-management:/run/cybedefend-secrets/policy-management
+      - ${APP_DATA_DIR}/data/secrets/permify:/run/cybedefend-secrets/permify
+      - ${APP_DATA_DIR}/data/secrets/permify-schema:/run/cybedefend-secrets/permify-schema
+      - ${APP_DATA_DIR}/data/secrets/redis:/run/cybedefend-secrets/redis
+      - ${APP_DATA_DIR}/data/secrets/storage:/run/cybedefend-secrets/storage
+      - ${APP_DATA_DIR}/data/secrets/postgres:/run/cybedefend-secrets/postgres
+      - ${APP_DATA_DIR}/data/secrets/postgres-server:/run/cybedefend-secrets/postgres-server
+    depends_on:
+      files:
+        condition: service_completed_successfully
+      data-permissions:
+        condition: service_completed_successfully
+
+  postgres-roles:
+    image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    entrypoint:
+      - sh
+      - /opt/cybedefend/postgres/roles.sh
+      - /run/cybedefend-secrets
+    environment:
+      PGHOST: postgres
+      PGUSER: cybedefend
+      POSTGRES_PREVIOUS_PASSWORD: ''
+    volumes:
+      - ${APP_DATA_DIR}/data/files/postgres:/opt/cybedefend/postgres:ro
+      - ${APP_DATA_DIR}/data/secrets/postgres:/run/cybedefend-secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      init-secrets:
+        condition: service_completed_successfully
+
+  storage:
+    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    entrypoint:
+      - sh
+      - -c
+      - 'secret="$$(cat /run/cybedefend-secrets/storage-secret-key)" && [ -n "$$secret" ] || { echo "storage: /run/cybedefend-secrets/storage-secret-key is missing or empty" >&2; exit 1; }; export AWS_ACCESS_KEY_ID=cybedefend AWS_SECRET_ACCESS_KEY="$$secret"; exec /entrypoint.sh server -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.port=9000 -s3.port.iceberg=0 -s3.port.lance=0 -volume.max=100 -master.volumeSizeLimitMB=1024 -master.telemetry=false'
+    expose:
+      - 9000
+    volumes:
+      - ${APP_DATA_DIR}/data/objects:/data
+      - ${APP_DATA_DIR}/data/secrets/storage:/run/cybedefend-secrets:ro
+    depends_on:
+      init-secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - -o
+        - /dev/null
+        - http://127.0.0.1:9000/healthz
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
+  storage-init:
+    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    entrypoint:
+      - sh
+      - -c
+      - |
+        secret="$$(cat /run/cybedefend-secrets/storage-secret-key)" && [ -n "$$secret" ] || { echo "storage-init: /run/cybedefend-secrets/storage-secret-key is missing or empty" >&2; exit 1; }
+        answer="$$(mktemp)"
+        i=0
+        while :; do
+          code="$$(printf 'user = "cybedefend:%s"\n' "$$secret" | curl -sS -o "$$answer" -w '%{http_code}' -K - --aws-sigv4 aws:amz:us-east-1:s3 -X PUT http://storage:9000/cybedefend)" || code=000
+          if [ "$$code" = 200 ] || { [ "$$code" = 409 ] && grep -q BucketAlreadyOwnedByYou "$$answer"; }; then
+            echo "bucket cybedefend ready"
+            exit 0
+          fi
+          i=$$((i + 1))
+          [ "$$i" -lt 30 ] || { echo "storage-init: could not create the bucket cybedefend (HTTP $$code)" >&2; exit 1; }
+          sleep 2
+        done
+    volumes:
+      - ${APP_DATA_DIR}/data/secrets/storage:/run/cybedefend-secrets:ro
+    depends_on:
+      storage:
+        condition: service_healthy
+
+  permify:
+    image: ghcr.io/permify/permify:v1.7.6@sha256:dcee61e6a2819726369594c6fb23aabb3de484694f6f53435d26a2ab6fbe7974
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    command:
+      - serve
+      - --config
+      - /run/cybedefend-secrets/permify.yaml
+    environment:
+      PERMIFY_DATABASE_ENGINE: postgres
+      PERMIFY_DATABASE_URI: postgres://permify@postgres:5432/permify?sslmode=disable
+      PGPASSFILE: /run/cybedefend-secrets/pgpass
+      PERMIFY_HTTP_ENABLED: 'true'
+    volumes:
+      - ${APP_DATA_DIR}/data/secrets/permify:/run/cybedefend-secrets:ro
+    depends_on:
+      postgres-roles:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - grpc_health_probe
+        - -addr=localhost:3478
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  permify-schema:
+    image: node:26.12.1-alpine3.24@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    command:
+      - node
+      - /opt/cybedefend/permify/load-schema.mjs
+    environment:
+      PERMIFY_URL: http://permify:3476
+      PERMIFY_SCHEMA_PATH: /schema/schema.perm
+      PERMIFY_SCHEMA_VERSION_OUT: /run/cybedefend/permify-schema-version
+      PERMIFY_PRESHARED_KEY_FILE: /run/cybedefend-secrets/permify-preshared-key
+    volumes:
+      - ${APP_DATA_DIR}/data/secrets/permify-schema:/run/cybedefend-secrets:ro
+      - ${APP_DATA_DIR}/data/files/permify:/opt/cybedefend/permify:ro
+      - ${APP_DATA_DIR}/data/files/schema:/schema:ro
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend
+    depends_on:
+      permify:
+        condition: service_started
+
+  # ─── Platform services ────────────────────────────────────────────────
+  global-management:
+    image: ghcr.io/cybedefend/cybedefend-global-management:1.0.2@sha256:148772dea403ff5e12e3d246d622621445c9fee5259dc2a0cf9c4221e03d7ba1
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_global_management
+      DB_USERNAME: cybedefend_global_management
+      AUTH_SIGNING_KEY_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/AUTH_SIGNING_KEY_ENCRYPTION_KEY
+      AUTH_RESET_REQUESTER_HMAC_KEY_FILE: /run/cybedefend-secrets/AUTH_RESET_REQUESTER_HMAC_KEY
+      PERMIFY_PRESHARED_KEY_FILE: /run/cybedefend-secrets/permify-preshared-key
+      NODE_PATH: /app/global-management-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      AUTH_SIGNUP_MODE: invite_only
+      CYBEDEFEND_SETUP_TOKEN: ${APP_PASSWORD}
+      EMAIL_HOST: null
+      EMAIL_PORT: null
+      EMAIL_SECURE: null
+      EMAIL_USER: null
+      EMAIL_PASSWORD: null
+      EMAIL_FROM: null
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/global-management:/run/cybedefend-secrets:ro
+    depends_on:
+      postgres-roles:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      permify-schema:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - /opt/cybedefend/runtime/grpc-health.cjs
+        - 127.0.0.1:50051
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  security-scanning:
+    image: ghcr.io/cybedefend/cybedefend-security-scanning:1.0.2@sha256:293694e876256317b5ce07119e35f20c90a4caaa263937bfdef735ae92c83cdb
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_scanning
+      DB_USERNAME: cybedefend_scanning
+      SCAN_METADATA_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/SCAN_METADATA_ENCRYPTION_KEY
+      NODE_PATH: /app/security-scanning-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT: http://storage:9000
+      S3_BUCKET_NAME: cybedefend
+      S3_PUBLIC_ENDPOINT: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/security-scanning:/run/cybedefend-secrets:ro
+    depends_on:
+      global-management:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - /opt/cybedefend/runtime/grpc-health.cjs
+        - 127.0.0.1:50051
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  security-scanning-cron:
+    image: ghcr.io/cybedefend/cybedefend-security-scanning:1.0.2@sha256:293694e876256317b5ce07119e35f20c90a4caaa263937bfdef735ae92c83cdb
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_scanning
+      DB_USERNAME: cybedefend_scanning
+      SCAN_METADATA_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/SCAN_METADATA_ENCRYPTION_KEY
+      NODE_PATH: /app/security-scanning-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT: http://storage:9000
+      S3_BUCKET_NAME: cybedefend
+      S3_PUBLIC_ENDPOINT: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      APP_MODE: cron
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/security-scanning:/run/cybedefend-secrets:ro
+    depends_on:
+      security-scanning:
+        condition: service_healthy
+
+  analysis-reporting:
+    image: ghcr.io/cybedefend/cybedefend-analysis-reporting:1.0.2@sha256:d1082b598ef018e8089dc741dc5c614fbaa2fc159000d3621159afad5702cd1c
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_analysis_and_reporting
+      DB_USERNAME: cybedefend_analysis_and_reporting
+      SECRET_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/SECRET_ENCRYPTION_KEY
+      NODE_PATH: /app/analysis-reporting-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/analysis-reporting:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      global-management:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - /opt/cybedefend/runtime/grpc-health.cjs
+        - 127.0.0.1:50051
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  analysis-reporting-worker:
+    image: ghcr.io/cybedefend/cybedefend-analysis-reporting:1.0.2@sha256:d1082b598ef018e8089dc741dc5c614fbaa2fc159000d3621159afad5702cd1c
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_analysis_and_reporting
+      DB_USERNAME: cybedefend_analysis_and_reporting
+      SECRET_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/SECRET_ENCRYPTION_KEY
+      NODE_PATH: /app/analysis-reporting-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      APP_MODE: worker
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/analysis-reporting:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      analysis-reporting:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch(''http://127.0.0.1:9095/internal/queue-metrics'').then((r) => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  analysis-reporting-worker-reports:
+    image: ghcr.io/cybedefend/cybedefend-analysis-reporting:1.0.2@sha256:d1082b598ef018e8089dc741dc5c614fbaa2fc159000d3621159afad5702cd1c
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_analysis_and_reporting
+      DB_USERNAME: cybedefend_analysis_and_reporting
+      SECRET_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/SECRET_ENCRYPTION_KEY
+      NODE_PATH: /app/analysis-reporting-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      APP_MODE: worker-reports
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/analysis-reporting:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      analysis-reporting:
+        condition: service_healthy
+
+  file-management:
+    image: ghcr.io/cybedefend/cybedefend-file-management:1.0.2@sha256:5cfdd60ebecedffb04cde4c7f71f47805ec066e065c24a0ffcc655c19f9fa0a0
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    mem_limit: 1g
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_file_management
+      DB_USERNAME: cybedefend_file_management
+      NODE_PATH: /app/file-management-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT: http://storage:9000
+      S3_PUBLIC_ENDPOINT: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      S3_BUCKET_NAME: cybedefend
+      AWS_REGION: us-east-1
+      S3_ACCESS_KEY_ID: cybedefend
+      S3_SECRET_ACCESS_KEY_FILE: /run/cybedefend-secrets/storage-secret-key
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/file-management:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      postgres-roles:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - /opt/cybedefend/runtime/grpc-health.cjs
+        - 127.0.0.1:50051
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  file-management-cron:
+    image: ghcr.io/cybedefend/cybedefend-file-management:1.0.2@sha256:5cfdd60ebecedffb04cde4c7f71f47805ec066e065c24a0ffcc655c19f9fa0a0
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    mem_limit: 2g
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_file_management
+      DB_USERNAME: cybedefend_file_management
+      NODE_PATH: /app/file-management-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT: http://storage:9000
+      S3_PUBLIC_ENDPOINT: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      S3_BUCKET_NAME: cybedefend
+      AWS_REGION: us-east-1
+      S3_ACCESS_KEY_ID: cybedefend
+      S3_SECRET_ACCESS_KEY_FILE: /run/cybedefend-secrets/storage-secret-key
+      APP_MODE: cron
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/file-management:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      file-management:
+        condition: service_healthy
+
+  external-integrations:
+    image: ghcr.io/cybedefend/cybedefend-external-integrations:1.0.2@sha256:9d4c797967a54875728a5d39202b1a994032be69cb3c19fe7309e116b535ef79
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_external_integrations
+      DB_USERNAME: cybedefend_external_integrations
+      CONTAINER_REGISTRY_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/CONTAINER_REGISTRY_ENCRYPTION_KEY
+      GITLAB_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/GITLAB_ENCRYPTION_KEY
+      NODE_PATH: /app/external-integrations-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      GATEWAY_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}/api
+      APP_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      ALLOWED_SCAN_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      GITLAB_API_URL: ${GITLAB_API_URL:-https://gitlab.com/api/v4}
+      GITHUB_APP_ID: null
+      GITHUB_PRIVATE_KEY: null
+      GITHUB_WEBHOOK_SECRET: null
+      GITHUB_CLIENT_ID: null
+      GITHUB_CLIENT_SECRET: null
+      GITLAB_APPLICATION_ID: null
+      GITLAB_APPLICATION_SECRET: null
+      JIRA_CLIENT_ID: null
+      JIRA_CLIENT_SECRET: null
+      LINEAR_CLIENT_ID: null
+      LINEAR_CLIENT_SECRET: null
+      LINEAR_WEBHOOK_SECRET: null
+      SLACK_CLIENT_ID: null
+      SLACK_CLIENT_SECRET: null
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/external-integrations:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      global-management:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - /opt/cybedefend/runtime/grpc-health.cjs
+        - 127.0.0.1:50051
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  external-integrations-worker:
+    image: ghcr.io/cybedefend/cybedefend-external-integrations:1.0.2@sha256:9d4c797967a54875728a5d39202b1a994032be69cb3c19fe7309e116b535ef79
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_external_integrations
+      DB_USERNAME: cybedefend_external_integrations
+      CONTAINER_REGISTRY_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/CONTAINER_REGISTRY_ENCRYPTION_KEY
+      GITLAB_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/GITLAB_ENCRYPTION_KEY
+      NODE_PATH: /app/external-integrations-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      GATEWAY_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}/api
+      APP_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      ALLOWED_SCAN_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      GITLAB_API_URL: ${GITLAB_API_URL:-https://gitlab.com/api/v4}
+      GITHUB_APP_ID: null
+      GITHUB_PRIVATE_KEY: null
+      GITHUB_WEBHOOK_SECRET: null
+      GITHUB_CLIENT_ID: null
+      GITHUB_CLIENT_SECRET: null
+      GITLAB_APPLICATION_ID: null
+      GITLAB_APPLICATION_SECRET: null
+      JIRA_CLIENT_ID: null
+      JIRA_CLIENT_SECRET: null
+      LINEAR_CLIENT_ID: null
+      LINEAR_CLIENT_SECRET: null
+      LINEAR_WEBHOOK_SECRET: null
+      SLACK_CLIENT_ID: null
+      SLACK_CLIENT_SECRET: null
+      APP_MODE: worker
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/external-integrations:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      postgres-roles:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      external-integrations:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch(''http://127.0.0.1:9095/internal/queue-metrics'').then((r) => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  policy-management:
+    image: ghcr.io/cybedefend/cybedefend-policy-management:1.0.2@sha256:5b1109f2713d1719d3a6310e3bb8dea4cac26637b0e30e0f8a111a03a0283ea3
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_policy
+      DB_USERNAME: cybedefend_policy
+      NODE_PATH: /app/policy-management-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      GRPC_URL: 0.0.0.0:50060
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/policy-management:/run/cybedefend-secrets:ro
+    depends_on:
+      postgres-roles:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - /opt/cybedefend/runtime/grpc-health.cjs
+        - 127.0.0.1:50060
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  policy-management-worker:
+    image: ghcr.io/cybedefend/cybedefend-policy-management:1.0.2@sha256:5b1109f2713d1719d3a6310e3bb8dea4cac26637b0e30e0f8a111a03a0283ea3
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_policy
+      DB_USERNAME: cybedefend_policy
+      NODE_PATH: /app/policy-management-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      GRPC_URL: 0.0.0.0:50060
+      APP_MODE: worker
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/policy-management:/run/cybedefend-secrets:ro
+    depends_on:
+      policy-management:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - require('net').connect(6379, 'redis').on('connect', () => process.exit(0)).on('error', () => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  gateway:
+    image: ghcr.io/cybedefend/cybedefend-gateway:1.0.2@sha256:05c622ad2319445afa4387d979f1f376a7186e9523570115b5cf42dac21cac8f
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    environment:
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      PERMIFY_PRESHARED_KEY_FILE: /run/cybedefend-secrets/permify-preshared-key
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      AUTH_COOKIE_PATH: /api/auth
+      APP_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      AUTH_COOKIE_INSECURE_LOCALHOST: 'false'
+      TRUSTED_PROXY_CIDRS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      GITLAB_API_URL: ${GITLAB_API_URL:-https://gitlab.com/api/v4}
+      GITLAB_APPLICATION_ID: null
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/gateway:/run/cybedefend-secrets:ro
+    depends_on:
+      global-management:
+        condition: service_healthy
+      security-scanning:
+        condition: service_healthy
+      analysis-reporting:
+        condition: service_healthy
+      file-management:
+        condition: service_healthy
+      external-integrations:
+        condition: service_healthy
+      policy-management:
+        condition: service_healthy
+      permify-schema:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch(''http://127.0.0.1:3000/'').then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # The upstream front: the web interface, and the API under /api/.
+  dashboard:
+    image: ghcr.io/cybedefend/cybedefend-dashboard:1.0.2@sha256:2c5d2879a3542254124260f530a61314b5b05c5756bb7855f2a3cb354651a591
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /tmp/conf.d:size=1m,mode=1777
+      - /var/cache/nginx:size=64m,mode=1777
+    entrypoint:
+      - sh
+      - -c
+      - /opt/cybedefend/nginx/entrypoint.d/15-cybedefend-trusted-proxies.sh && exec /docker-entrypoint.sh "$$@"
+      - sh
+    command:
+      - nginx
+      - -c
+      - /opt/cybedefend/nginx/nginx.conf
+      - -g
+      - daemon off;
+    environment:
+      NGINX_ENVSUBST_OUTPUT_DIR: /tmp/conf.d
+      CYBEDEFEND_HTML_DIR: /tmp
+      CYBEDEFEND_TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      GATEWAY_UPSTREAM: gateway:3000
+      CYBEDEFEND_STORAGE_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      CYBEDEFEND_API_URL: /api
+      CYBEDEFEND_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      NGINX_ENVSUBST_TEMPLATE_DIR: /opt/cybedefend/nginx/templates
+    expose:
+      - 8080
+    volumes:
+      - ${APP_DATA_DIR}/data/files/nginx:/opt/cybedefend/nginx:ro
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --no-verbose
+        - --spider
+        - http://127.0.0.1:8080/
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  scheduler-analysis-reporting:
+    image: ghcr.io/cybedefend/cybedefend-analysis-reporting:1.0.2@sha256:d1082b598ef018e8089dc741dc5c614fbaa2fc159000d3621159afad5702cd1c
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    entrypoint:
+      - node
+      - /opt/cybedefend/runtime/scheduler.mjs
+      - /opt/cybedefend/runtime/schedules/analysis-reporting.json
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_analysis_and_reporting
+      DB_USERNAME: cybedefend_analysis_and_reporting
+      SECRET_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/SECRET_ENCRYPTION_KEY
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/analysis-reporting:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      analysis-reporting:
+        condition: service_healthy
+
+  scheduler-external-integrations:
+    image: ghcr.io/cybedefend/cybedefend-external-integrations:1.0.2@sha256:9d4c797967a54875728a5d39202b1a994032be69cb3c19fe7309e116b535ef79
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    entrypoint:
+      - node
+      - /opt/cybedefend/runtime/scheduler.mjs
+      - /opt/cybedefend/runtime/schedules/external-integrations.json
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      DB_PASSWORD_FILE: /run/cybedefend-secrets/db-password
+      DB_SSL_ENABLED: 'false'
+      CYBEDEFEND_EDITION: community
+      SERVICE_AUTH_PEER_KEYS_DIR: /run/cybedefend-secrets
+      REDIS_PASSWORD_FILE: /run/cybedefend-secrets/redis-password
+      NODE_OPTIONS: --require /opt/cybedefend/runtime/redis-auth.cjs
+      NODE_ENV: production
+      OTEL_DISABLED: 'true'
+      REDIS_URL: redis://redis:6379
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REALTIME_REDIS_URL: redis://redis:6379
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      PERMIFY_ENDPOINT: permify:3478
+      GRPC_URL_GLOBAL_MANAGEMENT_SERVICE: global-management:50051
+      GRPC_URL_SECURITY_SCANNING_SERVICE: security-scanning:50051
+      GRPC_URL_ANALYSIS_REPORTING_SERVICE: analysis-reporting:50051
+      GRPC_URL_FILE_MANAGEMENT_SERVICE: file-management:50051
+      GRPC_URL_EXTERNAL_INTEGRATIONS_SERVICE: external-integrations:50051
+      GRPC_URL_POLICY_MANAGEMENT_SERVICE: policy-management:50060
+      DB_DATABASE: cybedefend_external_integrations
+      DB_USERNAME: cybedefend_external_integrations
+      CONTAINER_REGISTRY_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/CONTAINER_REGISTRY_ENCRYPTION_KEY
+      GITLAB_ENCRYPTION_KEY_FILE: /run/cybedefend-secrets/GITLAB_ENCRYPTION_KEY
+      NODE_PATH: /app/external-integrations-service/node_modules
+      PERMIFY_SCHEMA_VERSION_FILE: /run/cybedefend/permify-schema-version
+      GATEWAY_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}/api
+      APP_PUBLIC_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      ALLOWED_SCAN_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      GITLAB_API_URL: ${GITLAB_API_URL:-https://gitlab.com/api/v4}
+      GITHUB_APP_ID: null
+      GITHUB_PRIVATE_KEY: null
+      GITHUB_WEBHOOK_SECRET: null
+      GITHUB_CLIENT_ID: null
+      GITHUB_CLIENT_SECRET: null
+      GITLAB_APPLICATION_ID: null
+      GITLAB_APPLICATION_SECRET: null
+      JIRA_CLIENT_ID: null
+      JIRA_CLIENT_SECRET: null
+      LINEAR_CLIENT_ID: null
+      LINEAR_CLIENT_SECRET: null
+      LINEAR_WEBHOOK_SECRET: null
+      SLACK_CLIENT_ID: null
+      SLACK_CLIENT_SECRET: null
+    volumes:
+      - ${APP_DATA_DIR}/data/run:/run/cybedefend:ro
+      - ${APP_DATA_DIR}/data/files/runtime:/opt/cybedefend/runtime:ro
+      - ${APP_DATA_DIR}/data/secrets/external-integrations:/run/cybedefend-secrets:ro
+      - /tmp
+    depends_on:
+      external-integrations:
+        condition: service_healthy
+
+  # The MCP server coding agents connect to (port 3234).
+  mcp:
+    image: ghcr.io/cybedefend/cybedefend-mcp:1.0.2@sha256:80ebc3ad92d9af112cbbb5f2cf84526e17f4042a441d672bbf128efe2188adc8
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    environment:
+      CYBEDEFEND_EDITION: community
+      OTEL_DISABLED: 'true'
+      NODE_ENV: production
+      PORT: '3010'
+      CYBEDEFEND_API_RESOURCE: http://gateway:3000
+      PUBLIC_URL: http://${DEVICE_DOMAIN_NAME}:3234
+      FRONTEND_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      REDIS_URL: redis://mcp-redis:6379
+      TRUST_PROXY_CIDR: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      MCP_ALLOWED_ORIGINS: ''
+    ports:
+      - "3234:3010"
+    depends_on:
+      gateway:
+        condition: service_healthy
+      mcp-redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch(''http://127.0.0.1:3010/health'').then((r) => process.exit(r.status === 200 ? 0 : 1), () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  mcp-redis:
+    image: redis:7.4.12-alpine3.21@sha256:c5d34a98396a4775e223c74e929162c35c5a2182901ba26b50ade939941ce14b
+    restart: on-failure
+    user: "999:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+    volumes:
+      - ${APP_DATA_DIR}/data/mcp-redis:/data
+    depends_on:
+      data-permissions:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      interval: 5s
+      timeout: 5s
+      retries: 30
