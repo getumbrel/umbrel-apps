@@ -1,0 +1,100 @@
+manifestVersion: "2.0"
+id: cloudferry-migrator
+storage:
+  dataRoot: data
+folderAccess:
+  - id: umbrel-downloads
+    name: Downloads
+    note: >-
+      Where to save files. For large transfers choose a folder on a USB drive:
+      folders in Home are included in backups, an external drive is not.
+    mounts:
+      - service: api
+        targetPath: /downloads
+      - service: rclone
+        targetPath: /downloads
+environment:
+  - name: CLOUDFERRY_TRANSFERS
+    services:
+      - api
+    default: "8"
+    options: ["2", "4", "8", "16"]
+    note: >-
+      How many files to download at once. 8 is suitable for most setups.
+      A higher value can be faster, but the cloud may rate-limit requests.
+  - name: CF_YANDEX_CLIENT_ID
+    services:
+      - api
+    note: >-
+      Optional: the ID of your own Yandex OAuth application, so users can sign
+      in with a code without entering an ID and secret. Create the application
+      at oauth.yandex.ru with Yandex Disk access; no redirect URI is required.
+  - name: CF_YANDEX_CLIENT_SECRET
+    services:
+      - api
+    note: >-
+      Secret of the same OAuth application. It only works together with the ID.
+      rclone needs it to refresh tokens; it is stored in Umbrel app settings.
+      Do not publish it: if Yandex blocks the application, code sign-in breaks
+      for every user.
+category: files
+name: Cloud Ferry
+version: "0.8.0"
+tagline: Download cloud files to your Umbrel
+description: >-
+  Download files from the cloud to your Umbrel and follow the progress.
+
+
+  Yandex Disk is supported today. Connect it with an app password (Yandex 360
+  subscription required) or with your own Yandex ID application, which works
+  without a subscription and enables file verification.
+
+
+  Start by connecting the cloud, then launch a download. Files are saved in the
+  folder you grant to the app in umbrelOS settings. The cloud is read-only: the
+  app never changes or deletes anything there.
+
+
+  Passwords and access keys stay on your Umbrel, are excluded from backups and
+  never written to logs. This app is not affiliated with Yandex.
+releaseNotes: ""
+
+installSize: 103824896
+developer: Cloud Ferry contributors
+website: https://github.com/chikurov/cloud-ferry
+dependencies: []
+repo: https://github.com/chikurov/cloud-ferry
+support: https://github.com/chikurov/cloud-ferry/issues
+
+port: 8741
+gallery: []
+path: ""
+
+defaultUsername: ""
+defaultPassword: ""
+
+permissions:
+  - STORAGE_DOWNLOADS
+
+backupIgnore:
+  - data/cache/*
+  - data/private/*
+  - data/run/*
+  - data/rclone/rclone.conf
+
+widgets:
+  - id: progress
+    type: text-with-progress
+    refresh: "5s"
+    endpoint: api:3000/api/widget
+    link: ""
+    example:
+      type: text-with-progress
+      link: ""
+      title: Cloud Ferry
+      text: "12.3 GB of 29 GB · 8.4 MB/s"
+      progressLabel: Downloading
+      progress: 0.42
+
+submitter: Chikurov
+submission: "https://github.com/getumbrel/umbrel-apps/pulls"
