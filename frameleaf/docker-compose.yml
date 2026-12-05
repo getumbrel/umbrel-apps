@@ -1,0 +1,62 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: frameleaf_server_1
+      APP_PORT: 2283
+      # Mobile, TV and desktop apps and the browser extension call the API with Frameleaf's own tokens.
+      # Shared links and client galleries open without an Umbrel login; the pages are the static web
+      # app, and every photo, album and gallery still needs a Frameleaf session or share key from the API.
+      PROXY_AUTH_WHITELIST: "/api/*,/s/*,/share/*,/photography/*,/_app/*,/fonts/*,/frameleaf/*,/custom.css,/favicon.ico,/favicon.svg,/manifest.json"
+      # Claiming a new server (first admin, app link, restore onto a new server) stays behind Umbrel auth.
+      PROXY_AUTH_BLACKLIST: "/api/auth/admin-sign-up,/api/server/setup/*,/api/admin/database-backups/start-restore"
+
+  server:
+    image: ghcr.io/frameleaf/frameleaf-server:frameleaf-v1.3.4@sha256:861536930e60d9a78adb61b077662e12992a70f4896424338e63892cf2038da2
+    volumes:
+      - ${APP_DATA_DIR}/data/library:/data
+      # The bundled Studio render worker enrols from here; machine-learning mounts it read-only.
+      - ${APP_DATA_DIR}/data/studio-worker:/run/frameleaf/studio-worker
+    environment:
+      DB_HOSTNAME: frameleaf_postgres_1
+      DB_USERNAME: frameleaf
+      DB_PASSWORD: ${APP_FRAMELEAF_DB_PASSWORD}
+      DB_DATABASE_NAME: frameleaf
+      FRAMELEAF_MACHINE_LEARNING_URL: http://frameleaf_machine-learning_1:3003
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Encrypted Locked files are decrypted into /dev/shm for thumbnails, video and machine learning.
+    shm_size: 2gb
+    # Must exceed FRAMELEAF_SHUTDOWN_DEADLINE_SECONDS (9 s by default) so running jobs can stop cleanly.
+    stop_grace_period: 10s
+    restart: on-failure
+
+  machine-learning:
+    image: ghcr.io/frameleaf/frameleaf-machine-learning:frameleaf-v1.3.4@sha256:0b38d6e7abf9f34f9b6f81388ad2483c9a338693794765bca1479846cf2beb57
+    # No server environment here: the inference worker never receives database credentials.
+    # The entrypoint makes /cache writable and drops to its own unprivileged user.
+    volumes:
+      - ${APP_DATA_DIR}/data/model-cache:/cache
+      - ${APP_DATA_DIR}/data/studio-worker:/run/frameleaf/studio-worker:ro
+    environment:
+      FRAMELEAF_STUDIO_WORKER_SERVER_URL: http://frameleaf_server_1:2283
+    restart: on-failure
+
+  postgres:
+    image: ghcr.io/frameleaf/frameleaf-postgres:19.0-pgvector0.8.7@sha256:2f2403e2215ffbdec795220b63fd0c8bbbf52f5dc6114e2e2f7ecf651c95fde7
+    environment:
+      POSTGRES_USER: frameleaf
+      POSTGRES_PASSWORD: ${APP_FRAMELEAF_DB_PASSWORD}
+      POSTGRES_DB: frameleaf
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    # Background work writes a lot of WAL: compress it, checkpoint less often and give it room.
+    command: ["postgres", "-c", "wal_compression=zstd", "-c", "checkpoint_timeout=15min", "-c", "wal_buffers=16MB", "-c", "max_connections=200"]
+    volumes:
+      # PostgreSQL 18+ layout: the data directory lives in a versioned folder below /var/lib/postgresql.
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --host=127.0.0.1 --dbname=\"$${POSTGRES_DB}\" --username=\"$${POSTGRES_USER}\" && /usr/local/bin/healthcheck.sh"]
+      interval: 30s
+      start_period: 5m
+    restart: on-failure
