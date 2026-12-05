@@ -1,0 +1,20 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: kwant_web_1
+      APP_PORT: 8799
+
+  web:
+    image: ghcr.io/alexsergivan/kwnt:0.10.10@sha256:fde6bb6d368d15cf1c559ffbd6ebcc3ef28fdac11edf285ed94d9d7469f9bf5d
+    user: "1000:1000"
+    restart: on-failure
+    init: true
+    environment:
+      # The sign-in token is the password Umbrel shows for this app.
+      KWNT_API_TOKEN: ${APP_PASSWORD}
+      KWNT_SIGNIN_HINT: "Use the password Umbrel shows for kwant: right-click the app icon and choose Show default credentials."
+      HOME: /data/home
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
