@@ -2,16 +2,18 @@ manifestVersion: "2.0"
 id: mailcow
 environment:
   - name: MAILCOW_HOSTNAME
-    services: [php-fpm-mailcow, sogo-mailcow, dovecot-mailcow, postfix-mailcow, nginx-mailcow, acme-mailcow, watchdog-mailcow]
+    services: [stack]
     note: The public fully qualified mail hostname, such as mail.example.org. Enter a DNS name without a scheme, port or path. The default is for LAN setup.
   - name: SKIP_LETS_ENCRYPT
-    services: [acme-mailcow, watchdog-mailcow]
+    services: [stack]
     options: ["y", "n"]
     note: Set to n after your public DNS and TCP 80 forward are ready. The default y uses a private certificate for the mail protocols.
   - name: SKIP_CLAMD
-    services: [clamd-mailcow, php-fpm-mailcow, watchdog-mailcow]
+    services: [stack]
     options: ["n", "y"]
     note: Set to y to disable attachment virus scanning and reduce RAM use. Scanning is enabled by default.
+backupIgnore:
+  - data/engine
 category: networking
 name: mailcow
 version: "2026-11b"
@@ -23,7 +25,7 @@ description: >-
   Sign in as admin with the password shown by Umbrel. For public mail, set MAILCOW_HOSTNAME in the app settings, configure forward and reverse DNS, forward the mail ports and obtain a trusted certificate. The package README lists the required ports. Allow at least 6 GiB of RAM, 1 GiB of swap and 20 GiB of disk before storing mail.
 
 
-  Run only one mailcow installation per host. The stack uses IPv4, manages host firewall rules and needs access to the host Docker engine for service management and scheduled jobs.
+  mailcow runs its mail services, scheduler and firewall inside a dedicated Docker engine. Its engine container requires privileged mode. The official and community packages use the same host ports.
 releaseNotes: ""
 
 developer: The mailcow project
