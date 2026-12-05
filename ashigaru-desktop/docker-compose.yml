@@ -1,0 +1,22 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: ashigaru-desktop_web_1
+      APP_PORT: 3000
+
+  web:
+    # The signed Ashigaru Linux release inside a LinuxServer Selkies desktop, built from the StartOS
+    # package's release by https://github.com/linkinparkrulz/ashigaru-desktop-store. Refuses to start
+    # without PASSWORD.
+    image: ghcr.io/linkinparkrulz/ashigaru-desktop:1.5.1-0@sha256:cc2dd3743ec4971bc5581992a97a45ee012e431815de53ef4db15eff1c2119a5
+    restart: on-failure
+    # Shared memory for the X server and the stream encoder; the default 64 MB stalls the desktop
+    shm_size: "1gb"
+    environment:
+      # The desktop's own login, on top of Umbrel's. It holds a hot wallet, so it never runs without one;
+      # Umbrel shows this password on the app's page (deterministicPassword).
+      PASSWORD: ${APP_PASSWORD}
+      TZ: Etc/UTC
+    volumes:
+      # Everything Ashigaru keeps: wallets, config and Tor state live under /config/.ashigaru
+      - ${APP_DATA_DIR}/data/config:/config
