@@ -1,0 +1,92 @@
+const fs = require("node:fs");
+const http = require("node:http");
+const {createHash, timingSafeEqual} = require("node:crypto");
+
+// node-config reads local.json after the Docker production.yaml and before the admin UI overrides.
+const configFile = "/config/local.json";
+const launchFile = "/launch/index.html";
+const dnsName = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const digest = value => createHash("sha256").update(value).digest();
+
+function writeAtomic(path, text, mode) {
+  fs.writeFileSync(path + ".tmp", text, {mode});
+  fs.renameSync(path + ".tmp", path);
+}
+
+async function chooseAddress() {
+  const localHost = process.env.UMBREL_LAN_HOST.toLowerCase();
+  const localPort = Number(process.env.UMBREL_WEB_PORT);
+  const password = process.env.PT_INITIAL_ROOT_PASSWORD;
+  if (!dnsName.test(localHost) || !Number.isInteger(localPort) || localPort < 1 || localPort > 65535 ||
+      !password || password.length < 8 || password.length > 50) throw Error("Invalid Umbrel first-run settings");
+
+  const welcome = fs.readFileSync("/umbrel/setup.html", "utf8").replace("{{LAN}}", localHost + ":" + localPort);
+  const passwordHash = digest(password);
+  let selected = false;
+  const server = http.createServer({headersTimeout: 15000, requestTimeout: 15000}, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'self'");
+    function send(code, body, type = "text/plain") {
+      res.writeHead(code, {"Content-Type": type + "; charset=utf-8"});
+      res.end(body);
+    }
+    if (["GET", "HEAD"].includes(req.method) && ["/", "/umbrel-launch", "/umbrel-setup"].includes(req.url)) {
+      return send(200, welcome, "text/html");
+    }
+    if (req.method !== "POST" || req.url !== "/umbrel-setup") return send(404, "Open PeerTube from your Umbrel dashboard.");
+    if (req.headers["sec-fetch-site"] === "cross-site") return send(403, "Open the setup page directly.");
+    if (req.headers["content-type"]?.split(";")[0] !== "application/x-www-form-urlencoded") return send(415, "Submit the setup form.");
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 4096) return send(413, "Form is too large.");
+        chunks.push(chunk);
+      }
+      const form = new URLSearchParams(Buffer.concat(chunks).toString());
+      if (!timingSafeEqual(passwordHash, digest(form.get("password") || ""))) return send(403, "Incorrect PeerTube app password. Go back and try again.");
+      const mode = form.get("mode");
+      const domain = (form.get("domain") || "").trim().toLowerCase();
+      if (mode !== "local" && (mode !== "public" || !dnsName.test(domain) || /\.(local|localhost)$/.test(domain))) {
+        return send(400, "Enter a public DNS hostname without a scheme, port or path. Go back to try again.");
+      }
+      if (selected) return send(409, "The address has already been selected.");
+      const hostname = mode === "local" ? localHost : domain;
+      writeAtomic(configFile, JSON.stringify({
+        webserver: {https: true, hostname, port: mode === "local" ? localPort : 443},
+        federation: {enabled: mode === "public"},
+        video_studio: {enabled: true},
+        admin: {email: "root@" + hostname}
+      }, null, 2) + "\n", 0o600);
+      selected = true;
+      res.setHeader("Location", "/umbrel-launch");
+      res.setHeader("Connection", "close");
+      send(303, "Starting PeerTube.");
+      server.close();
+    } catch (error) {
+      console.error("Could not save PeerTube setup:", error.code || error.name);
+      if (!res.headersSent) send(500, "Could not save the instance address.");
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.once("close", resolve);
+    server.listen(9000, "0.0.0.0");
+  });
+}
+
+async function main() {
+  if (!fs.existsSync(configFile)) await chooseAddress();
+  const {webserver} = JSON.parse(fs.readFileSync(configFile, "utf8"));
+  if (!dnsName.test(webserver.hostname) || !Number.isInteger(webserver.port) || webserver.port < 1 || webserver.port > 65535) {
+    throw Error("Invalid saved PeerTube address");
+  }
+  const origin = "https://" + webserver.hostname + (webserver.port === 443 ? "" : ":" + webserver.port) + "/";
+  const launch = '<!doctype html><html lang="en"><meta charset="utf-8">' +
+    '<meta http-equiv="refresh" content="0;url=' + origin + '">' +
+    '<title>Open PeerTube</title><a href="' + origin + '">Open PeerTube at ' + webserver.hostname + '</a></html>';
+  writeAtomic(launchFile, launch, 0o644);
+}
+
+main().catch(error => { console.error(error.message); process.exitCode = 1; });
