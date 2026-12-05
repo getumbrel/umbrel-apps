@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.65.0"
+version: "3.66.0"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,61 +44,19 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: >-
-  Force-push protection can now watch only the default branch. Choose Default branch under Branches to watch on the Automation tab; All branches remains the default. Deleting a branch whose commits are already on the default branch no longer takes a snapshot or holds the sync. Branches deleted after a squash merge still count.
+  On the Organizations page, you can now add a GitHub user by username or profile URL and mirror their public repositories. The new sync_organization MCP tool can also discover, mirror, and sync repositories for an organization or GitHub user.
 
-  Optional container-image mirroring can now copy the public image named after a GitHub repository without a classic packages token. Private images and images with other names still require a classic token with read:packages. Signature and attestation tags no longer count toward the image limit or get copied. Container-image mirroring remains off by default, and no new database migration is required.
+  Gitea Mirror now tracks source repository IDs so it can follow renames and transfers on GitHub, GitLab, and Gitea without creating duplicate mirrors. The destination keeps its existing name. Existing repositories get their ID the next time they appear in a source listing, so rescan before renaming or transferring them. Pull mirrors continue to use the old source URL and rely on the source redirect. If the old name is reused, check the mirror's source before syncing.
 
-  This update adds optional mirroring of GitHub container images and discussions, and copies pull request comments, reviews, and labels. Container images and discussions are off by default and require the appropriate source and destination token permissions.
+  GitHub rate limits now pause manual and resumed jobs with a warning instead of marking repositories as failed.
 
-  Copy comments and reviews is on by default for mirrored pull requests. The next sync makes a one-time pass through existing pull requests to add their comments, using roughly one additional GitHub request per pull request.
+  Two database migrations run automatically. Existing organizations keep their type, and organization CSV exports gain a kind column after name. Back up data/gitea-mirror.db and your Gitea or Forgejo instance before upgrading.
 
-  Incomplete pull request details are retried on later syncs. Log lines now identify their repository, and startup no longer sends refused repair requests for repositories that have not yet been mirrored. No new database migration is required for this release.
+  If a source becomes private, make the destination private before adding sensitive content. Visibility checks can reuse a cached result for up to an hour. If a password manager previously replaced saved connection credentials, re-enter them in Configuration.
 
-  This update prevents browsers and password managers from autofilling saved login credentials into source and destination username, token, and secret fields. If autofill previously replaced these settings, enter the correct username and token again on the Configuration page.
+  When skipping older versions, review SSO providers after upgrading. Only the first account can manage SSO providers and OAuth applications. Providers added by other accounts stay disabled until the owner edits and saves them. Affected sessions, OAuth tokens, and API keys are revoked. If upgrading from before 3.17, rotate any registered OAuth client secrets. Scripts must supply their own credentials because configuration APIs no longer return saved secrets. SSO providers must specify the users' email domain. Private CA certificates without CA:TRUE may need reissuing.
 
-  🔒 This update adds checks that make mirrors private when their source repositories become private. Visibility checks can reuse a cached result for up to an hour; make the destination private yourself before adding sensitive content to a newly private source. Existing mirrors also receive replacement source tokens on Gitea 1.27 and later; Forgejo and older Gitea instead make inaccessible mirrors private.
+  Review release retention, tag filters, and optional attachment pruning before the first sync. They can remove older or excluded releases or attachments. Disabling issue media can remove it from mirrored issue bodies when upgrading from before 3.50.0. GitHub App-backed mirrors require Gitea 1.27 or later and Gitea Mirror's scheduler. If you mirrored untrusted Forgejo repositories with a source token before the external-asset security fixes, rotate that token.
 
-  This update also adds:
-
-    - An optional size limit for importing and auto-mirroring starred repositories.
-    - Better preservation of mirrored pull request details when GitHub requests fail.
-    - Improved mobile settings layouts and more consistent Configuration and Storage pages.
-
-  The database migration runs automatically. On Gitea 1.27 and later, the first scheduled run refreshes the source token on each existing mirror once.
-
-  The Automation tab aligns the Automatic Syncing and Database Maintenance cards, stacks their run times on narrow screens, and shows help for the selected Destructive Update Protection mode.
-
-  Scheduled syncs now resume unfinished work after a restart and run overdue jobs instead of postponing them by another interval.
-
-    - Filter the Activity Log by several statuses at once, with improved mobile filter controls.
-    - Reduces misleading errors for unchanged or missing repositories, disabled pull requests, rate limits, and resumed jobs.
-    - Failed mirror requests no longer log session cookies or API keys. The bundled runtime also includes security updates.
-    - Database writes wait briefly for external readers, reducing failures during backups. Unreadable or unwritable data now stops startup with a clear ownership message rather than starting a broken app.
-    - Custom CA bundles are generated outside the certificate directory, allowing read-only certificate mounts.
-
-  If you use a private CA certificate with no extensions, the updated runtime may reject it with "unsupported certificate purpose". Reissue the CA certificate with CA:TRUE using the upstream CA certificate troubleshooting guide; existing server certificates do not need replacement.
-
-  Logs show debug detail for the first day after the first account is created, then switch to info. Existing accounts older than a day start at info after upgrading. Logs now include UTC timestamps and severity levels. If you parse container logs, account for the new prefixes. Docker rotates the container logs across three files of up to 10 MB each.
-
-  🔒 Only the first account created can now manage SSO providers and OAuth applications. After upgrading a shared instance, review your SSO providers: providers added by other accounts stay disabled until the owner edits and saves them. Delete any you do not recognize. Affected accounts are signed out once, their OAuth tokens are removed, and their API keys are disabled.
-
-    - Repository cleanup now detects deleted sources for previously starred repositories even when starred imports are off. An unstar alone does not count as deletion in that mode. Review your cleanup action and destination switch before the next cleanup run.
-    - The cleanup destination switch now sits directly below the action and clearly says whether it archives or deletes destination copies. With it off, only Gitea Mirror's own list changes.
-    - Storage totals now clarify that they cover managed mirrors, not the destination's entire data folder.
-
-  🔒 Saved source, destination, and notification secrets are now hidden from configuration and source API responses, including read-only API keys. Scripts that read these endpoints must keep their own credentials. Leaving a secret blank preserves it; changing its scheme, host, or port requires entering a new token.
-
-  SSO now restricts new accounts and account linking to the provider's configured email domain. If you use SSO, check that each provider's Domain is your users' email domain, not the provider's hostname. Existing SSO users are unaffected.
-
-  Settings no longer reset at restart when credentials are set through environment variables. Large release assets now stream through temporary files instead of consuming excessive memory; keep enough free app-data space for the largest asset. Long-running initial imports are also handled more reliably.
-
-  Back up data/gitea-mirror.db and your Gitea or Forgejo instance before upgrading, especially when skipping older versions. Release retention and filters inspect all destination releases and can delete older or excluded releases on the next sync. Preview tag rules before enabling filters. Optional attachment pruning also deletes attachments beyond the configured limit.
-
-  Earlier security fixes prevent source-token exposure and unsafe redirects or private-address downloads for externally linked Forgejo assets. If you mirror untrusted Forgejo repositories with a token, rotate that source token. External assets are limited to 512 MB and 15 minutes; larger or slower assets are skipped.
-
-  If updating from before 3.50.0, disabling issue media removes it from mirrored issue bodies on their next sync; existing comments keep it. GitHub App-backed mirrors require Gitea 1.27 or later and Gitea Mirror's scheduler; use personal access tokens with older Gitea, Forgejo, starred repositories, or star lists.
-
-  New configurations start with scheduling off unless enabled through environment variables. Repository cleanup no longer automatically archives or deletes destination copies when a source disappears. If updating from before 3.17 and using registered OAuth provider clients, rotate each client secret after upgrading.
-
-  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.65.0
+  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.66.0
 path: ""
