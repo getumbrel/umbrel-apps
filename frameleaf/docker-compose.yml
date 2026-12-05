@@ -4,9 +4,11 @@ services:
       APP_HOST: frameleaf_server_1
       APP_PORT: 2283
       # Mobile, TV and desktop apps and the browser extension call the API with Frameleaf's own tokens.
-      PROXY_AUTH_WHITELIST: "/api/*"
-      # Keep first-admin creation behind Umbrel auth.
-      PROXY_AUTH_BLACKLIST: "/api/auth/admin-sign-up"
+      # Shared links and client galleries open without an Umbrel login; the pages are the static web
+      # app, and every photo, album and gallery still needs a Frameleaf session or share key from the API.
+      PROXY_AUTH_WHITELIST: "/api/*,/s/*,/share/*,/photography/*,/_app/*,/fonts/*,/frameleaf/*,/custom.css,/favicon.ico,/favicon.svg,/manifest.json"
+      # Claiming a new server (first admin, app link, restore onto a new server) stays behind Umbrel auth.
+      PROXY_AUTH_BLACKLIST: "/api/auth/admin-sign-up,/api/server/setup/*,/api/admin/database-backups/start-restore"
 
   server:
     image: ghcr.io/frameleaf/frameleaf-server:frameleaf-v1.3.4@sha256:861536930e60d9a78adb61b077662e12992a70f4896424338e63892cf2038da2
@@ -57,5 +59,4 @@ services:
       test: ["CMD-SHELL", "pg_isready --host=127.0.0.1 --dbname=\"$${POSTGRES_DB}\" --username=\"$${POSTGRES_USER}\" && /usr/local/bin/healthcheck.sh"]
       interval: 30s
       start_period: 5m
-      start_interval: 5s
     restart: on-failure
