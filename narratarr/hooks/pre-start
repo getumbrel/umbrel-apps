@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+root="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+[ ! -L "$root/config" ]
+install -d -m 0700 -o 1000 -g 1000 -- "$root/config"
+
+downloads="${UMBREL_ROOT}/home/Downloads"
+setpriv --reuid=1000 --regid=1000 --clear-groups mkdir -p -- \
+  "$downloads/audiobooks" "$downloads/narratarr-incoming"

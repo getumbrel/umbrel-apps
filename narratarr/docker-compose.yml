@@ -1,0 +1,23 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: narratarr_web_1
+      APP_PORT: 8484
+      # Each listener signs in to Narratarr with their own account.
+      PROXY_AUTH_ADD: "false"
+
+  web:
+    image: ghcr.io/narratarr/narratarr:0.9.8@sha256:4629427b68ca4e7eae9e59826904b448e0454f0abbe3bc023fb6d6f28a1dd624
+    restart: on-failure
+    stop_grace_period: 30s
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: ${TZ:-Etc/UTC}
+      NARRATARR_PASSWORD: ${APP_PASSWORD:?Missing Umbrel app password}
+      NARRATARR_HOSTS: ${APP_HIDDEN_SERVICE:-}
+      NARRATARR_TRUSTED_PROXIES: ${GATEWAY_IP:?Missing Umbrel gateway address}
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
+      - ${UMBREL_ROOT}/data/storage/downloads/audiobooks:/audiobooks
+      - ${UMBREL_ROOT}/data/storage/downloads/narratarr-incoming:/downloads:ro
