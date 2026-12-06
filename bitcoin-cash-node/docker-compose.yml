@@ -41,7 +41,53 @@ services:
     stop_grace_period: 1m
     volumes:
       - ${APP_DATA_DIR}/data/bitcoind:/data
-    entrypoint: ["bitcoind"]
+    # Storage mode, Full or Pruned, as set in the dashboard: it writes
+    # data/bitcoind/node-mode ("full", the default, or "pruned <MiB>"), and
+    # this adds -txindex=1 (full) or -txindex=0 -prune=<MiB> (pruned) to the
+    # flags below at every start, then execs bitcoind. Going from pruned back
+    # to full deletes the pruned chain (never settings, peers or the onion key)
+    # and syncs it again; the .pruned marker goes only after the deletion.
+    # Inline because an app update copies no new files into the app folder.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        d=/data
+        net=
+        for a in "$$@"; do
+          case "$$a" in
+            -regtest|-regtest=1) net=regtest ;;
+            -testnet|-testnet=1) net=testnet3 ;;
+            -testnet4|-testnet4=1) net=testnet4 ;;
+            -scalenet|-scalenet=1) net=scalenet ;;
+            -chipnet|-chipnet=1) net=chipnet ;;
+          esac
+        done
+        chain=$$d$${net:+/$$net}
+        mode=$$( (head -n 1 "$$d/node-mode" 2>/dev/null || true) | tr -d '\r')
+        case "$$mode" in
+          pruned*)
+            mib=$$(printf '%s' "$${mode#pruned}" | tr -d ' \t')
+            case "$$mib" in ''|*[!0-9]*) mib=10000 ;; esac
+            [ "$${#mib}" -le 9 ] || mib=10000
+            mib=$${mib#"$${mib%%[!0]*}"}
+            [ -n "$$mib" ] && [ "$$mib" -ge 550 ] || mib=550
+            rm -rf "$$chain/indexes/txindex"
+            touch "$$d/.pruned"
+            echo "node-start: pruned mode, keeping the newest $$mib MiB of blocks" >&2
+            exec bitcoind "$$@" -txindex=0 "-prune=$$mib"
+            ;;
+          *)
+            if [ -e "$$d/.pruned" ]; then
+              echo "node-start: pruned -> full: deleting the pruned chain to download it again in full" >&2
+              rm -rf "$$chain/blocks" "$$chain/chainstate" "$$chain/indexes" "$$chain/mempool.dat"
+              rm -f "$$d/.pruned"
+            fi
+            exec bitcoind "$$@" -txindex=1
+            ;;
+        esac
+      - node-start
     command:
       - -datadir=/data
       - -printtoconsole
@@ -57,7 +103,6 @@ services:
       - -rpcthreads=64
       - -dbcache=512
       - -maxmempool=300
-      - -txindex=1
       # Node wallet unused by this stack.
       - -disablewallet=1
       - -maxconnections=64
@@ -72,7 +117,7 @@ services:
         ipv4_address: ${APP_BITCOIN_CASH_NODE_NODE_IP}
 
   web:
-    image: ghcr.io/danhaus93-ops/bchn-dashboard:db30e426ea243b426e5f5152f20941905352fc1d@sha256:41c3989f19fe418be8af9d8442fd5ee9850f108cc318a1bd4433877abbae6fa1
+    image: ghcr.io/danhaus93-ops/bchn-dashboard:65a3ba959034ed9d0aa9d68dcbbb461fda785bd4@sha256:5d500770f3a40636512f57962de484a3e4b2efd89e07720ade1595b44ddfb163
     restart: on-failure
     user: "1000:1000"
     volumes:
@@ -81,7 +126,12 @@ services:
       - bitcoind
     environment:
       PORT: 3000
-      APP_VERSION: v29.1.41
+      APP_VERSION: v29.1.43
+      # bitcoind above starts through the storage-mode script, so the
+      # dashboard may offer the Full/Pruned switch.
+      STORAGE_MODE_SWITCH: "on"
+      # Apps that need the full chain, warned about before pruning.
+      FULL_NODE_APPS: "Fulcrum=fulcrum-bch_fulcrum_1,Bitcoin Cash Explorer=bch-explorer_api_1"
       TOR_IP: ${APP_BITCOIN_CASH_NODE_TOR_IP}
       # By IP: "bitcoind" is shared on umbrel_main_network (the Bitcoin and
       # Knots apps have one too), so the bare name could reach theirs.
