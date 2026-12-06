@@ -14,7 +14,7 @@ Allow at least **6 GiB RAM, 1 GiB swap and 20 GiB disk** for mailcow, plus room 
 
 Umbrel starts a dedicated Docker engine and a Compose controller. Only the controller and mailcow’s two upstream management services use the private engine socket. The engine has its own network namespace, listens on a Unix socket and does not publish a Docker API port. The engine container requires privileged mode to run nested containers and set up their networking. It shares the Umbrel kernel. Its persistent mounts are scoped to this app.
 
-The mailcow API manages the inner services, Ofelia runs their scheduled tasks, and mailcow’s firewall operates on the inner bridge. The controller applies hostname and scanning settings when Umbrel restarts the app. It stops the inner services before the engine shuts down.
+The engine uses `fuse-overlayfs` to share image layers on disk and applies umbrelOS log rotation to its containers. It uses the FUSE-capable Docker image in rootful mode to preserve incoming SMTP client addresses. The mailcow API manages the inner services, Ofelia runs their scheduled tasks, and mailcow’s firewall operates on the inner bridge. The controller applies hostname and scanning settings when Umbrel restarts the app. It stops the inner services before the engine shuts down.
 
 ## Connect a public mail domain
 

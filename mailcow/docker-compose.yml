@@ -7,21 +7,31 @@ services:
   # mailcow manages its own containers. This daemon has a private network
   # namespace and only listens on a Unix socket in the engine-run volume.
   engine:
-    image: docker:29.10.1-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
+    # This Docker image bundles fuse-overlayfs. Rootful networking preserves
+    # SMTP client addresses and lets netfilter manage the inner bridge.
+    image: docker:29.10.1-dind-rootless@sha256:5e9c9ba41ba85de700f2b27e8fca05e85c05c68a5412ac7fd790b07fe039262f
+    user: "0:0"
     privileged: true
     command:
       - dockerd
       - --host=unix:///run/mailcow-engine/api.sock
-      # The native snapshotter can unpack OCI whiteouts inside a nested engine.
-      - --storage-driver=native
+      - --feature=containerd-snapshotter=false
+      - --storage-driver=fuse-overlayfs
       - --bip=10.60.0.1/24
       - --default-address-pool=base=10.61.0.0/16,size=24
       - --userland-proxy=false
+      # Match umbrelOS log rotation for the services in the private engine.
+      - --log-driver=json-file
+      - --log-opt=max-size=10m
+      - --log-opt=max-file=10
     volumes:
       - engine-run:/run/mailcow-engine
       - ${APP_DATA_DIR}/data/engine:/var/lib/docker
       - ${APP_DATA_DIR}/data:/mailcow/data
       - ${APP_DATA_DIR}/acme-http.conf:/mailcow/acme-http.conf:ro
+    # The image declares this additional volume for rootless mode.
+    tmpfs:
+      - /home/rootless/.local/share/docker
     ports:
       - "12025:25/tcp"
       - "12481:8085/tcp"
