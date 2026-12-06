@@ -1,6 +1,7 @@
 # mailcow 2026-11b (GPL-3.0). This Compose project runs inside the app's
 # private engine. All absolute mount and network paths below belong to that engine.
 # Empty environment values inherit the settings passed to the stack controller.
+# Honor deliberate stops so Compose can apply saved settings on the next start.
 services:
   unbound-mailcow:
     # Start local webmail and IMAP as soon as the resolver can answer. The
@@ -18,7 +19,7 @@ services:
     volumes:
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/data/hooks/unbound:/hooks:rw
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/data/conf/unbound/unbound.conf:/etc/unbound/unbound.conf:ro
-    restart: always
+    restart: unless-stopped
     tty: true
     networks:
       mailcow-network:
@@ -42,7 +43,7 @@ services:
       MYSQL_USER: mailcow
       MYSQL_PASSWORD:
       MYSQL_INITDB_SKIP_TZINFO: '1'
-    restart: always
+    restart: unless-stopped
     networks:
       mailcow-network:
         aliases:
@@ -55,7 +56,7 @@ services:
     volumes:
       - redis-vol-1:/data/
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/data/conf/redis/redis-conf.sh:/redis-conf.sh:rw
-    restart: always
+    restart: unless-stopped
     depends_on:
       - netfilter-mailcow
     environment:
@@ -71,7 +72,7 @@ services:
           - redis
   clamd-mailcow:
     image: ghcr.io/mailcow/clamd:1.4.7-1@sha256:95d176cb4c066490433a58637ed48eb54915bacae0d3814c0fd93fba29da571d
-    restart: always
+    restart: unless-stopped
     depends_on:
       unbound-mailcow:
         condition: service_healthy
@@ -111,7 +112,7 @@ services:
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/data/conf/rspamd/rspamd.conf.local:/etc/rspamd/rspamd.conf.local:rw
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/data/conf/rspamd/rspamd.conf.override:/etc/rspamd/rspamd.conf.override:rw
       - rspamd-vol-1:/var/lib/rspamd
-    restart: always
+    restart: unless-stopped
     hostname: rspamd
     dns:
       - 172.30.94.254
@@ -190,7 +191,7 @@ services:
       WEBAUTHN_ONLY_TRUSTED_VENDORS: n
       CLUSTERMODE: ''
       ADDITIONAL_SERVER_NAMES:
-    restart: always
+    restart: unless-stopped
     labels:
       ofelia.enabled: 'true'
       ofelia.job-exec.phpfpm_identity_sync.schedule: 0 * * * * *
@@ -251,7 +252,7 @@ services:
       ofelia.job-exec.sogo_eautoreply.command: /bin/bash -c "[[ ${APP_MAILCOW_DOLLAR}${APP_MAILCOW_DOLLAR}{MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool update-autoreply -p /etc/sogo/sieve.creds || exit 0"
       ofelia.job-exec.sogo_backup.schedule: 0 0 0 * * *
       ofelia.job-exec.sogo_backup.command: /bin/bash -c "[[ ${APP_MAILCOW_DOLLAR}${APP_MAILCOW_DOLLAR}{MASTER} == y ]] && /usr/local/bin/gosu sogo /usr/sbin/sogo-tool backup /sogo_backup ALL || exit 0"
-    restart: always
+    restart: unless-stopped
     networks:
       mailcow-network:
         ipv4_address: 172.30.94.248
@@ -307,7 +308,7 @@ services:
       REDIS_SLAVEOF_PORT: ''
       REDISPASS:
       COMPOSE_PROJECT_NAME: mailcow
-    restart: always
+    restart: unless-stopped
     tty: true
     labels:
       ofelia.enabled: 'true'
@@ -374,7 +375,7 @@ services:
       SPAMHAUS_DQS_KEY: ''
     cap_add:
       - NET_BIND_SERVICE
-    restart: always
+    restart: unless-stopped
     dns:
       - 172.30.94.254
     networks:
@@ -400,7 +401,7 @@ services:
       REDIS_SLAVEOF_PORT: ''
       REDISPASS:
       DEV_MODE: n
-    restart: always
+    restart: unless-stopped
     dns:
       - 172.30.94.254
     networks:
@@ -409,7 +410,7 @@ services:
           - postfix-tlspol
   memcached-mailcow:
     image: memcached:1.6.45-alpine3.24@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d
-    restart: always
+    restart: unless-stopped
     environment:
       TZ: UTC
     networks:
@@ -455,7 +456,7 @@ services:
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/data/web/inc/sessions.inc.php:/mailcowauth/sessions.inc.php:rw
       - sogo-web-vol-1:/usr/local/lib/GNUstep/SOGo/
       - /mailcow/acme-http.conf:/etc/nginx/conf.d/umbrel-acme.conf:ro
-    restart: always
+    restart: unless-stopped
     networks:
       mailcow-network:
         aliases:
@@ -504,7 +505,7 @@ services:
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/umbrel-tls-fallback:/var/lib/ssl-example/:ro
       - mysql-socket-vol-1:/var/run/mysqld/
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/data/conf/acme:/etc/acme/:rw
-    restart: always
+    restart: unless-stopped
     networks:
       mailcow-network:
         aliases:
@@ -512,7 +513,7 @@ services:
   netfilter-mailcow:
     image: ghcr.io/mailcow/netfilter:1.67@sha256:0a43e9918bff57da13788abe1d69693f77e5e46dfaff2667d97300a1d2aa9d22
     stop_grace_period: 30s
-    restart: always
+    restart: unless-stopped
     cap_add:
       - NET_ADMIN
     environment:
@@ -539,7 +540,7 @@ services:
       - mysql-socket-vol-1:/var/run/mysqld/
       - postfix-vol-1:/var/spool/postfix
       - /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/umbrel-tls:/etc/ssl/mail/:ro
-    restart: always
+    restart: unless-stopped
     depends_on:
       - postfix-mailcow
       - dovecot-mailcow
@@ -605,7 +606,7 @@ services:
           - watchdog
   dockerapi-mailcow:
     image: ghcr.io/mailcow/dockerapi:2.16@sha256:215ca0366a23b326f55d73bc3c25e1cbb7a57de2983146c7f36d19d6efbf4a53
-    restart: always
+    restart: unless-stopped
     dns:
       - 172.30.94.254
     environment:
@@ -622,7 +623,7 @@ services:
           - dockerapi
   olefy-mailcow:
     image: ghcr.io/mailcow/olefy:1.16@sha256:6d1c87ba0d6524b6f9fe138b28034823ef6ba8df09fa3c3b7bd6dbe3cbd0e9b2
-    restart: always
+    restart: unless-stopped
     environment:
       TZ: UTC
       OLEFY_BINDADDRESS: 0.0.0.0
@@ -640,7 +641,7 @@ services:
           - olefy
   ofelia-mailcow:
     image: mcuadros/ofelia:0.3.23@sha256:75c3a3d7ddeb99bc1545a4955155019f0444f6e6d6f812f4e3304bfae8e67304
-    restart: always
+    restart: unless-stopped
     command: daemon --docker -f label=com.docker.compose.project=mailcow
     environment:
       TZ: UTC
