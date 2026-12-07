@@ -1,51 +1,60 @@
 manifestVersion: 1
 id: teslamate
+storage:
+  dataRoot: data
+environment:
+  - name: TZ
+    services:
+      - web
+      - api
+    note: >-
+      Optional: your time zone, for example America/New_York. TeslaMate uses it for log times and TeslaMateApi for the times it returns. Leave empty to use UTC.
 category: automation
 name: TeslaMate
 version: "4.5.0"
-tagline: A powerful, self-hosted data logger for your Tesla
+tagline: A self-hosted data logger for your Tesla
 description: >-
-  TeslaMate is a powerful, self-hosted data logger for your Tesla.
+  TeslaMate logs your Tesla's drives, charging sessions and battery health, and turns them into detailed dashboards. Your data stays on your Umbrel.
 
 
-  After install, open the app and sign in with your Tesla account so TeslaMate can start logging. Dashboards live in Grafana at http://umbrel.local:4070 — log in with admin / admin and set a new password when prompted.
+  To get started, open TeslaMate and enter a Tesla access token and refresh token. The TeslaMate docs list tools that can generate them for your account. TeslaMate stores the tokens encrypted on your Umbrel.
 
 
-  ⚠️ Keep TeslaMate on your home network or behind a VPN. It stores Tesla API tokens; do not expose it to the public internet without additional hardening.
+  Your dashboards are in Grafana at http://umbrel.local:4070. Log in with username admin and password admin, then set a new password when Grafana asks. To link to them from TeslaMate, set the Dashboards URL in TeslaMate's settings to the same address.
 
 
-  Your Umbrel needs to stay online with internet access so TeslaMate can poll Tesla continuously. About 1–2 GB of RAM is recommended.
+  Keep your Umbrel online so TeslaMate can keep logging.
+
+
+  ⚠️ This app includes TeslaMateApi at http://umbrel.local:4071/api for companion apps such as MateDroid. It has no login: anyone on your network, or on a VPN connected to it, can read your drives, charging history and car locations through it. Vehicle commands are turned off.
 
 
   Features:
 
 
-  - Detailed drive, charge, and battery history with beautiful Grafana dashboards
+  - Drive and charging history with maps, efficiency and costs
 
+  - Battery health and range over time
 
-  - Efficiency, costs, and geofence-aware insights
+  - Geofences for places you visit often, such as home and work
 
+  - Lets your car fall asleep so logging doesn't drain the battery
 
-  - MQTT topics for Home Assistant and other automations (broker is internal to this app)
-
-
-  - TeslaMateApi JSON REST API at http://umbrel.local:4071/api for Home Assistant and other clients (read endpoints; vehicle commands are not enabled)
-
-
-  - Import support for historical data via the app's import directory
-
-
-  Grafana default credentials: username admin, password admin (change on first login).
+  - Import of existing data from TeslaFi
 releaseNotes: ""
+
 developer: TeslaMate
 website: https://docs.teslamate.org
 dependencies: []
 repo: https://github.com/teslamate-org/teslamate
 support: https://github.com/teslamate-org/teslamate/discussions
+
 port: 4069
 gallery: []
 path: ""
+
 defaultUsername: "admin"
 defaultPassword: "admin"
+
 submitter: CaptainCodeman
 submission: https://github.com/getumbrel/umbrel-apps/pull/5949
