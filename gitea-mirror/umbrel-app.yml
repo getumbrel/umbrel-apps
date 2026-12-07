@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.68.3"
+version: "3.68.4"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,11 +44,9 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: >-
-  This update fixes duplicate labels during issue and pull request syncing. Existing labels with the same name are merged into the oldest label on the next sync, preserving issue assignments. Newly mirrored issue labels also retain their GitHub colors, and container image mirroring works again with Gitea servers that require sign-in to view.
+  Pull requests whose changed files GitHub cannot show are marked complete after a one-time refresh, avoiding repeated retries on every sync. Sign-in no longer automatically trusts two localhost addresses. When wiki mirroring is enabled, the activity log warns if a wiki added after mirror creation could not be copied.
 
-  Pull requests and issue comments now use GitHub's separate GraphQL budget where available, reducing REST API usage. A What's New dialog shows changes after an update, and the sidebar adds a dismissible sponsorship banner and a Documentation link.
-
-  Three account-related database migrations run automatically. Back up data/gitea-mirror.db and your Gitea or Forgejo instance before upgrading.
+  Back up your Gitea or Forgejo instance and data/gitea-mirror.db before upgrading. This release adds no database migrations. If upgrading from before 3.67.0, earlier account migrations run automatically. If upgrading from before 3.68.3, duplicate labels with the same name are merged into the oldest label on the next sync, preserving issue assignments.
 
   When upgrading from before 3.66.0, rescan repositories before renaming or transferring them so their source IDs are recorded. Mirrors keep their destination names and rely on source redirects; check the source before syncing if an old repository name is reused.
 
@@ -58,5 +56,5 @@ releaseNotes: >-
 
   Review release retention, tag filters, and optional attachment pruning before the first sync. They can remove older or excluded releases or attachments. Disabling issue media can remove it from mirrored issue bodies when upgrading from before 3.50.0. GitHub App-backed mirrors require Gitea 1.27 or later and Gitea Mirror's scheduler. If you mirrored untrusted Forgejo repositories with a source token before the external-asset security fixes, rotate that token.
 
-  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.68.3
+  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.68.4
 path: ""
