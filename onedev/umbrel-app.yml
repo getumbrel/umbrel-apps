@@ -3,7 +3,7 @@ id: onedev
 name: OneDev
 tagline: A streamlined server for code, builds, and packages
 category: developer
-version: "17.2.6"
+version: "17.2.8"
 port: 6610
 description: >-
   ⚠️ OneDev can use significant system resources. Its first launch may take a few minutes, especially on lower-powered devices.
@@ -43,7 +43,10 @@ releaseNotes: >-
   ⚠️ Before upgrading, update webhook receivers to verify X-OneDev-Signature as a lowercase hexadecimal HMAC-SHA256 of the raw request body using your webhook secret, instead of comparing the header directly with the secret. Existing receivers using the old comparison will reject deliveries until updated.
 
 
-  This update removes the global Project Defaults feature. Existing defaults, including settings and access authorizations, are migrated into existing root projects. For shared settings going forward, use parent projects and review project permissions after upgrading.
+  This update fixes startup after upgrading from 17.2.6, prevents agents from incorrectly cancelling newly registered jobs, and improves access checks for private project and issue data. It also fixes the migration of global job secrets so they are not exposed to project managers.
+
+
+  Important: Since OneDev 17.2.6, the global Project Defaults feature has been removed. When upgrading from an older version directly to 17.2.8, existing settings and access authorizations migrate into root projects, while global job secrets migrate into administration settings. For shared project settings going forward, use parent projects and review project permissions after upgrading.
 
 
   Important: Since OneDev 17.2.1, access tokens are stored as hashes. Copy newly created or rotated tokens immediately, as their values cannot be retrieved later. Integrations that create tokens through the REST API must use description instead of name and handle the response containing both id and value.
@@ -58,7 +61,7 @@ releaseNotes: >-
   Note: If you're updating from a pre-16.5.0 version, OneDev may regenerate the system GPG signing key when changing the default system signing email. Commits previously signed with the old system key may show as unverified.
 
 
-  Full release notes can be found at https://github.com/theonedev/onedev/releases/tag/v17.2.6
+  Full release notes can be found at https://github.com/theonedev/onedev/releases/tag/v17.2.8
 dependencies: []
 path: ""
 defaultUsername: ""
