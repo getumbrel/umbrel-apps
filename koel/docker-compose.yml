@@ -36,22 +36,13 @@ services:
         # init before Apache starts, then swap that password for the Umbrel app password unless the user
         # has changed it, so the default login is never reachable. The image's entrypoint runs init again.
         runuser -u www-data -- /usr/local/bin/koel-init
-        runuser -u www-data -- php <<'PHP'
-        <?php
-        try {
-            require "vendor/autoload.php";
-            $$app = require "bootstrap/app.php";
-            $$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-            $$admin = App\Models\User::query()->whereRole(App\Enums\Acl\Role::ADMIN)->oldest()->first();
-            if ($$admin && Illuminate\Support\Facades\Hash::check(App\Models\User::FIRST_ADMIN_PASSWORD, $$admin->password)) {
-                $$admin->password = getenv("KOEL_ADMIN_PASSWORD");
-                $$admin->save();
-                echo "Set the Koel admin password to the Umbrel app password\n";
-            }
-        } catch (Throwable $$e) {
-            echo "Could not check the Koel admin password: ", $$e->getMessage(), "\n";
-        }
-        PHP
+        runuser -u www-data -- env XDG_CONFIG_HOME=/tmp php artisan tinker --execute '
+          $$admin = App\Models\User::query()->whereRole(App\Enums\Acl\Role::ADMIN)->oldest()->first();
+          if ($$admin && Hash::check(App\Models\User::FIRST_ADMIN_PASSWORD, $$admin->password)) {
+              $$admin->password = getenv("KOEL_ADMIN_PASSWORD");
+              $$admin->save();
+              echo "Set the Koel admin password to the Umbrel app password\n";
+          }' || echo "Could not check the Koel admin password"
         exec /usr/local/bin/koel-entrypoint apache2-foreground
     volumes:
       - ${UMBREL_ROOT}/data/storage/downloads/music:/music
