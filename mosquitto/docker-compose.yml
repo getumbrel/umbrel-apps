@@ -15,6 +15,25 @@ services:
       - ${APP_DATA_DIR}/data/mosquitto:/mosquitto/data:rw
       - ${APP_DATA_DIR}/data/log:/mosquitto/log:rw
     user: "1000:1000"
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD}
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        conf=/mosquitto/config/mosquitto.conf
+        passwd=/mosquitto/config/passwd
+        # One-time: turn on password protection for installs from before it was required
+        if [ ! -f "$$passwd" ]; then
+          sed -i 's|^allow_anonymous[[:space:]][[:space:]]*true[[:space:]]*$$|allow_anonymous false|' "$$conf"
+          grep -q '^password_file' "$$conf" || sed -i "s|^#password_file$$|password_file $$passwd|" "$$conf"
+          grep -q '^password_file' "$$conf" || printf '\npassword_file %s\n' "$$passwd" >> "$$conf"
+          touch "$$passwd" && chmod 600 "$$passwd"
+        fi
+        # Make sure the user shown in umbrelOS can log in, whichever password file is configured
+        password_file="$$(sed -n 's|^password_file[[:space:]][[:space:]]*||p' "$$conf" | head -n 1)"
+        [ -z "$$password_file" ] || mosquitto_passwd -b "$$password_file" umbrel "$$APP_PASSWORD"
+        exec mosquitto -c "$$conf"
 
   web:
     image: nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598

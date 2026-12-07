@@ -11,9 +11,19 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data:/app/data:rw
       - /run/udev:/run/udev:ro
-    privileged: true
+      # Host /dev so the chosen adapter, /dev/serial/by-id links and re-plugged adapters are visible.
+      # Read-only: device nodes can still be opened, but /dev itself can't be changed.
+      - /dev:/dev:ro
+    # Only serial Zigbee adapters can be opened (replaces privileged: true)
+    device_cgroup_rules:
+      - 'c 188:* rw' # ttyUSB (CP210x, CH340, FTDI)
+      - 'c 166:* rw' # ttyACM (ConBee II, CC2531, ZBT-2)
+      - 'c 204:* rw' # ttyAMA (Raspberry Pi UART HATs)
+      - 'c 4:64 rw' # ttyS0 (Raspberry Pi mini UART)
     environment:
       ZIGBEE2MQTT_CONFIG_FRONTEND_ENABLED: "true"
       ZIGBEE2MQTT_CONFIG_FRONTEND_PORT: 8080
       ZIGBEE2MQTT_CONFIG_MQTT_SERVER: "mqtt://mosquitto_broker_1:1883"
+      ZIGBEE2MQTT_CONFIG_MQTT_USER: "umbrel"
+      ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD: ${APP_ZIGBEE2MQTT_MQTT_PASSWORD}
       Z2M_ONBOARD_NO_REDIRECT: 1

@@ -60,3 +60,13 @@ if [[ -f "${MOSQUITTO_CONFIG_FILE}" ]] && grep -qxF "${LEGACY_HTTP_DIR_LINE}" "$
   echo "Removing legacy http_dir configuration from mosquitto.conf."
   sed -i '\|^http_dir /mosquitto/www$|d' "${MOSQUITTO_CONFIG_FILE}"
 fi
+
+# Tell existing installs that the broker now needs a password (updates do not replace the page)
+WWW_INDEX_FILE="${APP_DATA_DIR}/www/index.html"
+OLD_NOTICE='<p>If you plan to expose your MQTT-Broker to the internet you are <strong>strongly</strong> advised to configure <a href="https://mosquitto.org/documentation/authentication-methods">authentification</a>.</p>'
+NEW_NOTICE='<p>This broker requires a <strong>username and password</strong>. To see them, right-click the Mosquitto icon on your Umbrel home screen, open Settings and choose Default credentials. Enter them in every device and app that connects, such as Home Assistant, Tasmota, MQTTX Web or MQTT Explorer. Zigbee2MQTT on your Umbrel connects automatically. Never expose port 1883 to the internet. To add more users or change who can connect, configure <a href="https://mosquitto.org/documentation/authentication-methods">authentication</a>.</p>'
+if [[ -f "${WWW_INDEX_FILE}" ]] && grep -qF "${OLD_NOTICE}" "${WWW_INDEX_FILE}"; then
+  echo "Updating the Mosquitto page notice."
+  content="$(<"${WWW_INDEX_FILE}")"
+  printf '%s\n' "${content/"${OLD_NOTICE}"/"${NEW_NOTICE}"}" >"${WWW_INDEX_FILE}"
+fi
