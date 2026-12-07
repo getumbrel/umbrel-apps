@@ -7,7 +7,7 @@ services:
     environment:
       APP_HOST: koel_web_1
       APP_PORT: 80
-      PROXY_AUTH_WHITELIST: "/api/*,/rest/*,/play/*"
+      PROXY_AUTH_WHITELIST: "/api/*,/rest/*,/play/*,/radio/stream/*,/storage/images/*"
   web:
     image: phanan/koel:10.0.0@sha256:2d65b7fabe6181aac8a5352c83a981e3183a219c25eb3e8f8ef1973e7c067901
     restart: on-failure
@@ -25,12 +25,33 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       OPTIMIZE_CONFIG: "true"
+      KOEL_ADMIN_PASSWORD: ${APP_PASSWORD}
     entrypoint:
       - /bin/sh
       - -c
       - |
         touch /var/www/html/.env
         chown www-data:www-data /var/www/html/storage/app/public/images /var/www/html/storage/search-indexes
+        # Koel creates its first admin with the same password on every install (KoelIsCool). Run Koel's
+        # init before Apache starts, then swap that password for the Umbrel app password unless the user
+        # has changed it, so the default login is never reachable. The image's entrypoint runs init again.
+        runuser -u www-data -- /usr/local/bin/koel-init
+        runuser -u www-data -- php <<'PHP'
+        <?php
+        try {
+            require "vendor/autoload.php";
+            $$app = require "bootstrap/app.php";
+            $$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            $$admin = App\Models\User::query()->whereRole(App\Enums\Acl\Role::ADMIN)->oldest()->first();
+            if ($$admin && Illuminate\Support\Facades\Hash::check(App\Models\User::FIRST_ADMIN_PASSWORD, $$admin->password)) {
+                $$admin->password = getenv("KOEL_ADMIN_PASSWORD");
+                $$admin->save();
+                echo "Set the Koel admin password to the Umbrel app password\n";
+            }
+        } catch (Throwable $$e) {
+            echo "Could not check the Koel admin password: ", $$e->getMessage(), "\n";
+        }
+        PHP
         exec /usr/local/bin/koel-entrypoint apache2-foreground
     volumes:
       - ${UMBREL_ROOT}/data/storage/downloads/music:/music
