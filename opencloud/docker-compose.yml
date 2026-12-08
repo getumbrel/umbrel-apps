@@ -34,10 +34,6 @@ services:
     command:
       - |
         umask 077
-        if [ "$$OPENCLOUD_OLD_DATA" = "true" ] && [ ! -d /var/lib/opencloud/idm ]; then
-          echo "Previous PR data found. Stop OpenCloud and restore the old data into data/files with its matching data/config before restarting. See PR #6131." >&2
-          exit 1
-        fi
         if [ ! -e /etc/opencloud/opencloud.yaml ]; then
           # Never initialize a new identity over existing data without its config.
           existing_data="$$(find /var/lib/opencloud -mindepth 1 -maxdepth 1 ! -name .gitkeep ! -name lost+found -print)"
@@ -50,7 +46,6 @@ services:
         exec opencloud server
     environment:
       OC_URL: https://${APP_OPENCLOUD_HOST}:${APP_PROXY_PORT}
-      OPENCLOUD_OLD_DATA: ${APP_OPENCLOUD_OLD_DATA:-false}
       OC_CONFIG_DIR: /etc/opencloud
       OC_BASE_DATA_PATH: /var/lib/opencloud
       OC_INSECURE: "false"

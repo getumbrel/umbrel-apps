@@ -5,10 +5,3 @@ unset _opencloud_mdns
 
 # Preserve Nginx variables while Umbrel expands the top-level configuration template.
 export APP_OPENCLOUD_DOLLAR='$'
-
-# Older revisions of PR #6131 mounted data/storage. umbrelOS 2 may have
-# rewritten that source to the app's home/ directory.
-export APP_OPENCLOUD_OLD_DATA=false
-if [ -d "${EXPORTS_APP_DIR}/data/storage/idm" ] || [ -d "${EXPORTS_APP_DIR}/home/idm" ]; then
-  export APP_OPENCLOUD_OLD_DATA=true
-fi
