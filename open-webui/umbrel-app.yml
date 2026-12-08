@@ -5,7 +5,7 @@ storage:
 name: Open WebUI
 tagline: Chat with Ollama models like DeepSeek-R1 and LLama, or use an OpenAI API key
 category: ai
-version: "0.13.5"
+version: "0.14.0"
 port: 2876
 description: >-
   Open WebUI lets you chat with advanced AI models running locally on your own device or connect to online models using an API key.
@@ -39,15 +39,22 @@ defaultPassword: ""
 dependencies:
   - ollama
 releaseNotes: >-
-  Back up your Open WebUI database and associated data before updating. This release converts existing chat history to a new database format that is incompatible with older versions.
+  Back up your Open WebUI database and associated data before updating. This release changes the database schema. Updates from before 0.13.5 also convert chat history to a format incompatible with older versions.
 
 
   Key highlights:
     - Includes security fixes; updating promptly is recommended
-    - Speeds up long chats, shared chat searches, and page loading
-    - Adds project folder workspaces and automatic model selection with routers
-    - Shows source excerpts and cited documents beside your conversation
-    - Fixes queued attachments, conversation branching, and PDF exports
+    - Adds team sharing, project task boards, and personal project memories
+    - Adds two-way CalDAV calendar sync, calendar subscriptions, and day and week views
+    - Improves scheduled automations, with Python actions and multiple schedules
+    - Speeds up chat tabs, document uploads, and searches
+    - Adds right-to-left layouts and clearer citations to individual paragraphs
+
+
+  Workspace Python tools and function hooks must use async def; compatible older methods are converted automatically. New API keys are shown only once, so copy them when created; existing keys continue to work. The default tool output limit is now 100,000 characters.
+
+
+  Custom integrations should review renamed built-in tools, webhook events, chat-run and background-generation API routes, and the new automation API format in the full release notes. Older .doc and .ppt uploads require conversion to .docx or .pptx, or an external document extractor. The Her theme has been removed; affected browsers switch to System.
 
 
   Custom API clients must read messages from chat.history instead of the flat messages list. Terminal connections are now called Machines; existing permissions are preserved. Saved Arena configurations become routers; recreate the built-in Arena as a random router if you used it.
@@ -80,5 +87,5 @@ releaseNotes: >-
   Selected and model-attached skills still send their full instructions by default. Enable on-demand skill loading in Admin Settings > General to avoid unnecessary prompt length.
 
 
-  Full release notes are available at https://github.com/open-webui/open-webui/releases/tag/v0.13.5
+  Full release notes are available at https://github.com/open-webui/open-webui/releases/tag/v0.14.0
 path: ""
