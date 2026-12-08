@@ -10,13 +10,15 @@ The Umbrel App Store is a collection of the best self-hosted software, installed
 
 That's a choice about our store, never about your Umbrel. Anyone can publish a [community app store](https://github.com/getumbrel/umbrel-community-app-store), and you can add one with a link. We don't review the apps in them, so add stores from developers you trust.
 
+We're making some changes behind the scenes. While we do, we're focusing on apps that are already well established and on the ones Umbrel users ask for. We plan to open submissions back up once that work is done. We'll update this page when we do.
+
 - **Want an app on Umbrel?** [Request it](#want-an-app-request-it).
-- **Built something new?** [Start with a community app store](#built-an-app).
+- **Built something new?** [For now, start with a community app store](#built-an-app).
 - **Develop an app people already rely on?** [Request it, or submit it yourself](#built-an-app).
 
 ### What makes a good fit
 
-People trust their Umbrel with a lot: their photos, their files, the things they use every day. And they install from the App Store without having to vet each app themselves. Being careful about which apps we add is one of the ways we look out for them. So here's what we look for:
+People trust their Umbrel with a lot: their photos, their files, the things they use every day. And they install from the App Store without having to vet each app themselves. Being careful about which apps we add is one of the ways we look out for them. So here's what we're looking for right now:
 
 - **Established.** It has been around for a while, and people well beyond its authors already self-host it and rely on it.
 - **Actively maintained.** Releases keep coming, and bugs and security issues get fixed.
@@ -33,13 +35,13 @@ We look at every app request. When an app is a good fit, we package and test it 
 
 Not every app will be a fit, and we start with the ones the most people are asking for.
 
-Much of the App Store was packaged by community members, and it's better for their work. As the store has grown, we've moved to doing the packaging ourselves. It gets apps in faster, keeps them consistent, and means nobody spends a weekend on a pull request that waits in a queue. So if you don't develop the app, please request it rather than package it. Pull requests that were already open go through the same process, including those for new apps.
+Much of the App Store was packaged by community members, and it's better for their work. For now, we're doing the packaging ourselves. It gets apps in faster, keeps them consistent, and means nobody spends a weekend on a pull request that waits in a queue. So if you don't develop the app, please request it rather than package it. Pull requests that were already open go through the same process, including those for new apps. If we close yours, you'd be very welcome to submit it again when submissions reopen.
 
 ### Built an app?
 
 **If it's new, start with a community app store.** A [community app store](https://github.com/getumbrel/umbrel-community-app-store) is an app store of your own. Your app installs and runs on umbrelOS just like one from the App Store. You publish and update whenever you like, with no review and no queue. People add your store to their Umbrel once, with a link, and your apps and updates show up for them from then on. Your coding agent can do the packaging with you: point it at this repository and have it read `AGENTS.md`.
 
-A new app can be brilliant and still not be ready for the App Store. What it needs is time, and people relying on it, and a community app store lets you start on both today. That's why new and personal projects start there. When people rely on your app, request it. We'd be glad to take another look.
+A new app can be brilliant and still not be one we can add right now. With a community app store, you don't have to wait for us. People can install your app today. That's why new and personal projects start there for now. If people come to rely on your app in the meantime, request it. We'd be glad to take another look. And when submissions reopen, you'd be very welcome to submit it.
 
 **If people already rely on it, we want to hear from you.** [Open an app request](https://github.com/getumbrel/umbrel-apps/issues/new?template=app-request.yml) and mention that you develop the app. Or, if you'd rather own the package yourself, send your coding agent to this repository and have it read `AGENTS.md`. It points the agent to the right skill in `.agents/skills/` for packaging and testing.
 
