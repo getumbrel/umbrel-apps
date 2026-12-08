@@ -5,7 +5,7 @@ services:
       APP_PORT: 8081
 
   db:
-    image: ghcr.io/dojo-open-source-project/dojo-db:1.7.0-umbrel19@sha256:b0f0574d7f54e9d223b7c846d3c4091e0ea7f4e0062f0279094e5ddc42610aea
+    image: ghcr.io/dojo-open-source-project/dojo-db:1.7.0-umbrel1@sha256:348253b296dec3368875ec3258a949e212c583bfe1855a361d93d61a3869ee4e
     init: true
     restart: on-failure
     user: "1000:1000"
@@ -27,7 +27,7 @@ services:
       retries: 6
 
   node:
-    image: ghcr.io/dojo-open-source-project/dojo-nodejs:1.29.3-umbrel19@sha256:f98d39ba3c3b3f426748cf53cbd2e9e0cec5f5234a4488d080ef43e8b7c704da
+    image: ghcr.io/dojo-open-source-project/dojo-nodejs:1.30.0-umbrel1@sha256:d1fd12e58c5097b37a8a7a7445f75479606e234a912fe79ddc0f1b2fcc6780ed
     init: true
     restart: on-failure
     user: "1000:1000"
@@ -58,7 +58,7 @@ services:
 
       # GLOBAL
       COMMON_BTC_NETWORK: ${APP_DOJO_BTC_NETWORK}
-      DOJO_VERSION_TAG: 1.29.3
+      DOJO_VERSION_TAG: 1.30.0
       NET_DOJO_MYSQL_IPV4: dojo_db_1
       NET_DOJO_TOR_IPV4: ${TOR_PROXY_IP}
       TOR_SOCKS_PORT: ${TOR_PROXY_PORT}
@@ -113,9 +113,9 @@ services:
       NODE_JWT_SECRET: ${APP_DOJO_NODE_JWT_SECRET}
       NODE_PAYMENT_CODE: ""
 
-      # NODEJS -- upstream defaults (docker/my-dojo/.env at v1.29.3)
-      NODE_GAP_EXTERNAL: 100
-      NODE_GAP_INTERNAL: 100
+      # NODEJS -- upstream defaults (docker/my-dojo/.env at v1.30.0)
+      NODE_GAP_EXTERNAL: 1000
+      NODE_GAP_INTERNAL: 1000
       NODE_ADDR_FILTER_THRESHOLD: 1000
       NODE_ADDR_DERIVATION_MIN_CHILD: 2
       NODE_ADDR_DERIVATION_MAX_CHILD: 2
@@ -134,7 +134,7 @@ services:
       NODE_URL_ESPLORA_API: https://blockstream.info/testnet
 
   soroban:
-    image: ghcr.io/dojo-open-source-project/dojo-soroban:0.4.2-umbrel19@sha256:068f261aaecfda41257ea25c28d2b7a3099efaccb99fd3c3ee0ccb1882ee317c
+    image: ghcr.io/dojo-open-source-project/dojo-soroban:0.4.2-umbrel1@sha256:a904a0814be8430361598881b745366650f744568beff7d000a2991cf1a84aef
     init: true
     restart: on-failure
     user: "1000:1000"
@@ -151,7 +151,7 @@ services:
       - ${APP_DATA_DIR}/data/soroban:/home/soroban/data
 
   nginx:
-    image: ghcr.io/dojo-open-source-project/dojo-nginx:1.29.3-umbrel19@sha256:ade532acc2e8e85bfc554757405d3cc6eb89983279a539a2c677808b941abc24
+    image: ghcr.io/dojo-open-source-project/dojo-nginx:1.30.0-umbrel1@sha256:5874def585a6a2ad1c5b9f4b7174bd1259ac7037e2cd6b64c475a5fbe211e3bb
     init: true
     restart: on-failure
     user: "1000:1000"
@@ -160,7 +160,7 @@ services:
     environment:
       COMMON_BTC_NETWORK: ${APP_DOJO_BTC_NETWORK}
       DOJO_CHAIN: ${APP_DOJO_CHAIN}
-      DOJO_VERSION_TAG: 1.29.3
+      DOJO_VERSION_TAG: 1.30.0
       DOJO_API_PORT: ${APP_DOJO_API_PORT}
       DOJO_HIDDEN_SERVICE: ${APP_DOJO_HIDDEN_SERVICE}
       # So the Connect page can tell the user's own Mempool from the public
@@ -199,7 +199,7 @@ services:
     # Deliberately no `ports:` -- umbrelOS fetches a widget endpoint itself,
     # over the app network and without going through app_proxy, so 3000 must
     # not be reachable from the host.
-    image: ghcr.io/dojo-open-source-project/dojo-widget:1.29.3-umbrel19@sha256:10f6c0d327db7b13a50746f3bf92a642028ca3c2bbece764cbe1aea70c6717da
+    image: ghcr.io/dojo-open-source-project/dojo-widget:1.30.0-umbrel1@sha256:cb35a9fda62ace07b40ef644662c823e00e149dc53504333d670588042a7cc99
     init: true
     restart: on-failure
     user: "1000:1000"
