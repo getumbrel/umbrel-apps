@@ -29,6 +29,29 @@ services:
     image: lukechilds/electrumx:v1.16.0@sha256:2949784536f8f85af229004e12e5b5c3a1d7428918a492f77b4e958035c2ae2a
     restart: always
     init: true
+    # ElectrumX 1.x crashes once its history flush counter passes 65,535.
+    # Before starting the server, compact the history (which resets the
+    # counter) when it is at or near that limit. Compaction resumes if
+    # interrupted, and the server only starts once it has completed.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        flush_count() {
+          # Opening a missing database creates an empty hist folder that
+          # ElectrumX then refuses to open, so skip fresh installs.
+          [ -f /data/hist/CURRENT ] || { echo 0; return; }
+          python3 -c "import ast, plyvel; print(ast.literal_eval(plyvel.DB('/data/hist').get(b'state\0\0').decode())['flush_count'])" 2>/dev/null || echo 0
+        }
+        if [ "$$(flush_count)" -ge 65000 ]; then
+          echo "ElectrumX: history flush counter is near its limit. Compacting history before starting; this can take several hours."
+          /electrumx/electrumx_compact_history
+          if [ "$$(flush_count)" -ge 65000 ]; then
+            echo "ElectrumX: history compaction did not complete. Retrying."
+            exit 1
+          fi
+        fi
+        exec init
     environment:
       DAEMON_URL: "http://${APP_BITCOIN_RPC_USER}:${APP_BITCOIN_RPC_PASS}@${APP_BITCOIN_NODE_IP}:${APP_BITCOIN_RPC_PORT}"
       COIN: "BitcoinSegwit"
