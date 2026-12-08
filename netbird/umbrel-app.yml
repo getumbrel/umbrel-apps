@@ -3,7 +3,7 @@ id: netbird
 name: NetBird
 tagline: An adaptive client for Zero Trust Networking
 category: networking
-version: "0.84.1"
+version: "0.85.0"
 port: 8479
 description: >-
   NetBird is a secure networking platform that creates private, peer-to-peer connections between devices using encrypted communication channels. It builds a trusted network layer that allows seamless and direct communication without exposing data to intermediaries. Every connection is protected with modern encryption standards and managed automatically through a zero trust security model that authenticates identities rather than networks.
@@ -33,13 +33,21 @@ releaseNotes: >-
   ⚠️ Advanced users: CLI flags and environment variables have changed. Pass setup keys and hostnames to `up` or `login`, and configure daemon settings through `run`, `install`, or `reconfigure`. TCP daemon connections are no longer supported; use the Unix socket. Review custom scripts before upgrading.
 
 
-  This maintenance release includes upstream management-server fixes; no client-specific changes are listed for the Umbrel app.
+  This update improves connection reliability and fixes security issues in userspace packet handling and firewall access controls.
 
 
-  Linux firewall fixes ensure deny rules take priority for published container ports. Review custom access policies if you previously relied on traffic passing through a deny rule. Rosenpass support is now deprecated.
+  Key improvements:
+    - Added experimental, opt-in post-quantum key exchange with ML-KEM. It is off by default; strict mode requires every peer you connect to to support and enable it.
+    - Fixed packets potentially being sent to the wrong peer and routed IP fragments bypassing access controls in userspace mode.
+    - Fixed clients remaining disconnected from Signal after extended network outages.
+    - Force-relay preferences now survive restarts.
+    - Improved profile ownership messages and handling of conflicting profile names.
 
 
-  Full release notes can be found at https://github.com/netbirdio/netbird/releases/tag/v0.84.1
+  Linux firewall fixes ensure deny rules take priority for published container ports. Review custom access policies if you previously relied on traffic passing through a deny rule. Rosenpass support is deprecated.
+
+
+  Full release notes can be found at https://github.com/netbirdio/netbird/releases/tag/v0.85.0
 dependencies: []
 path: ""
 defaultUsername: ""
