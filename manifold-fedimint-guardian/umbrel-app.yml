@@ -2,7 +2,7 @@ manifestVersion: 1
 id: manifold-fedimint-guardian
 category: bitcoin
 name: Manifold Fedimint Guardian
-version: "0.1.23"
+version: "0.1.24"
 tagline: Run guardian seats across many federations from one machine.
 description: >-
   Manifold Fedimint Guardian lets you run guardian seats across multiple
@@ -19,19 +19,13 @@ description: >-
   Manifold Fedimint Guardian is part of Manifold, the protocol for accelerating
   the deployment and decentralisation of Fedimint federations.
 releaseNotes: |-
-  Guardian seats now keep their connections to the other guardians of a federation through short network stalls. Seats run Fedimint 0.13.1-fedi3.2, which waits as long as Fedimint 0.12 did before it gives up on a quiet connection to another guardian, so a slow network no longer cuts a seat off from one of its peers. Fedi can also switch the timeouts of the seats' other connections remotely, and that switch now takes effect without restarting the seats.
+  Seats run Fedimint 0.13.1-fedi3.3, which accepts the larger request a member sends to start a social recovery with their verification video; before, guardians refused it in federations that connect over Iroh, so the recovery could not start.
 
-  The guardian now takes on new seats gradually. On top of the seats it already runs, it can sell 3 more now and 3 more each week, up to what your machine allows. Seats you already run are not affected. The seat capacity hint on the dashboard shows how many seats are unlocked so far.
+  This release also prepares the guardian for federations formed from guardian codes. That stays off until Fedi turns it on.
 
-  If the guardian's data is on btrfs, its seats now write about half as much to the disk: from this update on, the seats' new database files skip btrfs copy-on-write, which spares the drive. Other filesystems are not affected.
+  There are no configuration changes, and you do not need to do anything. This update does not change the guardian's database.
 
-  A Lightning payout that stopped without a result the guardian can read now shows as Needs attention instead of staying in progress. Cancelling an ecash payout now refreshes its status even when the cancel fails.
-
-  The guardian can also run all of its seats in one process, which uses less memory. This stays off unless Fedi switches it on, and switching needs no restart.
-
-  There are no configuration changes, and you do not need to do anything. The guardian updates its database on its first start, so after this update it cannot go back to 0.1.22.
-
-  Image commit: 3bf597d3f73122678d91b69c2c32da7dfa850084. Fedimint: 0.13.1-fedi3.2.
+  Image commit: c113f71c1d5e63dc087545f574292cb8eefd7fae. Fedimint: 0.13.1-fedi3.3.
 developer: Fedi
 website: https://manifold.fedi.xyz/
 dependencies:
