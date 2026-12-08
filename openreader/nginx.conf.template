@@ -38,7 +38,7 @@ http {
     # Preserve the signed token; the worker still validates it on audio requests.
     # Recheck this endpoint and URL format on upstream upgrades. Remove this
     # rewrite when OpenReader can emit relative playback URLs natively.
-    location = /api/tts/stream/sessions {
+    location ~ "^/api/v1/documents/[a-f0-9]{64}/playback/sessions$" {
       proxy_pass http://openreader_web_1:3003;
       proxy_set_header Host ${APP_OPENREADER_NGINX_DOLLAR}http_host;
       proxy_set_header X-Forwarded-Proto ${APP_OPENREADER_NGINX_DOLLAR}forwarded_proto;
@@ -52,6 +52,27 @@ http {
     # Expose only signed playback, never worker control or health endpoints.
     # Nginx forwards Range requests and streams partial responses unchanged.
     location ~ ^/v1/tts-playback/sessions/[^/]+/audio$ {
+      limit_except GET { deny all; }
+      proxy_pass http://openreader_web_1:8081;
+    }
+
+    # v5.7 issues short-lived operation tickets for live job progress, either from
+    # an event-ticket endpoint or inside reader-bootstrap and playback/prepare. Rewrite
+    # only ticket responses; leave document/download bodies untouched.
+    location ~ "^/api/(.*/event-ticket|documents/[a-f0-9]{64}/reader-bootstrap|v1/documents/[a-f0-9]{64}/playback/prepare)$" {
+      proxy_pass http://openreader_web_1:3003;
+      proxy_set_header Host ${APP_OPENREADER_NGINX_DOLLAR}http_host;
+      proxy_set_header X-Forwarded-Proto ${APP_OPENREADER_NGINX_DOLLAR}forwarded_proto;
+      proxy_set_header X-Forwarded-For ${APP_OPENREADER_NGINX_DOLLAR}proxy_add_x_forwarded_for;
+      proxy_set_header Connection '';
+      proxy_set_header Accept-Encoding '';
+      sub_filter_types application/json;
+      # The event client calls new URL(ticket.url), so it needs an absolute URL.
+      sub_filter 'http://openreader-playback.invalid/v1/operations/' '${APP_OPENREADER_NGINX_DOLLAR}forwarded_proto://${APP_OPENREADER_NGINX_DOLLAR}http_host/v1/operations/';
+    }
+
+    # The worker validates the operation-scoped ticket; no control API is exposed.
+    location ~ "^/v1/operations/[a-f0-9-]{36}/events$" {
       limit_except GET { deny all; }
       proxy_pass http://openreader_web_1:8081;
     }

@@ -22,7 +22,7 @@ services:
       - ${APP_DATA_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
 
   web:
-    image: ghcr.io/richardr1126/openreader:5.6.0@sha256:62a38df1d5863a5e5a5ab4722a6c342696f37dcc4597792bd55488d2abd41e37
+    image: ghcr.io/richardr1126/openreader:5.7.0@sha256:f9b5a314723fa07741d4544f2828bd61eca79fb9d087d16bd6753d4c695a4df0
     user: "1000:1000"
     environment:
       - API_BASE=http://kokoro_web_1:8880/v1 #Set the TTS API_BASE URL and/or API_KEY as the default for all devices. These values can also be overridden in the UI.
@@ -39,5 +39,9 @@ services:
       # in nginx.conf.template; browsers must never receive the placeholder.
       - COMPUTE_WORKER_PUBLIC_URL=http://openreader-playback.invalid
     restart: on-failure
+    # Next.js writes regenerable caches here; keep the app non-root.
+    tmpfs:
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700,size=67108864
+      - /app/.next/server/route-cache:uid=1000,gid=1000,mode=0700,size=16777216
     volumes:
       - ${APP_DATA_DIR}/data/docstore:/app/docstore
