@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: LoneStrike
-version: "3.7.10"
+version: "3.8.5"
 tagline: Zero-fee solo Bitcoin mining pool with a real-time dashboard
 description: >-
   LoneStrike is a solo Bitcoin mining pool that runs on your Umbrel. It uses the ckpool-solo engine with your own Bitcoin node, so if one of your miners finds a block, the whole reward goes to your address. There are no pool fees and no middleman.
@@ -20,31 +20,42 @@ description: >-
 
   - **32224** for stratum over TLS
 
+  - **32227** for Stratum V2 miners (encrypted; the app shows the pool key)
+
 
   The dashboard shows live and historical hashrate, every worker with its best share, block odds and strike forecasts, network blocks and fees, and power-cost estimates. It detects common miner models and reads their temperatures and fans from your local network. You can also change a miner's pool and tuning settings from the app, which asks you to confirm first. CSV export, webhooks and a Prometheus /metrics endpoint are included.
 
 
   **Network connections:** LoneStrike fetches fees, recent blocks and prices from mempool.space. On Umbrel, the Pulse community map and the developer's alias registry start turned off. You can turn them on under Settings > Privacy, which connects to public nostr relays (optionally through Tor) and lets you share your hashrate, worker count, miner models and benchmarks, the height of any block you find, and optionally a rough location, under a random identity. Private Mode stops all of these connections.
 releaseNotes: >-
-  This update replaces LoneStrike's mining engine with ckpool built from current upstream, for any x86-64 or ARM64 CPU. The previous engine could be crashed by a crafted miner username sent to the stratum ports. Ports, settings and data are unchanged.
+  This update adds Stratum V2 and makes LoneStrike far lighter on memory and
+  disk. Your ports, settings, miners and data carry over unchanged.
 
 
-  Pairing a new browser now uses the app password that umbrelOS shows when you open LoneStrike. Devices you already paired keep working.
+  Stratum V2: port 32227 takes encrypted Stratum V2 connections, so miners with
+  SV2 firmware can connect straight to LoneStrike. The setup wizard and the
+  Stratum card show the host, port and pool key with copy buttons, and SV2
+  miners get an SV2 tag in the crew list.
+
+
+  Less memory and disk: the mining engine never deleted its share files, so
+  after a few months they filled gigabytes of disk and memory that umbrelOS
+  counts against the app. An hourly cleanup now removes template files after
+  an hour (about 1 GB a day on a mainnet node) and share logs after 7 days, and
+  keeps the engine log under 50 MB. Hashrate history is not touched.
 
 
   Also in this release:
 
-  - Fixes the blurry header at the top of the screen on iOS 27. If it's still blurry after the update, remove LoneStrike from your Home Screen and add it again.
+  - New block templates every 30 seconds instead of 20, ckpool's own default.
 
-  - Corrects the difficulty info: the connection card no longer suggests a d= password for a fixed difficulty, which the engine ignores, and the setup wizard no longer says the hobby port starts lower. Difficulty starts at 10,000 and adjusts to each miner; port 32225 has a 500,000 minimum.
+  - A miner's shares/min shows the shares it really sends at its current difficulty.
 
-  - Webhooks now show up in Discord and Slack (both were rejecting the messages), and worker offline/online alerts are actually sent. New: a "New best share" event and a Test button.
+  - SV2 miners that apply a new difficulty to the job they are already mining (NerdQAxe among them) no longer get false "Above target" rejects.
 
-  - A found block is no longer recorded and announced twice.
+  - A dashboard that goes to sleep is disconnected within a minute instead of 15 to 30.
 
-  - Fonts are now built into the app, so nothing loads from Google Fonts.
-
-  - Updates to Node 24 and current base images.
+  - The price estimate is kept across restarts.
 developer: danhaus93-ops
 website: https://github.com/danhaus93-ops/solostrike-umbrel
 dependencies:
