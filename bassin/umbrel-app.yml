@@ -1,5 +1,5 @@
 manifestVersion: 1
-version: "2.1.21"
+version: "2.2.0"
 id: bassin
 name: Bassin
 tagline: Solo Bitcoin Mining Pool (ckPool)
@@ -22,14 +22,14 @@ category: bitcoin
 dependencies:
   - bitcoin
 releaseNotes: >-
-  Updates CKPool to v1.2.0-5 and makes Bassin significantly smaller and faster.
+  Major backend and dashboard milestone: upgrades CKPool to v1.9.0 (v1.9.0-1) with Stratum V2 security hardening and brings CKPool 1.9 controls and live block height into Bassin UI 2.2.0.
 
 
-    - Updates CKPool to upstream bb7991c6 (Stratum V2 vardiff fix for fractional difficulty channels, highdiff floor fix for suggest_difficulty, and SV2 passthrough), compiled with portable -O3 and LTO (-flto=auto)
-    - Displays the CKPool build revision (CKPool v1.2.0-5) in the Bassin top bar
-    - Cuts the Bassin UI image download size nearly in half (79 MiB to 40.4 MiB) by replacing the 121 MiB offline GeoIP MMDB with a compact 51.4 MiB pure-Python binary lookup table (zero persistent RAM, zero external requests)
-    - Adds pre-compressed static gzip assets with immutable browser caching and lazy-loads the 3D globe asynchronously for faster initial page loads
-    - Strips unused fonts, favicons, UI components, packages, and redundant GeoJSON metadata
+    - Upgrades CKPool to tagged upstream v1.9.0 (126 commits, built with portable -O3 -flto=auto): Stratum V2 & Job Declaration security hardening, dedicated Bitcoin RPC connection for address validation, SV2 idle channel closing (dropidle), automatic 2-minute dead connection cleanup, and strict 0600 Noise key enforcement
+    - Adds Stratum V2 Channel Limits (sv2_max_channels and sv2_max_source_channels) in Settings → Stratum V2 with live Config API validation
+    - Displays active SV2 channels against the configured cap and per-source limit in Insights → Stratum V2
+    - Shows the current Bitcoin block height being mined on Insights (via local node getblockcount RPC)
+    - Displays Bassin v2.2.0 · CKPool v1.9.0-1 in the top bar
 
 
   Full changelog: https://github.com/blockdyor/bassin/blob/main/docs/whats-new.md

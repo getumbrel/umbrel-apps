@@ -15,6 +15,12 @@ services:
         mkdir -p /sv2
         chmod 700 /sv2
         chown 1000:1000 /config /sv2
+        for key in /sv2/*.key; do
+          if [ -f "$$key" ] && [ ! -L "$$key" ]; then
+            chown 1000:1000 "$$key"
+            chmod 600 "$$key"
+          fi
+        done
         if [ -f /config/ckpool.conf ]; then
           chown 1000:1000 /config/ckpool.conf
           exit 0
@@ -38,7 +44,7 @@ services:
       - APP_BITCOIN_IPC_SOCKET_RELATIVE_PATH=${APP_BITCOIN_IPC_SOCKET_RELATIVE_PATH:-node.sock}
 
   ckpool:
-    image: ghcr.io/blockdyor/docker-ckpool-solo:v1.2.0-5@sha256:ac7d8ebec5f0916329399fc9d97634b660602c622fb59234f9723a1fed65b869
+    image: ghcr.io/blockdyor/docker-ckpool-solo:v1.9.0-1@sha256:970b3539d06b07b64f09b436bc22501c8a6ebdfcfbe916c28712d7cc7e488c96
     command: ["-k", "-B", "-c", "/config/ckpool.conf"]
     user: "1000:1000"
     environment:
@@ -61,7 +67,7 @@ services:
       - ${APP_DATA_DIR}/data/www:/www
 
   ui:
-    image: ghcr.io/blockdyor/bassin-ui:0a40605@sha256:9524816411d76f804e47ddc58110e8aed66b71980475d570567030ddfed6d72a
+    image: ghcr.io/blockdyor/bassin-ui:4eaec46@sha256:802426e37f2185411ad74bcefd46b036971d0da5c18d64696e060341753edef0
     user: "1000:1000"
     environment:
       - BASSIN_CONFIG_TOKEN=${APP_PASSWORD}
