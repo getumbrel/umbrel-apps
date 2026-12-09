@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: files
 name: Passky Server
-version: "10.1.0"
+version: "10.2.0"
 tagline: Simple, modern, lightweight, open source and secure password manager
 description: >-
   With Passky, you can easily and securely store all of your passwords in one place.
@@ -31,19 +31,20 @@ path: ""
 defaultUsername: admin
 deterministicPassword: true
 releaseNotes: >
-  Back up your database before updating. This update permanently removes existing sharing identities, shared folders, their items, and memberships. Personal vault passwords and accounts are preserved. Before updating, make sure shared items are safely backed up and updated Passky clients built with PasskyAPI-JS 10.2 or newer are available. Afterwards, set up sharing again, verify contacts again, and recreate shared folders.
+  This update binds sessions to the device that signed in, with a post-quantum key exchange, so a stolen session token is useless on its own. Sessions are also tied to the IP address used to sign in. No settings need to change on Umbrel.
 
 
   Key highlights in this release:
 
-    - Post-quantum signatures for encrypted password sharing
-    - An encrypted vault index that helps updated clients detect missing or rolled-back items
-    - Larger encrypted items to accommodate post-quantum SSH and PGP keys
+    - Device-bound sessions with X448 and ML-KEM-1024 and a one-time proof on every request
+    - Sessions bound to the sign-in IP address, stored only as a keyed fingerprint
+    - Active session list, with revoking one or all sessions, in updated Passky clients
+    - Updated clients check for vault changes without downloading the whole vault
 
 
-  Once an updated client creates a vault index, older clients can still read the vault but must be updated to save changes. Users upgrading from Passky Server 8 will need to sign in again once. Security-key authentication still requires additional server configuration; accounts using only a security key as their second factor cannot sign in with legacy clients.
+  Older Passky clients keep working with plain sessions. Device-bound sessions need Passky Client 10.3 or newer opened over HTTPS. Signed-in devices need to sign in again once after the update.
 
 
-  Full release notes are found at https://github.com/Rabbit-Company/Passky-Server/releases/tag/v10.1.0
+  Full release notes are found at https://github.com/Rabbit-Company/Passky-Server/releases/tag/v10.2.0
 submitter: Rabbit Company LLC
 submission: https://github.com/getumbrel/umbrel-apps/pull/384
