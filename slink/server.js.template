@@ -1,5 +1,6 @@
-// Keep ORIGIN for the PHP API's canonical share URLs. The upstream launcher
-// forces that origin onto browser requests, which rejects HTTPS form actions
-// when ORIGIN uses HTTP. Start the adapter directly so it uses the trusted
+// Keep ORIGIN for the PHP API's canonical share URLs, but clear it in this
+// Node process: the adapter now reads ORIGIN directly. Use the trusted
 // Umbrel proxy's protocol and the request's Host, with CSRF checks intact.
+// Bypass the upstream launcher that forces the PHP origin onto requests.
+delete process.env.ORIGIN;
 await import('./index.js');
