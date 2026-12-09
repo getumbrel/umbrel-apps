@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.70.0"
+version: "3.72.0"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -43,18 +43,19 @@ gallery:
 defaultUsername: ""
 defaultPassword: ""
 dependencies: []
-releaseNotes: >-
-  Links in mirrored comments and discussions now follow moved or renamed mirrors, and Move includes archived mirrors. Container image tag rules can be set per organization or repository. Failed metadata and upload copies retry less frequently, older pull request comments copy more reliably on large repositories, and repeated upload warnings are reduced. Custom CA certificates now also work for Git-based snapshots.
+releaseNotes: |-
+  - Mirrors follow renamed GitHub organizations and users by their stable IDs. If another account takes over the old name, syncing pauses. Existing mirrors stay in place until you use Move.
+  - Change the server log level temporarily in Configuration. Restarting restores the configured level.
+  - Dates are shorter, Activity Log CSV exports keep each timestamp in one column, and mirrored pull requests use unambiguous dates.
+  - The interface supports seven languages, and Gitee is available as a beta source.
 
-  Back up your Gitea or Forgejo instance and data/gitea-mirror.db before upgrading. There are no new database migrations in this release; upgrades from before 3.69.0 still apply earlier migrations. If upgrading from before 3.68.3, duplicate labels with the same name are merged into the oldest label on the next sync, preserving issue assignments.
+  Back up your destination instance and `data/gitea-mirror.db` before updating. The database migrates on startup. GitHub organization and user IDs are recorded the next time their repositories are listed.
 
-  When upgrading from before 3.66.0, rescan repositories before renaming or transferring them so their source IDs are recorded. Mirrors keep their destination names and rely on source redirects; check the source before syncing if an old repository name is reused.
+  If upgrading from before 3.66.0, rescan repositories before renaming or transferring them so their source IDs are recorded. Check the source before syncing if a repository's old name is reused. If a source becomes private, make its mirror private before adding sensitive content. Visibility checks can reuse a cached result for up to an hour.
 
-  If a source becomes private, make the destination private before adding sensitive content. Visibility checks can reuse a cached result for up to an hour. If a password manager previously replaced saved connection credentials, re-enter them in Configuration.
+  If upgrading from before 3.57.0, review your SSO providers. The first account must review and re-save providers added by other accounts before they can be used again. Affected sessions, OAuth tokens, and API keys are revoked. If upgrading from before 3.17.0, rotate registered OAuth client secrets.
 
-  When skipping older versions, review SSO providers after upgrading. Only the first account can manage SSO providers and OAuth applications. Providers added by other accounts stay disabled until the owner edits and saves them. Affected sessions, OAuth tokens, and API keys are revoked. If upgrading from before 3.17, rotate any registered OAuth client secrets. Scripts must supply their own credentials because configuration APIs no longer return saved secrets. SSO providers must specify the users' email domain. Private CA certificates without CA:TRUE may need reissuing.
+  Review release retention, tag filters, and attachment pruning before the first sync. These settings can delete releases or attachments. If you mirrored untrusted Forgejo repositories with a source token before the external-asset security fixes, rotate that token.
 
-  Review release retention, tag filters, and optional attachment pruning before the first sync. They can remove older or excluded releases or attachments. Disabling issue media can remove it from mirrored issue bodies when upgrading from before 3.50.0. GitHub App-backed mirrors require Gitea 1.27 or later and Gitea Mirror's scheduler. If you mirrored untrusted Forgejo repositories with a source token before the external-asset security fixes, rotate that token.
-
-  Full release notes can be found at https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.70.0
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/compare/v3.70.0...v3.72.0)
 path: ""
