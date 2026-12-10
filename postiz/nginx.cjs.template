@@ -18,7 +18,10 @@ let config = after(upstream, 'http {', `
     map ${'$'}host ${'$'}postiz_onion_samesite { default ""; ~*\\.onion$ samesite=lax; }
     proxy_cookie_flags ~^(auth|showorg|impersonate|oauth_state|org)$ ${'$'}postiz_onion_secure ${'$'}postiz_onion_samesite;`)
 
+// The Umbrel login reads the path as sent, nginx routes it decoded: an encoded slash
+// must not turn a path that skips the login into another route.
 config = after(config, 'server_name _;', `
+        if (${'$'}request_uri ~* "^[^?]*%2f") { return 400; }
         location = /umbrel-launch {
             alias /opt/umbrel/launch.html;
             default_type text/html;

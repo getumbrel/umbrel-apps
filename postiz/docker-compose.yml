@@ -3,7 +3,10 @@ services:
     environment:
       APP_HOST: postiz_postiz_1
       APP_PORT: 5000
-      PROXY_AUTH_ADD: "false"
+      # Reachable without the Umbrel login: uploaded media, the public API and MCP (API key),
+      # shared post previews, and the page a social network sends the browser back to after
+      # connecting a channel, including its step for picking a page or account.
+      PROXY_AUTH_WHITELIST: "/uploads/*,/api/public/*,/api/mcp,/api/mcp/*,/p/*,/integrations/social/*,/api/integrations/social-connect/*,/api/integrations/public/provider/*,/_next/static/*,/icons/*,/postiz.svg"
 
   postiz:
     image: ghcr.io/gitroomhq/postiz-app:v2.26.2@sha256:0f9082b0f6f2d64baa779b625b844b35a3a7bd31b3453f1a30db41284f091087
