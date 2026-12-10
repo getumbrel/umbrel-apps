@@ -66,9 +66,12 @@ services:
           BTC_ADDR="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
         fi
 
-        if [ ! -f "$$TPL" ]; then
-          echo "[init-permissions] template missing in /data — writing bundled default" >&2
-          printf '{\n  "btcd" : [\n    {\n      "url" : "__BITCOIN_RPC_HOST__:__BITCOIN_RPC_PORT__",\n      "auth" : "__BITCOIN_RPC_USER__",\n      "pass" : "__BITCOIN_RPC_PASS__"\n    }\n  ],\n  "btcaddress" : "__BTC_ADDR__",\n  "btcsig" : "LoneStrike on Umbrel/",\n  "blockpoll" : 50,\n  "update_interval" : 20,\n  "serverurl" : [\n    "0.0.0.0:3333",\n    "0.0.0.0:3334",\n    "0.0.0.0:4334"\n  ],\n  "mindiff" : 1,\n  "startdiff" : 10000,\n  "maxdiff" : 0,\n  "highdiff" : 500000,\n  "logdir" : "/var/log/ckpool",\n  "zmqblock" : "__BITCOIN_ZMQ_HASHBLOCK__"\n}\n' > "$$TPL"
+        # 3.8.0: template v3 (SV2 listener and keys, 30 s template refresh).
+        # The template only holds placeholders and fixed values (the API owns
+        # the payout address), so replacing an older one loses nothing.
+        if [ ! -f "$$TPL" ] || ! grep -q '"_lonestrike_tpl_version" : 3' "$$TPL"; then
+          echo "[init-permissions] seeding/upgrading template (v3: SV2, 30 s refresh)" >&2
+          printf '{\n  "_lonestrike_tpl_version" : 3,\n  "btcd" : [\n    {\n      "url" : "__BITCOIN_RPC_HOST__:__BITCOIN_RPC_PORT__",\n      "auth" : "__BITCOIN_RPC_USER__",\n      "pass" : "__BITCOIN_RPC_PASS__"\n    }\n  ],\n  "btcaddress" : "__BTC_ADDR__",\n  "btcsig" : "LoneStrike on Umbrel/",\n  "blockpoll" : 50,\n  "update_interval" : 30,\n  "serverurl" : [\n    "0.0.0.0:3333",\n    "0.0.0.0:3334",\n    "0.0.0.0:4334"\n  ],\n  "sv2url" : [\n    "0.0.0.0:3336"\n  ],\n  "sv2_authority_key" : "/etc/ckpool/sv2_authority.key",\n  "sv2_static_key" : "/etc/ckpool/sv2_static.key",\n  "mindiff" : 1,\n  "startdiff" : 10000,\n  "maxdiff" : 0,\n  "highdiff" : 500000,\n  "logdir" : "/var/log/ckpool",\n  "zmqblock" : "__BITCOIN_ZMQ_HASHBLOCK__"\n}\n' > "$$TPL"
         fi
 
         # Substitute placeholders with live values using awk index()/substr()
@@ -105,12 +108,14 @@ services:
 
         echo "[init-permissions] complete"
 
-  # ckpool built unmodified from upstream commit c6650dd (v1.2.0-216) by
-  # github.com/danhaus93-ops/lonestrike-ckpool, for any x86-64 or ARM64 CPU.
-  # Replaces the 590fb2a image, which a crafted mining username crashes
-  # (upstream fix c6c7d05).
+  # ckpool built from upstream commit c6650dd (v1.2.0-216) by
+  # github.com/danhaus93-ops/lonestrike-ckpool, for any x86-64 or ARM64 CPU,
+  # with LoneStrike's Stratum V2 patches (r5): SV2 shares reach the share log
+  # like V1 shares, and an SV2 share is held to the easier of its job's
+  # target and the channel's current one (and the one before it for jobs sent
+  # before the last change), as ckpool already does for V1 shares.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r2@sha256:d2736d7cbe1184730bfe22d755c1afa1fa33bee9d5e67d1c65b36ccf61121266
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r5@sha256:3ed0fc09f5a23444482c6b4e64e9225c75375f7191dc4600f20ac3a405cac324
     user: "1000:1000"
     depends_on:
       init-permissions:
@@ -130,12 +135,57 @@ services:
       - "32222:3333"
       - "32223:3334"
       - "32225:4334"
+      - "32227:3336"
     volumes:
       - ${APP_DATA_DIR}/data/ckpool/config:/etc/ckpool
       - ${APP_DATA_DIR}/data/ckpool/logs:/var/log/ckpool
 
+  # Share-log cleanup, hourly. ckpool deletes none of its files: a .workinfo
+  # per block template (~250 KB, a couple a minute, ~1 GB a day, read by
+  # nothing) and a .sharelog per template that gets shares, one folder per
+  # block. This removes .workinfo files older than an hour and block folders
+  # untouched for KEEP_DAYS days (the dashboard reads the last 2 hours), and
+  # empties ckpool.log past LOG_MAX_MB. Only folders named like a block height
+  # (8 hex digits) are touched, never ckpool's pool/ and users/ stats.
+  janitor:
+    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    user: "1000:1000"
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
+    environment:
+      - KEEP_DAYS=7
+      - LOG_MAX_MB=50
+    volumes:
+      - ${APP_DATA_DIR}/data/ckpool/logs:/var/log/ckpool
+    command:
+      - sh
+      - -c
+      - |
+        trap 'exit 0' TERM INT
+        L=/var/log/ckpool
+        B='[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'
+        echo "[janitor] keeping $$KEEP_DAYS days of share logs, an hour of workinfo files, ckpool.log up to $$LOG_MAX_MB MB"
+        while :; do
+          w=$$(find "$$L" -mindepth 2 -maxdepth 2 -path "$$L/$$B/*" -type f -name '*.workinfo' -mmin +60 -print -exec rm -f {} + | wc -l)
+          [ "$$w" -gt 0 ] && echo "[janitor] removed $$w workinfo files older than an hour"
+          n=0
+          for d in $$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" -mtime +"$$KEEP_DAYS"); do
+            find "$$d" -type f -exec rm -f {} + && rmdir "$$d" && n=$$((n + 1))
+          done
+          [ "$$n" -gt 0 ] && echo "[janitor] removed $$n block folders older than $$KEEP_DAYS days"
+          if [ -f "$$L/ckpool.log" ] && [ "$$(stat -c %s "$$L/ckpool.log")" -gt $$((LOG_MAX_MB * 1048576)) ]; then
+            : > "$$L/ckpool.log"
+            echo "[janitor] ckpool.log passed $$LOG_MAX_MB MB, emptied it"
+          fi
+          sleep 3600 & wait $$!
+        done
+
   stunnel:
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.7.10@sha256:7dfefed31f786a7bb1bebf7658bae266a302a94821f634d35dfb61fc8c48e577
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.8.5@sha256:66ae97b281cc7b521abdb466c729a08a9603113f3664ab65a17b50b801853938
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -150,7 +200,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.7.10@sha256:38a6e23e46a9c02ca4787805441b548e00fda1988c00d211f45af3def4c7907c
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.8.5@sha256:06fa4e9cca78f8245138034b7ec067d6549bc548291a4742e8fbf8f1311bcdb9
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -186,15 +236,16 @@ services:
       - MIN_DIFFICULTY=1
       - MAX_DIFFICULTY=0
       - BLOCKPOLL=50
-      - UPDATE_INTERVAL=20
+      - UPDATE_INTERVAL=30
       - STRATUM_PORT=32222
       - STRATUM_PORT_HOBBY=32223
       - STRATUM_PORT_NICEHASH=32225
       - HIGH_DIFFICULTY=500000
       - STRATUM_PORT_TLS=32224
+      - STRATUM_PORT_SV2=32227
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.7.10@sha256:d9ffd7654d342b963975dd1e565767c402d5b2a111daa7cf71643922afd95711
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.8.5@sha256:1381532cf2d15424ef492f953880ef6eded2256c12b6596311c4ce9de512ea43
     restart: on-failure
     security_opt:
       - no-new-privileges:true
