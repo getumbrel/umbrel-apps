@@ -22,20 +22,21 @@ services:
     restart: on-failure
 
   server:
-    image: arcadiatechnology/crafty-4:4.11.0@sha256:7b6e87514259549647e15ceeaf73d238792e6d77e2c79fc744d5badc8d6e997c
+    image: arcadiatechnology/crafty-4:4.11.1@sha256:e40accbeeb3e66dea0842c0673484e459eccf021825fb33ad1cd0ef6111ce365
     user: "1000:1000"
     init: true
-    entrypoint: ["python3", "/umbrel-bootstrap.py"]
+    entrypoint: ["python3", "/crafty/app/umbrel/bootstrap.py"]
     command: ["-d", "-i"]
     environment:
       UMBREL_CRAFTY_PASSWORD: ${APP_PASSWORD}
     ports:
-      - "25500-25600:25500-25600/tcp" # Minecraft Java
+      - "25565-25575:25565-25575/tcp" # Minecraft Java
       - "19132:19132/udp" # Minecraft Bedrock / Geyser
       - "5520-5550:5520-5550/udp" # Hytale
-      - "18123:8123/tcp" # Optional Dynmap; 8123 belongs to Home Assistant
     volumes:
-      - ${APP_DATA_DIR}/bootstrap.py:/umbrel-bootstrap.py:ro
+      # Crafty shows the first mount (fewest path segments) in its storage panel,
+      # so mount this file deeper than the data folders.
+      - ${APP_DATA_DIR}/bootstrap.py:/crafty/app/umbrel/bootstrap.py:ro
       - ${APP_DATA_DIR}/data/config:/crafty/app/config
       - ${APP_DATA_DIR}/data/servers:/crafty/servers
       - ${APP_DATA_DIR}/data/backups:/crafty/backups
