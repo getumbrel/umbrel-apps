@@ -3,7 +3,7 @@ id: appsmith
 name: Appsmith
 tagline: Platform to build admin panels, internal tools, and dashboards
 category: developer
-version: "v2.7.3"
+version: "v2.8.0"
 port: 8654
 description: >-
   Appsmith is an open-source, low-code development platform designed to help developers and teams build internal tools and business applications quickly and efficiently. Whether you need dashboards, admin panels, database GUIs, or approval workflows, Appsmith provides a powerful yet flexible environment to create robust applications without the overhead of traditional software development.
@@ -37,15 +37,20 @@ releaseNotes: >-
   ⚠️ If you have manually customized docker.env, replace shell expressions with resolved literal values before updating and move JVM options to your container environment. Preserve your encryption password and salt. Generated defaults and Admin Settings values need no changes.
 
 
-  This update improves Firestore queries, Git connections, form widgets, and security:
-    - Firestore supports named databases, improves pagination, and returns bytes fields as base64 text. Saving those returned values back stores text, not bytes.
-    - SQL Server queries are stopped on timeout and their connections are closed safely.
-    - Fixes Git pushes when atomic push is unset and updates Bitbucket SSH connections.
-    - Improves JSON Form phone and array fields and mobile numeric keyboards.
-    - Hardens sign-up, MCP authentication, and CSV exports, and updates vulnerable dependencies.
+  ⚠️ MongoDB connections now block all hosts and addresses used by Appsmith's own MongoDB, regardless of database name or port. Move affected queries to a separate database host. REST API and GraphQL connections with credentials, headers, query parameters, or signatures must use a fixed scheme, host, and port; set the final destination URL in the connection and keep action and pagination URLs on that origin.
 
 
-  MongoDB connections cannot access the database bundled inside Appsmith by default. Snowflake no longer permits PUT/GET file transfers and requires valid account names. Databricks rejects StagingAllowedLocalPaths in JDBC URLs and invalid host characters. Review affected connections before updating.
+  This update improves reliability and security:
+    - MCP retries unavailable database connections without repeatedly restarting, and stays idle when not configured.
+    - Fixes Google Sheets queries on sheet names containing an ampersand.
+    - Improves MongoDB query value handling and updates vulnerable dependencies.
+    - Password recovery links are no longer logged, expire after 15 minutes, and work only once. Request a new link if one issued before this update stops working.
+
+
+  If you previously retrieved password reset links from logs, use Admin Settings account recovery or the appsmithctl recover-account command instead. Treat logs from before this update as sensitive. Navigation, Document Viewer, and table links now restrict URL schemes; replace unsupported custom schemes with supported URLs.
+
+
+  For users skipping earlier releases: Firestore bytes are returned as base64 text; saving those values back stores text rather than bytes. Snowflake no longer permits PUT/GET file transfers and requires valid account names. Databricks rejects StagingAllowedLocalPaths in JDBC URLs and invalid host characters. Review affected connections before updating.
 
 
   If you customized the embedding allowlist, use valid CSP frame-ancestors sources. Invalid saved values now restrict embedding to the same origin. Git-connected apps must use page names that are single path segments; rename incompatible pages before committing.
@@ -69,5 +74,5 @@ releaseNotes: >-
   If you are updating from a version older than 2.0, startup may take longer while your data is migrated. Leave Appsmith running until it finishes.
 
 
-  Full release notes can be found at https://github.com/appsmithorg/appsmith/releases/tag/v2.7.3
+  Full release notes can be found at https://github.com/appsmithorg/appsmith/releases/tag/v2.8.0
 path: ""
