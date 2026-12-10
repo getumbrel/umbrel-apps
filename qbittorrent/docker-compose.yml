@@ -17,4 +17,8 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data/config:/config
       - ${UMBREL_ROOT}/data/storage/downloads:/downloads
+    ports:
+      # Incoming peer connections. The post-start hook sets qBittorrent's listening port to match.
+      - 53187:53187
+      - 53187:53187/udp
     restart: on-failure

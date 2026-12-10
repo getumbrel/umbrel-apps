@@ -3,9 +3,10 @@ set -euo pipefail
 
 echo "inside qbittorrent/hooks/post-start"
 
-# This script does 2 main things:
+# This script does 3 main things:
 # 1. Sets the default password to 'adminadmin' if it hasn't been set yet. This is done so that users can access qBittorrent after installation without needing to access the qBittorrent container logs to retrieve a temporary password which will reset on restart.
 # 2. Enables the AuthSubnetWhitelist option and sets the AuthSubnetWhitelist to the umbrel_main_network Docker network subnet. This is done so that we can autoconfigure other apps like Radarr/Sonarr/etc.
+# 3. Sets the torrent listening port to the port published in docker-compose.yml so that qBittorrent can accept incoming peer connections.
 
 # We use a file called HAS_BEEN_CONFIGURED to indicate that we've already configured qBittorrent. This way users can modify the qBittorrent.conf file without our script overwriting it.
 
@@ -14,14 +15,18 @@ QBITTORRENT_CONF_FILE="${APP_DATA_DIR}/data/config/config/qBittorrent.conf"
 UMBREL_QBITTORRENT_CONFIG_FLAG="${APP_DATA_DIR}/HAS_BEEN_CONFIGURED_BY_UMBREL"
 REVERSE_PROXY_CONFIG_FLAG="${APP_DATA_DIR}/REVERSE_PROXY_CONFIGURED_BY_UMBREL"
 QBITTORRENT_DOWNLOADS_PATH_MIGRATION_FLAG="${APP_DATA_DIR}/DOWNLOADS_PATH_CONFIGURED_BY_UMBREL"
+LISTENING_PORT_CONFIG_FLAG="${APP_DATA_DIR}/LISTENING_PORT_CONFIGURED_BY_UMBREL"
+# Must match the peer port published by the server service in docker-compose.yml
+QBITTORRENT_LISTENING_PORT=53187
 RUN_EXISTING_INSTALL_MIGRATION=false
 RUN_REVERSE_PROXY_MIGRATION=false
+RUN_LISTENING_PORT_MIGRATION=false
 RUN_INITIAL_CONFIGURATION=true
 
 if [[ -f "${UMBREL_QBITTORRENT_CONFIG_FLAG}" ]]; then
   RUN_INITIAL_CONFIGURATION=false
 
-  if [[ -f "${QBITTORRENT_DOWNLOADS_PATH_MIGRATION_FLAG}" ]] && [[ -f "${REVERSE_PROXY_CONFIG_FLAG}" ]]; then
+  if [[ -f "${QBITTORRENT_DOWNLOADS_PATH_MIGRATION_FLAG}" ]] && [[ -f "${REVERSE_PROXY_CONFIG_FLAG}" ]] && [[ -f "${LISTENING_PORT_CONFIG_FLAG}" ]]; then
     echo "qBittorrent has already been configured and migrated."
     exit
   fi
@@ -34,6 +39,11 @@ if [[ -f "${UMBREL_QBITTORRENT_CONFIG_FLAG}" ]]; then
   if [[ ! -f "${REVERSE_PROXY_CONFIG_FLAG}" ]]; then
     echo "qBittorrent has already been configured. Running reverse proxy migration."
     RUN_REVERSE_PROXY_MIGRATION=true
+  fi
+
+  if [[ ! -f "${LISTENING_PORT_CONFIG_FLAG}" ]]; then
+    echo "qBittorrent has already been configured. Running listening port migration."
+    RUN_LISTENING_PORT_MIGRATION=true
   fi
 fi
 
@@ -72,6 +82,18 @@ set_default_save_path() {
 	fi
 }
 
+# qBittorrent picks a random listening port on first start, but only the port published
+# in docker-compose.yml is reachable from outside the container. Changing the port in
+# qBittorrent's settings afterwards stops incoming connections from working.
+set_listening_port() {
+	echo "Setting Session\\Port=${QBITTORRENT_LISTENING_PORT} in qBittorrent.conf"
+	if grep -q '^Session\\Port=' "${QBITTORRENT_CONF_FILE}"; then
+		sed -i "s|^Session\\\\Port=.*|Session\\\\Port=${QBITTORRENT_LISTENING_PORT}|" "${QBITTORRENT_CONF_FILE}"
+	else
+		sed -i "/^\[BitTorrent\]/a Session\\\\Port=${QBITTORRENT_LISTENING_PORT}" "${QBITTORRENT_CONF_FILE}"
+	fi
+}
+
 # qBittorrent 5.3 stores these settings in [WebUI], not [Preferences]
 # with WebUI-prefixed keys. Upstream migrates existing settings before this hook.
 ensure_webui_section() {
@@ -89,44 +111,44 @@ fi
 
 ensure_bittorrent_section
 
+if [[ "${RUN_INITIAL_CONFIGURATION}" == true ]] || [[ "${RUN_LISTENING_PORT_MIGRATION}" == true ]]; then
+  set_listening_port
+fi
+
 if [[ "${RUN_INITIAL_CONFIGURATION}" == true ]] || [[ "${RUN_EXISTING_INSTALL_MIGRATION}" == true ]]; then
   set_default_save_path
 fi
 
-if [[ "${RUN_EXISTING_INSTALL_MIGRATION}" == true ]]; then
-  touch "${QBITTORRENT_DOWNLOADS_PATH_MIGRATION_FLAG}"
-  if [[ "${RUN_REVERSE_PROXY_MIGRATION}" != true ]]; then
-    echo "Starting qBittorrent..."
-    "${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" start server
-    exit
+if [[ "${RUN_INITIAL_CONFIGURATION}" == true ]] || [[ "${RUN_REVERSE_PROXY_MIGRATION}" == true ]]; then
+  ensure_webui_section
+
+  # Enable reverse proxy support so qBittorrent reads the real client IP from X-Forwarded-For
+  # and checks that against AuthSubnetWhitelist instead of the direct connection IP.
+  # This allows third-party apps (e.g. qRemote) to authenticate with qBittorrent natively
+  # while still allowing internal apps (Radarr, Sonarr, etc.) to bypass auth via the subnet whitelist.
+
+  # Ensure WebUI/ReverseProxySupportEnabled is set correctly
+  echo "Setting WebUI/ReverseProxySupportEnabled=true in qBittorrent.conf"
+  if grep -q '^ReverseProxySupportEnabled=' "${QBITTORRENT_CONF_FILE}"; then
+    sed -i 's/^ReverseProxySupportEnabled=.*/ReverseProxySupportEnabled=true/' "${QBITTORRENT_CONF_FILE}"
+  else
+    sed -i '/^\[WebUI\]/a ReverseProxySupportEnabled=true' "${QBITTORRENT_CONF_FILE}"
+  fi
+
+  # Ensure WebUI/TrustedReverseProxiesList is set correctly
+  echo "Setting WebUI/TrustedReverseProxiesList=10.21.0.0/16 in qBittorrent.conf"
+  if grep -q '^TrustedReverseProxiesList=' "${QBITTORRENT_CONF_FILE}"; then
+    sed -i 's/^TrustedReverseProxiesList=.*/TrustedReverseProxiesList=10.21.0.0\/16/' "${QBITTORRENT_CONF_FILE}"
+  else
+    sed -i '/^\[WebUI\]/a TrustedReverseProxiesList=10.21.0.0/16' "${QBITTORRENT_CONF_FILE}"
   fi
 fi
 
-ensure_webui_section
-
-# Enable reverse proxy support so qBittorrent reads the real client IP from X-Forwarded-For
-# and checks that against AuthSubnetWhitelist instead of the direct connection IP.
-# This allows third-party apps (e.g. qRemote) to authenticate with qBittorrent natively
-# while still allowing internal apps (Radarr, Sonarr, etc.) to bypass auth via the subnet whitelist.
-
-# Ensure WebUI/ReverseProxySupportEnabled is set correctly
-echo "Setting WebUI/ReverseProxySupportEnabled=true in qBittorrent.conf"
-if grep -q '^ReverseProxySupportEnabled=' "${QBITTORRENT_CONF_FILE}"; then
-  sed -i 's/^ReverseProxySupportEnabled=.*/ReverseProxySupportEnabled=true/' "${QBITTORRENT_CONF_FILE}"
-else
-  sed -i '/^\[WebUI\]/a ReverseProxySupportEnabled=true' "${QBITTORRENT_CONF_FILE}"
-fi
-
-# Ensure WebUI/TrustedReverseProxiesList is set correctly
-echo "Setting WebUI/TrustedReverseProxiesList=10.21.0.0/16 in qBittorrent.conf"
-if grep -q '^TrustedReverseProxiesList=' "${QBITTORRENT_CONF_FILE}"; then
-  sed -i 's/^TrustedReverseProxiesList=.*/TrustedReverseProxiesList=10.21.0.0\/16/' "${QBITTORRENT_CONF_FILE}"
-else
-  sed -i '/^\[WebUI\]/a TrustedReverseProxiesList=10.21.0.0/16' "${QBITTORRENT_CONF_FILE}"
-fi
-
-if [[ "${RUN_REVERSE_PROXY_MIGRATION}" == true ]]; then
+# Existing installs only needed the migrations above, which have all run now.
+if [[ "${RUN_INITIAL_CONFIGURATION}" != true ]]; then
+  touch "${QBITTORRENT_DOWNLOADS_PATH_MIGRATION_FLAG}"
   touch "${REVERSE_PROXY_CONFIG_FLAG}"
+  touch "${LISTENING_PORT_CONFIG_FLAG}"
   echo "Starting qBittorrent..."
   "${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" start server
   exit
@@ -188,6 +210,7 @@ fi
 touch "${UMBREL_QBITTORRENT_CONFIG_FLAG}"
 touch "${QBITTORRENT_DOWNLOADS_PATH_MIGRATION_FLAG}"
 touch "${REVERSE_PROXY_CONFIG_FLAG}"
+touch "${LISTENING_PORT_CONFIG_FLAG}"
 
 # start the qBittorrent service
 echo "Starting qBittorrent..."
