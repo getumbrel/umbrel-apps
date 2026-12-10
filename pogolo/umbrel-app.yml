@@ -3,7 +3,7 @@ name: pogolo
 id: pogolo
 storage:
   dataRoot: data
-version: "1.1.7-yip"
+version: "1.8.0"
 category: bitcoin
 dependencies:
   - bitcoin
@@ -18,47 +18,43 @@ description: >-
 
   think of this as public-pool but minimal and for self-sovereign nerds
 releaseNotes: |-
+
   # New
 
-  ## config
+  - testnet5 support :3
 
-  - pogolo can wait for the backend to sync with `[pogolo].wait_for_sync` before creating the first job
-
-  - pogolo will wait for up to `[pogolo].share_batch_window` seconds for the next share before acknowledging the batch
-
-  - the sv2 authority key can be pinned with `[pogolo].authority_keypair`, which can be generated with the button in the webui or `--generate-authority-key` (see below)
-
-  ## api
-
-  - new endpoint `/license.txt` returns the embedded AGPL license
-
-  ## cli
-
-  - `--generate-authority-key` prints a keypair for the static authority key
-
-  - `--license` prints the embedded AGPL license
-
+  - experimental block submission backlog
+    if a block is found and the backend isnt connected, pogolo will store the submission and re-try when it does. this is more reliable on ipc
 
   # Changed
 
-  - the coinbase tag salt is now appended to the tag text, saving a byte
+  - sv2 diff changes are sent after jobs
 
-  - the salt is restricted to ascii bytes, for fun uwu
+  - all shares handled on job change
+
+  - memory and perf optimizations, mem usage should be reduced by a smidge
 
   ## api
 
-  - pprof endpoints have been exposed as an alternative to running with `--pprof`
+  - api now exposes the ephemeral sv2 authority key
 
-  - the `/api/v1/info` endpoint now has an `authorityPubkey` key, populated when `[pogolo].authority_keypair` is set
-
-  ## cli
-
-  - `--help` now has the AGPL notice as its footer
-
+  - api exposes the current job, its reward, and transaction count
 
   # Fixed
 
-  - worker names with periods are now supported
+  - longpolling stall
+
+  - btcd websocket stall
+
+  - double-job fire when a block is found and zmq or websocket are enabled
+
+  - minor sv2 bugs
+
+  - handle duplicate requested extranonce
+
+  - close potential gaps in share processing and block submission
+
+  Full changelog: https://git.0xf0xx0.eth.limo/0xf0xx0/pogolo/compare/v1.1.7...v1.8.0
 
 developer: 0xf0xx0
 website: https://github.com/0xf0xx0/pogolo
