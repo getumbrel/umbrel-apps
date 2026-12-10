@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")"
+DATA_ROOT="${APP_DATA_ROOT:-${APP_DIR}/data}"
+UMBREL_ROOT="${UMBREL_ROOT:-${APP_DIR}/../..}"
+MIGRATION_DONE="${DATA_ROOT}/config/.umbrel-migrated-2.8.0"
+
+# Fresh installs initialize the current schema themselves. Existing PostgreSQL
+# installs must migrate before the API and queue workers see the new schema.
+if [[ -f "${MIGRATION_DONE}" ]] || ! compgen -G "${DATA_ROOT}/postgresql/*/docker/PG_VERSION" >/dev/null; then
+  exit 0
+fi
+
+compose() {
+  "${UMBREL_ROOT}/scripts/app" compose appwrite "$@"
+}
+
+# Keep the API/workers stopped during migration. Umbrel starts the whole stack
+# after this hook; stop these temporary services even when migration fails.
+trap 'compose stop postgresql redis clickhouse' EXIT
+compose up -d postgresql redis clickhouse
+
+for attempt in {1..60}; do
+  if compose exec -T postgresql pg_isready -U appwrite -d appwrite >/dev/null 2>&1 \
+    && compose exec -T redis redis-cli ping >/dev/null 2>&1 \
+    && compose exec -T clickhouse wget -q -O /dev/null http://127.0.0.1:8123/ping; then
+    break
+  fi
+  if [[ "${attempt}" == 60 ]]; then
+    echo "Appwrite migration: database services did not become ready." >&2
+    exit 1
+  fi
+  sleep 2
+done
+
+compose run --rm --no-deps --entrypoint migrate appwrite
+mkdir -p "${DATA_ROOT}/config"
+touch "${MIGRATION_DONE}"
