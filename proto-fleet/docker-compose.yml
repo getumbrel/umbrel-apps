@@ -1,0 +1,115 @@
+version: "3.7"
+
+services:
+  # Host networking is required so fleetd sees the Umbrel device's physical LAN
+  # subnet for automatic Bitcoin ASIC miner discovery (same pattern as Home Assistant
+  # and Plex). Only nginx port 4400 listens on the host; fleetd (:14000) and
+  # TimescaleDB (:15432) bind strictly to 127.0.0.1 loopback.
+  web:
+    image: ghcr.io/pavlenex/umbrel-proto-fleet/client:ed2ac82-patch.1@sha256:41839286c8223b3fea0a2cc774e0002e9ee0ec4399046e7584232c8295832fcb
+    restart: on-failure
+    stop_grace_period: 30s
+    network_mode: host
+    depends_on:
+      - api
+    environment:
+      FLEET_HTTP_PORT: "4400"
+      FLEET_API_UPSTREAM: "127.0.0.1:14000"
+
+  api:
+    image: ghcr.io/pavlenex/umbrel-proto-fleet/api:ed2ac82-patch.1@sha256:99dc24a1aea4ea30e33ae376819e245dc24a673fd2fc4ba6d9ca254b370857b1
+    restart: on-failure
+    stop_grace_period: 30s
+    init: true
+    network_mode: host
+    cap_drop:
+      - NET_RAW
+    depends_on:
+      - db
+    environment:
+      LOG_LEVEL: "INFO"
+      HTTP_LISTEN_ADDRESS: "127.0.0.1:14000"
+      SESSION_COOKIE_SECURE: "false"
+      HTTP_TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128"
+      AUTH_CLIENT_EXPIRATION_PERIOD: "24h"
+      AUTH_CLIENT_SECRET_KEY: "${APP_PROTO_FLEET_AUTH_SECRET}"
+      ENCRYPT_SERVICE_MASTER_KEY: "${APP_PROTO_FLEET_MASTER_KEY}"
+      DB_ADDRESS: "127.0.0.1:15432"
+      DB_NAME: "fleet"
+      DB_USERNAME: "fleet"
+      DB_PASSWORD: "${APP_PROTO_FLEET_DB_PASSWORD}"
+      DB_SSL_MODE: "disable"
+      PLUGINS_DIR: "/app/plugins"
+      PLUGINS_ENABLED: "true"
+      UPDATES_ENABLED: "false"
+      # Mini host profile sized for 4-8 GB Umbrel hardware
+      DB_MAX_OPEN_CONNS: "30"
+      DB_MAX_IDLE_CONNS: "10"
+      TELEMETRY_FETCH_INTERVAL: "5s"
+      TELEMETRY_STALENESS_THRESHOLD: "20s"
+      TELEMETRY_CONCURRENCY_LIMIT: "100"
+      TELEMETRY_METRIC_TIMEOUT: "8s"
+      TIMESCALEDB_QUERY_TIMEOUT: "60s"
+      TIMESCALEDB_MAX_TIME_SERIES_ROWS: "100000"
+      TIMESCALEDB_ASYNC_METRIC_COMMIT: "true"
+      FLEET_COMMAND_MAX_WORKERS: "50"
+    volumes:
+      - ${APP_DATA_DIR}/data/firmware:/app/firmware
+      - ${APP_DATA_DIR}/data/command-artifacts:/app/command-artifacts
+      - ${APP_DATA_DIR}/data/logs:/app/logs
+
+  db:
+    image: ghcr.io/pavlenex/umbrel-proto-fleet/timescaledb:ed2ac82-patch.1@sha256:ce7a63ec0ccafe8ed58d75c8faf364d55be8b5d26a07053c11ff331cb58daaa3
+    restart: on-failure
+    stop_grace_period: 1m
+    shm_size: "128mb"
+    ports:
+      - "127.0.0.1:15432:5432"
+    environment:
+      POSTGRES_DB: "fleet"
+      POSTGRES_USER: "fleet"
+      POSTGRES_PASSWORD: "${APP_PROTO_FLEET_DB_PASSWORD}"
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "shared_buffers=256MB"
+      - "-c"
+      - "effective_cache_size=768MB"
+      - "-c"
+      - "maintenance_work_mem=64MB"
+      - "-c"
+      - "checkpoint_completion_target=0.9"
+      - "-c"
+      - "checkpoint_timeout=15min"
+      - "-c"
+      - "wal_buffers=8MB"
+      - "-c"
+      - "wal_compression=lz4"
+      - "-c"
+      - "work_mem=8MB"
+      - "-c"
+      - "min_wal_size=128MB"
+      - "-c"
+      - "max_wal_size=512MB"
+      - "-c"
+      - "max_worker_processes=11"
+      - "-c"
+      - "max_parallel_workers_per_gather=1"
+      - "-c"
+      - "max_parallel_workers=2"
+      - "-c"
+      - "max_parallel_maintenance_workers=1"
+      - "-c"
+      - "timescaledb.max_background_workers=6"
+      - "-c"
+      - "shared_preload_libraries=timescaledb,pg_stat_statements"
+      - "-c"
+      - "pg_stat_statements.track_utility=off"
+      - "-c"
+      - "log_parameter_max_length=0"
+      - "-c"
+      - "log_parameter_max_length_on_error=0"
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/home/postgres/pgdata/data
