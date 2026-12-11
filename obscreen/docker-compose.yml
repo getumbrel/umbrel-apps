@@ -1,0 +1,33 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: obscreen_web_1
+      APP_PORT: 5000
+      # Screens (players) on the local network fetch playlists and media without an
+      # Umbrel session, so only the player routes skip Umbrel login. The dashboard,
+      # settings, uploads, system actions and REST API stay behind Umbrel login.
+      PROXY_AUTH_WHITELIST: "/use/*,/group/*,/player,/player/*,/serve/content/*,/sysinfo/get/ipaddr,/static/*,/favicon.ico,/manifest.json"
+
+  web:
+    image: obscreen/obscreen:v2026.11.6@sha256:3553f3dbec794de5a5a5b67064721eba00bc1656b7e8f96aad45990e8154b3cb
+    restart: on-failure
+    environment:
+      PORT: "5000"
+      # Zeroconf only serves Obscreen OS device discovery and needs host networking.
+      NO_ZEROCONF: "true"
+      BEHIND_REVERSE_PROXY: "true"
+      SECRET_KEY: ${APP_SEED}
+      # Address that screens use to reach the Studio. Users can change it in the
+      # app environment settings, for example to the Umbrel IP address.
+      FROZEN_VAR_EXTERNAL_URL: http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      MALLOC_MMAP_THRESHOLD_: "1048576"
+      MALLOC_TRIM_THRESHOLD_: "1048576"
+    volumes:
+      - ${APP_DATA_DIR}/data/studio:/app/data
+      - ${APP_DATA_DIR}/data/license:/app/license
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
