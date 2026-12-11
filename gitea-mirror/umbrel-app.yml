@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.76.0"
+version: "3.77.0"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,10 +44,11 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  - See queued repositories and the number of active and waiting jobs on the Repositories page.
-  - Optionally turn off Gitea or Forgejo's own mirror schedule while automatic syncing and destructive update protection are enabled. With this option on, mirrors wait for Gitea Mirror's next scheduled sync and do not update while it is stopped.
-  - Container images kept with Always copy can now include their other tags when using a classic token with `read:packages` access.
-  - Syncs now wait out supported source rate limits, and empty GitLab wikis no longer produce missing-mirror warnings.
+  - Scheduled syncs now skip repository content and metadata that have not changed, reducing unnecessary requests. The first run after updating still syncs everything, and periodic full syncs keep other details up to date.
+  - See each GitHub source's REST and GraphQL usage and reset times on the Sources card.
+  - Weekly and monthly cron schedules now calculate their next run much faster.
+
+  Scheduled syncs now run at most once an hour, even if your saved schedule is more frequent. Manual Sync still performs a full sync. If scheduled syncing misses changes, set `SCHEDULE_SYNC_ONLY_CHANGED=false` to restore full syncing and report the issue upstream.
 
   Back up your destination instance and `data/gitea-mirror.db` before updating. If upgrading from before 3.73.0, review Repository Selection: private and archived repository imports start enabled. Turn them off if you want to exclude those repositories.
 
@@ -59,5 +60,5 @@ releaseNotes: |-
 
   If you use a private CA, reissue any CA certificate that lacks the CA:TRUE constraint and use a supported certificate file extension.
 
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.76.0)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.77.0)
 path: ""
