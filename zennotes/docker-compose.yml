@@ -5,7 +5,10 @@ services:
     environment:
       APP_HOST: zennotes_web_1
       APP_PORT: 7878
-      PROXY_AUTH_WHITELIST: "/api/*"
+      # ZenNotes' own clients sign in to /api with the app password. /mcp checks
+      # its own token once MCP is turned on in the app settings, and MCP clients
+      # need ZenNotes' own 404 from /.well-known to fall back to that token.
+      PROXY_AUTH_WHITELIST: "/api/*,/mcp,/.well-known/*"
 
   web:
     image: adibhanna/zennotes:2.97.0@sha256:a665171b4aeefacb74e2af1b95ffc8f084024d721ea3351aa8a61b07a5108b7a
@@ -32,6 +35,8 @@ services:
       ZENNOTES_ALLOW_INSECURE_NOAUTH: "0"
       ZENNOTES_PERSIST_SESSIONS: "1"
       ZENNOTES_TRUSTED_PROXIES: "10.21.0.1/32"
+      # Only read once MCP is turned on in the app settings.
+      ZENNOTES_MCP_ACCESS: "read"
 
     volumes:
       - ${APP_DATA_DIR}/data/vault:/workspace

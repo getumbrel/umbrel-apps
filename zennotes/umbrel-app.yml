@@ -1,9 +1,41 @@
 manifestVersion: 1
 id: zennotes
+storage:
+  dataRoot: data
+environment:
+  - name: ZENNOTES_VAULT_PATH
+    services:
+      - web
+    note: >-
+      The folder ZenNotes uses as its vault, which MCP needs fixed. Enter /workspace, or the folder inside it that you chose as your vault. While this is set, you can't switch vaults in ZenNotes.
+  - name: ZENNOTES_MCP_TOKEN
+    services:
+      - web
+    note: >-
+      The Bearer token your AI assistant sends. Use 32 or more characters that differ from the app password, for example from openssl rand -hex 32.
+  - name: ZENNOTES_MCP_ACCESS
+    services:
+      - web
+    default: "read"
+    options:
+      - "read"
+      - "comment"
+      - "write"
+    note: >-
+      What the assistant may do with your notes.
+  - name: ZENNOTES_MCP_ENABLED
+    services:
+      - web
+    default: "0"
+    options:
+      - "0"
+      - "1"
+    note: >-
+      Set to 1 to let AI assistants reach your notes over MCP at /mcp on this app's address. Fill in ZENNOTES_VAULT_PATH and ZENNOTES_MCP_TOKEN first: ZenNotes won't start with this on and either of them empty.
 name: ZenNotes
 tagline: A keyboard-first Markdown workspace for notes
 category: files
-version: "2.97.0"
+version: "2.97.0-patch.1"
 port: 7879
 description: >-
   📝 ZenNotes is a powerful note-taking application for creating, editing, and organizing Markdown notes. It helps users build structured knowledge collections, connect related ideas, and quickly find information through full-text search.
@@ -21,7 +53,7 @@ description: >-
   An integrated preview renders formatted text, tables, task lists, formulas, and diagrams directly within the application. Existing Markdown collections and Obsidian vaults can also be used, preserving current folder structures, Wikilinks, and connected notes.
 
 
-  ZenNotes also includes a command-line tool for searching, opening, creating, and processing notes. Its integrated MCP server allows compatible AI assistants to search, summarize, connect, and help edit information stored within the note collection.
+  ZenNotes also includes an MCP server that allows compatible AI assistants to search, summarize, connect, and help edit information stored within the note collection. It is off by default: to turn it on, right-click ZenNotes on your home screen and open Settings > Advanced > Environment variables.
 developer: ZenNotes
 website: https://zennotes.org/
 submitter: dennysubke
@@ -34,7 +66,8 @@ gallery:
   - 3.webp
   - 4.webp
   - 5.webp
-releaseNotes: ""
+releaseNotes: >-
+  ZenNotes now works with the Storage settings in umbrelOS 2.0, so you can choose which drive keeps its data. This update also adds optional settings for turning on ZenNotes' MCP server for AI assistants.
 dependencies: []
 path: ""
 deterministicPassword: true

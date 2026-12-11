@@ -5,6 +5,8 @@ services:
     environment:
       APP_HOST: tududi_web_1
       APP_PORT: 3002
+      # Tududi's public note links have to open for people without an Umbrel
+      # account, and Tududi has its own login.
       PROXY_AUTH_ADD: "false"
 
   web:
@@ -26,7 +28,7 @@ services:
       - ${APP_DATA_DIR}/data/backups:/app/backups
 
   db:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16.16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
     restart: on-failure
     environment:
       POSTGRES_DB: tududi

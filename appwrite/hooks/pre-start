@@ -6,9 +6,13 @@ DATA_ROOT="${APP_DATA_ROOT:-${APP_DIR}/data}"
 UMBREL_ROOT="${UMBREL_ROOT:-${APP_DIR}/../..}"
 MIGRATION_DONE="${DATA_ROOT}/config/.umbrel-migrated-2.8.0"
 
-# Fresh installs initialize the current schema themselves. Existing PostgreSQL
-# installs must migrate before the API and queue workers see the new schema.
-if [[ -f "${MIGRATION_DONE}" ]] || ! compgen -G "${DATA_ROOT}/postgresql/*/docker/PG_VERSION" >/dev/null; then
+[[ -f "${MIGRATION_DONE}" ]] && exit 0
+
+# Fresh installs initialize the current schema themselves, so they have nothing
+# to migrate. Existing PostgreSQL installs must migrate before the API and queue
+# workers see the new schema.
+if ! compgen -G "${DATA_ROOT}/postgresql/*/docker/PG_VERSION" >/dev/null; then
+  touch "${MIGRATION_DONE}"
   exit 0
 fi
 
