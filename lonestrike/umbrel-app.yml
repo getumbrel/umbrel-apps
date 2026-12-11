@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: LoneStrike
-version: "3.8.5"
+version: "3.8.6"
 tagline: Zero-fee solo Bitcoin mining pool with a real-time dashboard
 description: >-
   LoneStrike is a solo Bitcoin mining pool that runs on your Umbrel. It uses the ckpool-solo engine with your own Bitcoin node, so if one of your miners finds a block, the whole reward goes to your address. There are no pool fees and no middleman.
@@ -28,34 +28,19 @@ description: >-
 
   **Network connections:** LoneStrike fetches fees, recent blocks and prices from mempool.space. On Umbrel, the Pulse community map and the developer's alias registry start turned off. You can turn them on under Settings > Privacy, which connects to public nostr relays (optionally through Tor) and lets you share your hashrate, worker count, miner models and benchmarks, the height of any block you find, and optionally a rough location, under a random identity. Private Mode stops all of these connections.
 releaseNotes: >-
-  This update adds Stratum V2 and makes LoneStrike far lighter on memory and
-  disk. Your ports, settings, miners and data carry over unchanged.
+  This update fixes the Stratum card's port lights and copy buttons, and
+  improves Pulse. Your ports, settings, miners and data carry over unchanged.
 
 
-  Stratum V2: port 32227 takes encrypted Stratum V2 connections, so miners with
-  SV2 firmware can connect straight to LoneStrike. The setup wizard and the
-  Stratum card show the host, port and pool key with copy buttons, and SV2
-  miners get an SV2 tag in the crew list.
+  - The port buttons on the Stratum card show a green dot when a port is working. Before, every port showed a red ✕, even when it worked.
 
+  - The Stratum card shows the whole SV2 pool key instead of cutting it off. A key copied by hand from the shortened one came out incomplete.
 
-  Less memory and disk: the mining engine never deleted its share files, so
-  after a few months they filled gigabytes of disk and memory that umbrelOS
-  counts against the app. An hourly cleanup now removes template files after
-  an hour (about 1 GB a day on a mainnet node) and share logs after 7 days, and
-  keeps the engine log under 50 MB. Hashrate history is not touched.
+  - COPY buttons work over plain http, which is how most people open Umbrel apps, and say COPIED only when the copy worked. Otherwise the text opens in a box so you can copy it yourself.
 
+  - If you've turned on Pulse (Settings > Privacy): your pool now sits in the gold spot of the live mesh, with your miners around it. It used to go to whichever pool had the most hashrate.
 
-  Also in this release:
-
-  - New block templates every 30 seconds instead of 20, ckpool's own default.
-
-  - A miner's shares/min shows the shares it really sends at its current difficulty.
-
-  - SV2 miners that apply a new difficulty to the job they are already mining (NerdQAxe among them) no longer get false "Above target" rejects.
-
-  - A dashboard that goes to sleep is disconnected within a minute instead of 15 to 30.
-
-  - The price estimate is kept across restarts.
+  - If you've turned on Pulse: a pool that has just restarted no longer shows up with 0 miners for a few minutes.
 developer: danhaus93-ops
 website: https://github.com/danhaus93-ops/solostrike-umbrel
 dependencies:
