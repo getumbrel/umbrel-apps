@@ -1,0 +1,12 @@
+# Public port 80 reaches this listener. The Umbrel dashboard uses the private
+# HTTP listener behind Umbrel HTTPS. Mailbox logins use the public TLS listener.
+server {
+    listen 8085;
+    server_name _;
+    location ^~ /.well-known/acme-challenge/ {
+        root /web;
+        default_type text/plain;
+        try_files ${APP_MAILCOW_DOLLAR}uri =404;
+    }
+    location / { return 308 https://${APP_MAILCOW_DOLLAR}host${APP_MAILCOW_DOLLAR}request_uri; }
+}
