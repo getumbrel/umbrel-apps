@@ -1,0 +1,28 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: iris-drive_web_1
+      APP_PORT: 38190
+
+  web:
+    image: ghcr.io/mmalmi/iris-drive-umbrel:v0.1.53@sha256:59f0e4bbfd3c31a0b8e5bee87a706ee85fefefe71400bb1ef985b6b61d248c69
+    restart: on-failure
+    stop_grace_period: 1m
+    command:
+      - --listen
+      - 0.0.0.0:38190
+      - --behind-trusted-proxy
+      - --data-dir
+      - /data/config/iris-drive
+    environment:
+      HOME: /data/home
+      XDG_CONFIG_HOME: /data/config
+      IRIS_DRIVE_CONFIG_DIR: /data/config/iris-drive
+      IDRIVE_CLI_PATH: /usr/local/bin/idrive
+      IDRIVE_WEB_STATIC_DIR: /usr/share/iris-drive/web
+      IDRIVE_DEFAULT_DEVICE_LABEL: Umbrel
+      RUST_LOG: info
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
