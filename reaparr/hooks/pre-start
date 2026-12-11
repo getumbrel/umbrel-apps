@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# umbrelOS 2 rewrites the legacy Compose mount to Home/Downloads.
+downloads="${UMBREL_ROOT}/data/storage/downloads"
+if [[ -d "${UMBREL_ROOT}/home/Downloads" ]]; then
+  downloads="${UMBREL_ROOT}/home/Downloads"
+fi
+
+prepare_directory() {
+  local path="$1"
+  if [[ -L "${path}" ]]; then
+    printf 'Reaparr: refusing to prepare symlink %s\n' "${path}" >&2
+    return 1
+  fi
+  mkdir -p -- "${path}"
+  if [[ "$(stat -c '%u:%g' -- "${path}")" != '1000:1000' ]]; then
+    chown -h 1000:1000 -- "${path}"
+  fi
+}
+
+prepare_directory "${downloads}/reaparr"
+prepare_directory "${downloads}/reaparr/incomplete"
+prepare_directory "${downloads}/reaparr/movies"
+prepare_directory "${downloads}/reaparr/tv"
+prepare_directory "${downloads}/reaparr/music"
+prepare_directory "${downloads}/reaparr/photos"
+prepare_directory "${downloads}/reaparr/other-videos"
