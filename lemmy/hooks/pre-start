@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+umask 077
+root="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+runtime="${APP_DATA_DIR}/runtime"
+for path in "$root/instance" "$root/media" "$root/postgres" "$runtime" "$runtime/config" "$runtime/launch"; do
+  [ ! -L "$path" ] || exit 1
+done
+install -d -o 1000 -g 1000 -m 0700 "$root/instance" "$runtime/config"
+install -d -o 1000 -g 1000 -m 0755 "$runtime/launch"
+install -d -o 991 -g 991 -m 0700 "$root/media"
+mkdir -p "$root/postgres"
+rm -f -- "$runtime/config/config.json" "$runtime/config/bootstrap.json" "$runtime/config/local-only" "$runtime/launch/index.html"
+
+: "${APP_LEMMY_ADMIN_PASSWORD:?Missing initial admin password}"
+manifest="${APP_DATA_DIR}/umbrel-app.yml"
+tmp=$(mktemp "${manifest}.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+yq '.defaultPassword = strenv(APP_LEMMY_ADMIN_PASSWORD)' "$manifest" > "$tmp"
+chown --reference="$manifest" "$tmp"
+mv -f -- "$tmp" "$manifest"
