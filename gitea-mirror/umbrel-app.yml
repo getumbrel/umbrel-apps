@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.74.0"
+version: "3.75.0"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,11 +44,10 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  - Mirror issues and pull requests from Gitea, Forgejo, and Codeberg. Add `read:issue` to your source token and save it in Configuration to mirror issues, labels, and milestones.
-  - Private and archived repository import switches now work. Both start enabled after the upgrade to preserve previous behavior. Review Repository Selection before the next import and turn off Private repositories if you want to exclude them.
-  - Configuration changes now survive restarts. Set environment variables apply once on the first startup after upgrading and again when their values change.
+  - Mirror GitLab issues and merge requests, including comments, labels, milestones, and uploaded files. Give your source token `read_api` access to include comments, labels, and milestones, even for public projects. Confidential issues and internal notes are not copied.
+  - Forgejo pull requests from deleted forks now retain their changed files instead of being retried on every sync.
 
-  Back up your destination instance and `data/gitea-mirror.db` before updating. The database runs three migrations on startup.
+  Back up your destination instance and `data/gitea-mirror.db` before updating. If upgrading from before 3.73.0, review Repository Selection: private and archived repository imports start enabled. Turn them off if you want to exclude those repositories.
 
   If upgrading from before 3.66.0, rescan repositories before renaming or transferring them so their source IDs are recorded. Check the source before syncing if a repository's old name is reused. If a source becomes private, make its mirror private before adding sensitive content. Visibility checks can reuse a cached result for up to an hour.
 
@@ -58,5 +57,5 @@ releaseNotes: |-
 
   If you use a private CA, reissue any CA certificate that lacks the CA:TRUE constraint and use a supported certificate file extension.
 
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/compare/v3.72.0...v3.74.0)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.75.0)
 path: ""
