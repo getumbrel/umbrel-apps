@@ -3,7 +3,7 @@ id: komodo
 name: Komodo
 tagline: A tool to build and deploy software
 category: developer
-version: "2.3.4"
+version: "2.4.0"
 port: 9120
 description: >-
   🦎 Komodo is an open-source platform focused on streamlining and automating the management of servers, application builds, deployments, and containerized environments. It offers a unified interface that enables users to monitor critical system metrics such as CPU load, memory consumption, and disk usage across multiple servers, providing comprehensive operational visibility. A key feature of Komodo is its ability to manage Docker containers and Docker Compose applications, delivering real-time insights into their status, logs, and uptime. This detailed container management simplifies troubleshooting and operational oversight, making it easier for teams to maintain and optimize their deployments.
@@ -25,11 +25,17 @@ gallery:
   - 3.webp
   - 4.webp
   - 5.webp
-releaseNotes: >-
-  This security update removes the emSign ECC Root CA - G3 certificate from Komodo's trusted TLS roots following the compromise of eMudhra intermediate certificate keys.
+releaseNotes: |-
+  ⚠️ Back up your Komodo database before upgrading. This update encrypts existing secrets and update history; downgrading requires restoring a pre-upgrade database backup and converting connection keys as described in the upstream release notes. Back up the encryption key stored in your app data at data/keys/encryption.key, too: losing it makes encrypted data unreadable.
 
+  You will need to log in again after updating. Update any remote Periphery agents as well; legacy passkey authentication has been removed.
 
-  Full release notes can be found at https://github.com/moghtech/komodo/releases/tag/v2.3.4
+  - Encrypts stored secrets and strengthens Core-to-Periphery connection security.
+  - Adds login-provider management, OIDC group mapping, and signing keys.
+  - Shows unhealthy containers clearly and lets you cancel running deployments.
+  - Improves deployment reliability, secret redaction, and access checks.
+
+  Full release notes can be found at https://docs.mogh.tech/komodo/docs/releases/v2.4.0
 dependencies: []
 path: ""
 defaultUsername: ""

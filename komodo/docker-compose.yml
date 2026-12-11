@@ -53,7 +53,7 @@ services:
       FERRETDB_POSTGRESQL_URL: postgres://admin:admin@komodo_postgres_1:5432/postgres
 
   core:
-    image: ghcr.io/moghtech/komodo-core:2.3.4@sha256:bc2f9ae27030091a3468c641f50530cac79edccf993aa37049cd10f626dde0e7
+    image: ghcr.io/moghtech/komodo-core:2.4.0@sha256:696ccc8a657c7ebb1020ef3adfd4c02e360f11bd9f58867b01adc36c6bd871aa
     user: "1000:1000"
     init: true
     labels:
@@ -75,7 +75,7 @@ services:
       - ${APP_DATA_DIR}/data/keys:/config/keys
       
   periphery:
-    image: ghcr.io/moghtech/komodo-periphery:2.3.4@sha256:71da0378b22d541b9b84390ffdb69863a8eeb5b16bbd9d457eb26a37a1be022e
+    image: ghcr.io/moghtech/komodo-periphery:2.4.0@sha256:f7bc1821f469c3e689411467685d210a785e6a76cc51337113dbced26a5ddef3
     labels:
       komodo.skip:
     restart: on-failure
@@ -84,6 +84,7 @@ services:
       KOMODO_PASSKEY: ${APP_PASSWORD}
       TZ: Europe/Berlin
       PERIPHERY_ROOT_DIRECTORY: /etc/komodo
+      PERIPHERY_PRIVATE_KEY: file:/etc/komodo/keys/periphery.key
       PERIPHERY_PASSKEYS: ${APP_PASSWORD}
       PERIPHERY_DISABLE_TERMINALS: "false"
       PERIPHERY_SSL_ENABLED: "true"
