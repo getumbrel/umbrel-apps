@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: developer
 name: Forgejo
-version: "17.0.2"
+version: "17.0.3"
 tagline: A self-hosted lightweight software forge
 description: >-
   Forgejo is a self-hosted lightweight software forge, designed to be a fully self-hosted, privacy-respecting alternative to GitHub, GitLab, and Bitbucket. It is a fork of Gitea with additional features and community-driven enhancements. Forgejo is written in Go and can run on low-resource hardware like a Raspberry Pi. 
@@ -49,28 +49,17 @@ gallery:
   - 1.webp
   - 2.webp
   - 3.webp
-releaseNotes: >-
-  ⚠️ If you're updating from a pre-17 version, back up your instance first. Absolute links in repository documents now resolve relative to the repository root; use ./ for links relative to the document's directory. Custom duration settings must include valid units, such as 30s or 5m.
-
+releaseNotes: |-
+  ⚠️ SSH connections using legacy ssh-dss keys are no longer supported. Replace these keys before upgrading. If you manually enabled reverse proxy authentication, configure REVERSE_PROXY_TRUSTED_PROXIES with your authenticating proxy's IP address or CIDR; invalid entries now prevent startup.
 
   This security update includes:
+  - Stronger privacy protections for pull requests and repository-scoped access tokens
+  - Fixes for release artifact permissions, repository exports, and protected branch renaming
+  - More reliable Markdown image previews, wiki search links, and replies to pull request review comments
+  - A fix preventing commits in forks from closing or reopening upstream issues
 
-  - Stronger SSH key matching, email verification, repository file access checks, and scoped-token protections for activity feeds
+  If you're updating from a pre-17 version, back up your instance first. Absolute links in repository documents now resolve relative to the repository root; use ./ for links relative to the document's directory. Custom duration settings must include valid units, such as 30s or 5m. Action run webhook events are deprecated; review your receivers before manually switching existing webhooks to workflow run events.
 
-  - More accurate commit parsing and diffs for renamed or copied files
-
-  - Fixes for pull request workflows accessing secrets and concurrent container image uploads
-
-
-  For users updating from pre-17, action run webhook events are deprecated. Review your receivers before manually switching existing webhooks to workflow run events.
-
-
-  If you're updating from a pre-16.0 version, existing repositories remain compatible, and admins can optionally follow Forgejo's upgrade guide to clean up old per-repository hook/example files after making a backup.
-
-
-  If you manually enabled Forgejo reverse proxy authentication on your Umbrel, review Forgejo's trusted-proxy configuration guidance before upgrading.
-
-
-  Full release notes are available at https://codeberg.org/forgejo/forgejo/releases/tag/v17.0.2
+  Full release notes are available at https://codeberg.org/forgejo/forgejo/releases/tag/v17.0.3
 submitter: John Wilddip
 submission: https://github.com/getumbrel/umbrel-apps/pull/2221
