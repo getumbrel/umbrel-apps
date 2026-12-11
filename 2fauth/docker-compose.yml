@@ -1,0 +1,34 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: 2fauth_server_1
+      APP_PORT: 8000
+      # The official 2FAuth browser extension calls the REST API with a personal
+      # access token and cannot send Umbrel's login cookie. Every /api/v1 route
+      # except a deprecated stub requires 2FAuth's own API authentication.
+      PROXY_AUTH_WHITELIST: "/api/v1/*"
+
+  server:
+    image: 2fauth/2fauth:9.1.0@sha256:7560d3d5e7a35c2d1b7751b52ee7d10df8e53961cd5f6a1f72e2fdf41eeb57a2
+    restart: on-failure
+    volumes:
+      - ${APP_DATA_DIR}/data/app:/2fauth
+    environment:
+      APP_NAME: 2FAuth
+      APP_ENV: production
+      APP_DEBUG: "false"
+      # 2FAuth uses the first 32 characters of a non-base64 key (trimAppKey).
+      APP_KEY: ${APP_SEED}
+      APP_TIMEZONE: UTC
+      # Used for the content security policy and as the WebAuthn origin.
+      APP_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      TRUSTED_PROXIES: ${NETWORK_IP}/16
+      LOG_CHANNEL: daily
+      LOG_LEVEL: notice
+      CACHE_DRIVER: file
+      SESSION_DRIVER: file
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /srv/database/database.sqlite
+      MAIL_MAILER: log
