@@ -8,7 +8,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   nbxplorer:
-    image: nicolasdorier/nbxplorer:2.6.21@sha256:117b061886f7b1f0a9ebdb0792c0195c77abda855b76dd51b0481bb4cae3fdc3
+    image: nicolasdorier/nbxplorer:2.6.25@sha256:54e7f4479c55d4bec836c8269ce8a6c075130d7c41807bd3fb8c0bf8772b89fd
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m
@@ -29,7 +29,7 @@ services:
       NBXPLORER_BTCHASTXINDEX: 1
 
   web:
-    image: btcpayserver/btcpayserver:2.4.7@sha256:313b6178d8566784b8ec1811b80836df9157b9ee821098785bb0853ed1ef9df0
+    image: btcpayserver/btcpayserver:2.5.0@sha256:2b3ab8425e5ad5eb3d7957903180318debd31ef05a403e801f416cb540c2ec8a
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m
@@ -43,6 +43,10 @@ services:
       HOME: "/data"
       BTCPAY_DATADIR: "/data"
       BTCPAY_PLUGINDIR: "/data/plugins"
+      # BTCPay Server 2.5.0 ignores allowinsecure and verifies the Lightning node's
+      # self-signed certificate, so it has to be trusted. This replaces only the CA
+      # bundle file: public CAs are still loaded from /etc/ssl/certs.
+      SSL_CERT_FILE: "/lnd/tls.cert"
       BTCPAY_DOCKERDEPLOYMENT: "false"
       BTCPAY_POSTGRES: "User ID=postgres;Host=btcpay-server_postgres_1;Port=5432;Database=btcpayserver$APP_BITCOIN_NETWORK"
       BTCPAY_NETWORK: "$APP_BITCOIN_NETWORK"
