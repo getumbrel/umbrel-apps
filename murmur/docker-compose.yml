@@ -10,7 +10,7 @@ services:
       PROXY_AUTH_WHITELIST: "/manifest.webmanifest,/favicon.svg,/icon.svg,/icon-192.png,/icon-512.png,/icon-maskable-512.png,/apple-touch-icon.png"
 
   web:
-    image: ghcr.io/getumbrel/murmur:v0.19.0@sha256:a42cc8e6abb347e18785ee0328d23fd22ebf9ae3b05252c8a21ce3d1418a7188
+    image: ghcr.io/getumbrel/murmur:v0.20.0@sha256:f6e5541b2636f25c7cd6d746041ea0c85aecb45a5ea31cca27d89d4531e9ecf5
     user: "1000:1000"
     init: true
     restart: on-failure
@@ -22,8 +22,13 @@ services:
       MURMUR_BUILTIN_HERMES_USERNAME: "murmur"
       MURMUR_BUILTIN_HERMES_PASSWORD: ${APP_MURMUR_HERMES_PASSWORD}
       # The Hermes Agent app, if it's installed: offered on first run instead,
-      # with the agents and chats already in it.
-      MURMUR_FIND_HERMES: "Hermes Agent=http://hermes-agent_web_1:18789"
+      # with the agents and chats already in it. At its Webapp, or at its
+      # dashboard while it's an older version without one.
+      MURMUR_FIND_HERMES: "Hermes Agent=http://hermes-agent_web_1:9120,Hermes Agent=http://hermes-agent_web_1:18789"
+      # The key the Hermes Agent app's Webapp lets Murmur in with (exports.sh).
+      # Murmur sends it to that one address only.
+      MURMUR_HERMES_KEY_URL: "http://hermes-agent_web_1:9120"
+      MURMUR_HERMES_KEY: ${APP_HERMES_AGENT_WEBAPP_KEY}
       # Umbrel's login sits in front of Murmur, so it answers to whatever name
       # or address the Umbrel is reached by (umbrel.local, an IP, a custom domain).
       MURMUR_ALLOWED_HOSTS: "*"
@@ -32,7 +37,7 @@ services:
   # gated by a username and password only Murmur knows. Its data (and the API
   # keys in its .env) has its own folder, which Murmur's container can't see.
   hermes:
-    image: ghcr.io/getumbrel/hermes-agent-umbrel:v1.0.0-2@sha256:f0c2fd00e2440f20f5e27ad80b8085cf6de01a28b197f2b09da99ce72f12f88f
+    image: ghcr.io/getumbrel/hermes-agent-umbrel:v1.0.0-3@sha256:f2f8d6e75d8c5bd850361af6086ffade784ef8463b41b8b5abe9422a1ec8fd0c
     restart: on-failure
     stop_grace_period: 1m
     volumes:
