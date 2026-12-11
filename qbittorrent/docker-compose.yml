@@ -14,7 +14,13 @@ services:
       - PUID=1000
       - PGID=1000
       # - UMASK=002
+      # Pins qBittorrent's listening port to the peer port published below
+      - QBT_TORRENTING_PORT=53187
     volumes:
       - ${APP_DATA_DIR}/data/config:/config
       - ${UMBREL_ROOT}/data/storage/downloads:/downloads
+    ports:
+      # Incoming peer connections
+      - 53187:53187
+      - 53187:53187/udp
     restart: on-failure
