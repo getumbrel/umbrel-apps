@@ -1,0 +1,36 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: txstreet_web_1
+      APP_PORT: 8080
+
+  web:
+    image: node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
+    user: "1000:1000"
+    restart: on-failure
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["node", "/app/server.mjs"]
+    environment:
+      BITCOIN_HOST: ${APP_BITCOIN_NODE_IP:?Bitcoin Node is required}
+      BITCOIN_RPC_PORT: ${APP_BITCOIN_RPC_PORT:?Missing Bitcoin RPC port}
+      BITCOIN_RPC_USER: ${APP_BITCOIN_RPC_USER:?Missing Bitcoin RPC user}
+      BITCOIN_RPC_PASS: ${APP_BITCOIN_RPC_PASS:?Missing Bitcoin RPC password}
+      BITCOIN_ZMQ_SEQUENCE_PORT: ${APP_BITCOIN_ZMQ_SEQUENCE_PORT:-0}
+    volumes:
+      - ${APP_DATA_DIR}/assets:/app/assets:ro
+      - ${APP_DATA_DIR}/server.mjs:/app/server.mjs:ro
+      - ${APP_DATA_DIR}/core.mjs:/app/core.mjs:ro
+      - ${APP_DATA_DIR}/sequence.mjs:/app/sequence.mjs:ro
+      - ${APP_DATA_DIR}/street.mjs:/app/street.mjs:ro
+      - ${APP_DATA_DIR}/app.mjs:/app/app.mjs:ro
+      - ${APP_DATA_DIR}/styles.css:/app/styles.css:ro
+      - ${APP_DATA_DIR}/index.html:/app/index.html:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
