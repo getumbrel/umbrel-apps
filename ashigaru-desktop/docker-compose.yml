@@ -1,0 +1,15 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: ashigaru-desktop_web_1
+      APP_PORT: 3000
+
+  web:
+    image: ghcr.io/linkinparkrulz/ashigaru-desktop:1.5.1-0@sha256:cc2dd3743ec4971bc5581992a97a45ee012e431815de53ef4db15eff1c2119a5
+    restart: on-failure
+    # The default 64 MB of shared memory stalls the desktop stream
+    shm_size: "1gb"
+    environment:
+      PASSWORD: ${APP_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
