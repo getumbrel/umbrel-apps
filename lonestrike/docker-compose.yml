@@ -110,12 +110,14 @@ services:
 
   # ckpool built from upstream commit c6650dd (v1.2.0-216) by
   # github.com/danhaus93-ops/lonestrike-ckpool, for any x86-64 or ARM64 CPU,
-  # with LoneStrike's Stratum V2 patches (r5): SV2 shares reach the share log
-  # like V1 shares, and an SV2 share is held to the easier of its job's
-  # target and the channel's current one (and the one before it for jobs sent
-  # before the last change), as ckpool already does for V1 shares.
+  # with LoneStrike's Stratum V2 patches (r6): SV2 shares reach the share log
+  # like V1 shares; an SV2 share is held to the easier of its job's target and
+  # the channel's current one (and the one before it for jobs sent before the
+  # last change), as ckpool already does for V1 shares; and each accepted SV2
+  # share is confirmed as soon as it is accepted, so miners show their real
+  # response time.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r5@sha256:3ed0fc09f5a23444482c6b4e64e9225c75375f7191dc4600f20ac3a405cac324
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r6@sha256:1b5d99c9ad80f697f21fcfd89e4222481c02fbcddc55eaf473732be7c3c9de0c
     user: "1000:1000"
     depends_on:
       init-permissions:
@@ -185,7 +187,7 @@ services:
         done
 
   stunnel:
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.8.6@sha256:d4ffe3dd6794ef09f96b941f5bdc6fe000b881928c49b15b3f5e3f7ee2d5bca5
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.8.9@sha256:48ca8445a38076d51371b167d785cfbc069bf5fe82619640f799baf854696f65
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -200,7 +202,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.8.6@sha256:50de8905f74fc1a419acf59e933ef10d7b06cc8e975839924c7ebc8462fbead0
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.8.9@sha256:a4387dcf8f7439ee953b00589cb863aa7bef3506f24971ab08f7da4d2701327d
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -245,7 +247,7 @@ services:
       - STRATUM_PORT_SV2=32227
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.8.6@sha256:42a138bc44dfb13cfb75011dae7f6fc7db10919c71bdab00f33098cfdd675953
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.8.9@sha256:fe0f8a790b7be1dc3adfa2475c78cef3220460f314b2f93745ae0e46e050bfa2
     restart: on-failure
     security_opt:
       - no-new-privileges:true
