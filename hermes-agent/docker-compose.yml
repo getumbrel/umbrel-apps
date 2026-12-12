@@ -9,7 +9,7 @@ services:
 
   # Hermes's Webapp and messaging gateway, supervised by upstream s6.
   web:
-    image: ghcr.io/getumbrel/hermes-agent-umbrel:v1.0.0-3@sha256:f2f8d6e75d8c5bd850361af6086ffade784ef8463b41b8b5abe9422a1ec8fd0c
+    image: ghcr.io/getumbrel/hermes-agent-umbrel:v1.0.2-1@sha256:d07bbc352fcd2e1d3909c36300087065c585100be8254cafbf91e107ba5d9f05
     restart: on-failure
     stop_grace_period: 1m
     volumes:
@@ -22,12 +22,5 @@ services:
       HERMES_UMBREL_SIGNIN: "1"
       # The key Murmur reaches the Webapp's API with (exports.sh; Murmur's package derives the same).
       HERMES_DASHBOARD_SESSION_TOKEN: ${APP_HERMES_AGENT_WEBAPP_KEY}
-      # Hermes's old dashboard, only for Murmur 0.19 and older, which reach Hermes Agent at
-      # hermes-agent_web_1:18789. On the app network only: not published, not behind app_proxy.
-      # Murmur 0.20.0 and newer don't use it: remove these three lines once Murmur 0.20.0 has
-      # been out for two Hermes Agent releases.
-      HERMES_DASHBOARD: "1"
-      HERMES_DASHBOARD_PORT: "18789"
-      HERMES_UMBREL_APP_PROXY_AUTH: "1"
       HERMES_GATEWAY_BOOTSTRAP_STATE: "running"
     command: ["gateway", "run"]
