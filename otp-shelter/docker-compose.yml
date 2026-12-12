@@ -1,0 +1,16 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: otp-shelter_app_1
+      APP_PORT: 3713
+
+  app:
+    image: ghcr.io/egzola/otp-shelter:1.0.1@sha256:c8a8e0a65fdb0dbbcccedba6f7f421a86c88d64add0b6e767d8a68db02710359
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      PORT: 3713
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
