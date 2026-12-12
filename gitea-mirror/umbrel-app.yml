@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.78.0"
+version: "3.78.1"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,12 +44,13 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  - Mirror container images from GitLab and reuse layers already on your destination. GitLab images start copying on the next sync when container-image mirroring is enabled.
-  - Choose which images to copy per repository. The optional Remove old tags setting deletes previously mirrored tags excluded by your current rules.
-  - Preserve Structure can put your own repositories in an organization named after your source account. Use Review and move to relocate existing mirrors.
-  - Sync waits for newly mirrored Git tags before copying their releases and reports repositories already being processed as skipped.
+  - Retry and sync find existing mirrors where they were originally created after a mirroring strategy change. New organizations are created only when a new mirror needs one. Use Review and move to relocate existing mirrors.
+  - Clearing activity history preserves running jobs so a sync can continue and resume after a restart.
+  - GitLab projects without an accessible container registry no longer trigger a misleading token-scope warning or repeated scheduled image checks.
 
-  Back up your destination instance and `data/gitea-mirror.db` before updating. Review release and image retention settings before syncing with cleanup enabled.
+  Back up your destination instance and `data/gitea-mirror.db` before updating. Review release and image retention settings before syncing with cleanup enabled. The optional Remove old tags setting deletes mirrored tags excluded by your current rules.
+
+  If upgrading from before 3.78.0, GitLab images start copying on the next sync when container-image mirroring is enabled.
 
   If upgrading from before 3.77.0, scheduled syncs now run at most once an hour. If upgrading from before 3.73.0, review Repository Selection before importing because private and archived imports start enabled.
 
@@ -59,5 +60,5 @@ releaseNotes: |-
 
   If you use a private CA, reissue any CA certificate that lacks the CA:TRUE constraint and use a supported certificate file extension.
 
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.78.0)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.78.1)
 path: ""
