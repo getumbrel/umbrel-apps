@@ -1,0 +1,103 @@
+x-desktop: &desktop ghcr.io/linuxserver/baseimage-selkies:debiantrixie-68cf5ce6-ls156@sha256:eb20152fcf002a3dcbe1af86277b42af9c03d6fad31d03666dac63ec793b4103
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: simplex-chat_chat_1
+      APP_PORT: 3000
+
+  # Only this one-shot service can write the client installation. It has no profile access.
+  setup:
+    image: *desktop
+    user: "1000:1000"
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        version=7.1.7
+        case "$$(dpkg --print-architecture)" in
+          amd64) arch=x86_64; sha=0ad9e5a8240c0317dc8751bca1eae41ebcae37bfbfe002f691bb1bdab60082f1 ;;
+          arm64) arch=aarch64; sha=826c18eb972149841eb6b210f76e08c0d02134803d445eb46828166c4c937a76 ;;
+          *) echo "Unsupported SimpleX Chat architecture" >&2; exit 1 ;;
+        esac
+
+        cd /runtime
+        if [ -x client/bin/simplex ] && [ "$$(cat client/.release 2>/dev/null)" = "$$sha" ]; then
+          echo "Using cached SimpleX Chat $$version ($$arch)"
+          exit 0
+        fi
+
+        # Stage on the same filesystem. A failed transfer must leave the previous version intact.
+        rm -rf .installing
+        mkdir .installing
+        trap 'rm -rf .installing' EXIT
+        echo "Installing SimpleX Chat $$version ($$arch)"
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+          --retry 4 --retry-delay 4 --connect-timeout 20 --max-time 600 \
+          "https://github.com/simplex-chat/simplex-chat/releases/download/v$$version/simplex-desktop-ubuntu-24_04-$$arch.deb" \
+          -o .installing/simplex.deb
+        printf '%s  %s\n' "$$sha" .installing/simplex.deb | sha256sum -c -
+        dpkg-deb -x .installing/simplex.deb .installing/root
+        next=.installing/root/opt/simplex
+        test -x "$$next/bin/simplex"
+        printf '%s\n' "$$sha" > "$$next/.release"
+        if [ -d client ]; then mv client .installing/old; fi
+        if ! mv "$$next" client; then
+          if [ -d .installing/old ]; then mv .installing/old client; fi
+          exit 1
+        fi
+    networks: [desktop]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ${APP_DATA_DIR}/data/runtime:/runtime
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+      - /config:mode=1777,size=1m
+
+  chat:
+    image: *desktop
+    depends_on:
+      setup: {condition: service_completed_successfully}
+    networks: [desktop]
+    restart: on-failure
+    stop_grace_period: 45s
+    shm_size: 1gb
+    security_opt: [no-new-privileges:true]
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: ${TZ:-Etc/UTC}
+      TITLE: SimpleX Chat
+      SELKIES_UI_ICON: /runtime/client/lib/simplex.png
+      SELKIES_WM_DECORATIONS: "false"
+      START_DOCKER: "false"
+      HARDEN_DESKTOP: "true"
+      HARDEN_OPENBOX: "true"
+      RESTART_APP: "true"
+      SKIKO_RENDER_API: SOFTWARE
+      SELKIES_ALLOWED_ORIGINS: https://${APP_SIMPLEX_CHAT_HOST:?Missing LAN host}:${APP_PROXY_PORT:?Missing app port}
+      SELKIES_ENABLE_SHARING: "false|locked"
+      SELKIES_COMMAND_ENABLED: "false"
+      SELKIES_CLIPBOARD_SEAMLESS: "false|locked"
+      SELKIES_MICROPHONE_ENABLED: "false|locked"
+      SELKIES_WEBCAM_ENABLED: "false|locked"
+      SELKIES_GAMEPAD_ENABLED: "false|locked"
+      SELKIES_WM_BUTTONS: none
+    volumes:
+      - ${APP_DATA_DIR}/autostart:/defaults/autostart:ro
+      - ${APP_DATA_DIR}/data/runtime:/runtime:ro
+      - ${APP_DATA_DIR}/data/config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -u 1000 -x simplex >/dev/null && curl -fsS --max-time 4 http://127.0.0.1:3000/ -o /dev/null"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 90s
+
+# Keep the unauthenticated desktop ports off the shared app network.
+networks:
+  desktop: {}
