@@ -5,7 +5,11 @@ services:
     environment:
       APP_HOST: lonestrike_ui_1
       APP_PORT: 8080
-      PROXY_AUTH_WHITELIST: /metrics
+      # /api/device is the device API for gadgets that can't log in to Umbrel
+      # (a StackChan, an ESP32 screen). It answers only with its own read-only
+      # device key (?key=...), which the user makes in Settings > Privacy >
+      # Device API, and is off until then.
+      PROXY_AUTH_WHITELIST: "/metrics,/api/device"
 
   init-permissions:
     image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
@@ -187,7 +191,7 @@ services:
         done
 
   stunnel:
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.8.9@sha256:48ca8445a38076d51371b167d785cfbc069bf5fe82619640f799baf854696f65
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.2@sha256:1d9e2c5ac141b791ba02523d5d45582d575c790131eb25a3f95b36dc88eca9c5
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -202,7 +206,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.8.9@sha256:a4387dcf8f7439ee953b00589cb863aa7bef3506f24971ab08f7da4d2701327d
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.2@sha256:28ad885401163b5b51feeaa458993baf10f7ad6e911cccdf24693f82db3ada80
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -247,7 +251,7 @@ services:
       - STRATUM_PORT_SV2=32227
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.8.9@sha256:fe0f8a790b7be1dc3adfa2475c78cef3220460f314b2f93745ae0e46e050bfa2
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.2@sha256:aba4a9724df98dd59914a962ad07c9d5ee6ac5f427916d9609698041a9980778
     restart: on-failure
     security_opt:
       - no-new-privileges:true
