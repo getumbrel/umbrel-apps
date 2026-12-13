@@ -34,15 +34,13 @@ services:
         mkdir .installing
         trap 'rm -rf .installing' EXIT
         echo "Installing SimpleX Chat $$version ($$arch)"
-        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-          --retry 4 --retry-delay 4 --connect-timeout 20 --max-time 600 \
-          "https://github.com/simplex-chat/simplex-chat/releases/download/v$$version/simplex-desktop-ubuntu-24_04-$$arch.deb" \
-          -o .installing/simplex.deb
-        printf '%s  %s\n' "$$sha" .installing/simplex.deb | sha256sum -c -
+        url="https://github.com/simplex-chat/simplex-chat/releases/download/v$$version/simplex-desktop-ubuntu-24_04-$$arch.deb"
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 4 --retry-delay 4 --connect-timeout 20 --max-time 600 -o .installing/simplex.deb "$$url"
+        echo "$$sha  .installing/simplex.deb" | sha256sum -c -
         dpkg-deb -x .installing/simplex.deb .installing/root
         next=.installing/root/opt/simplex
         test -x "$$next/bin/simplex"
-        printf '%s\n' "$$sha" > "$$next/.release"
+        echo "$$sha" > "$$next/.release"
         if [ -d client ]; then mv client .installing/old; fi
         if ! mv "$$next" client; then
           if [ -d .installing/old ]; then mv .installing/old client; fi
