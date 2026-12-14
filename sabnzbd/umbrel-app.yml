@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: sabnzbd
 category: networking
 name: SABnzbd
-version: "5.1.3"
+version: "5.2.0"
 tagline: The automated Usenet download tool
 description: >-
   SABnzbd makes Usenet as simple and streamlined as possible by automating everything we can. All you have to do is add an .nzb.
@@ -29,17 +29,17 @@ dependencies: []
 repo: https://github.com/sabnzbd/sabnzbd
 support: https://forums.sabnzbd.org/
 port: 9876
-releaseNotes: >-
-  This update fixes two security vulnerabilities: an API dispatch bypass that could allow unauthenticated API access, and a PAR2 symlink bypass that could allow remote code execution when processing untrusted NZBs. Update promptly if untrusted parties can reach your SABnzbd web interface or if SABnzbd processes NZBs from sources you do not fully trust.
+releaseNotes: |-
+  ⚠️ Custom post-processing, pre-queue, and notification scripts must now read SAB_* environment variables instead of command-line arguments. If you use your own reverse proxy, configure its address in xff_trusted_hosts. Download directories can no longer be inside the SABnzbd program directory.
 
+  - Faster downloads with lower memory and CPU usage on supported storage, plus verification during download and in-place repair.
+  - Search your indexers and add downloads directly from SABnzbd.
+  - Security fixes prevent malicious download metadata from writing outside the download folder and block cross-site scripting through script output or server responses.
+  - Improved RSS handling, stalled-download recovery, unpacking, and cleanup of completed downloads.
 
-  It also includes the security fixes from SABnzbd 5.1.1 and 5.1.2 for anyone updating from an older version. If your SABnzbd setup was exposed and you relied on SABnzbd's username and password for network or internet access, rotate sensitive credentials after updating, including the SABnzbd username/password, API key, Usenet server passwords, RSS indexer API keys, and notification credentials.
+  If you are upgrading from before 5.1.3 and your setup was exposed using SABnzbd's own username/password, rotate sensitive credentials after updating, including the SABnzbd login and API key, Usenet server passwords, RSS indexer API keys, and notification credentials.
 
-
-  Other fixes include tighter Compact display mode, clearer Usenet server errors, avoiding a database-is-locked error when re-evaluating stored RSS jobs, and a new tooltip explaining search filters in Queue and History.
-
-
-  Full release notes are available at https://github.com/sabnzbd/sabnzbd/releases/tag/5.1.3
+  Full release notes are available at https://github.com/sabnzbd/sabnzbd/releases/tag/5.2.0
 permissions:
   - STORAGE_DOWNLOADS
   - GPU
