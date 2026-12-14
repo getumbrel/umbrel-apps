@@ -33,6 +33,8 @@ services:
         # Make sure the user shown in umbrelOS can log in, whichever password file is configured
         password_file="$$(sed -n 's|^password_file[[:space:]][[:space:]]*||p' "$$conf" | head -n 1)"
         [ -z "$$password_file" ] || mosquitto_passwd -b "$$password_file" umbrel "$$APP_PASSWORD"
+        # Same access with a short password (the first 16 characters), for devices that cut off long passwords
+        [ -z "$$password_file" ] || mosquitto_passwd -b "$$password_file" umbrel-short "$$(printf '%.16s' "$$APP_PASSWORD")"
         exec mosquitto -c "$$conf"
 
   web:
