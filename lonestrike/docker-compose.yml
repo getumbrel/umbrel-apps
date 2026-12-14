@@ -5,7 +5,11 @@ services:
     environment:
       APP_HOST: lonestrike_ui_1
       APP_PORT: 8080
-      PROXY_AUTH_WHITELIST: /metrics
+      # /api/device is the device API for gadgets that can't log in to Umbrel
+      # (a StackChan, an ESP32 screen). It answers only with its own read-only
+      # device key (?key=...), which the user makes in Settings > Privacy >
+      # Device API, and is off until then.
+      PROXY_AUTH_WHITELIST: "/metrics,/api/device"
 
   init-permissions:
     image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
@@ -110,12 +114,14 @@ services:
 
   # ckpool built from upstream commit c6650dd (v1.2.0-216) by
   # github.com/danhaus93-ops/lonestrike-ckpool, for any x86-64 or ARM64 CPU,
-  # with LoneStrike's Stratum V2 patches (r5): SV2 shares reach the share log
-  # like V1 shares, and an SV2 share is held to the easier of its job's
-  # target and the channel's current one (and the one before it for jobs sent
-  # before the last change), as ckpool already does for V1 shares.
+  # with LoneStrike's Stratum V2 patches (r6): SV2 shares reach the share log
+  # like V1 shares; an SV2 share is held to the easier of its job's target and
+  # the channel's current one (and the one before it for jobs sent before the
+  # last change), as ckpool already does for V1 shares; and each accepted SV2
+  # share is confirmed as soon as it is accepted, so miners show their real
+  # response time.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r5@sha256:3ed0fc09f5a23444482c6b4e64e9225c75375f7191dc4600f20ac3a405cac324
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r6@sha256:1b5d99c9ad80f697f21fcfd89e4222481c02fbcddc55eaf473732be7c3c9de0c
     user: "1000:1000"
     depends_on:
       init-permissions:
@@ -185,7 +191,7 @@ services:
         done
 
   stunnel:
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.8.5@sha256:66ae97b281cc7b521abdb466c729a08a9603113f3664ab65a17b50b801853938
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.3@sha256:b5a1e80ffa429b6194efca1dba3ae7232207391efe3cc98ac918ecd85034b125
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -200,7 +206,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.8.5@sha256:06fa4e9cca78f8245138034b7ec067d6549bc548291a4742e8fbf8f1311bcdb9
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.3@sha256:e68fb4aa57c6346cb4b29be14ded5110d46eec3795178da2e9be773e9818dd38
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -245,7 +251,7 @@ services:
       - STRATUM_PORT_SV2=32227
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.8.5@sha256:1381532cf2d15424ef492f953880ef6eded2256c12b6596311c4ce9de512ea43
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.3@sha256:2137cb1a10604463697f536193fc35ed86b8cf7c1350bdd7c52e8ef8a4439088
     restart: on-failure
     security_opt:
       - no-new-privileges:true
