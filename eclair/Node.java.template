@@ -1,0 +1,328 @@
+// Java 21. Uses ACINQ's own key manager and BIP39 implementation from the verified distribution.
+import com.fasterxml.jackson.databind.*;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import fr.acinq.bitcoin.MnemonicCode;
+import fr.acinq.eclair.Boot;
+import fr.acinq.eclair.NodeParams;
+import fr.acinq.eclair.crypto.keymanager.LocalOnChainKeyManager;
+
+import java.io.*;
+import java.net.*;
+import java.net.http.*;
+import java.nio.channels.*;
+import java.nio.file.*;
+import java.security.*;
+import java.time.*;
+import java.util.*;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.StandardCopyOption.*;
+import static java.nio.file.StandardOpenOption.*;
+
+class Node {
+    static final ObjectMapper json = new ObjectMapper();
+    static final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4))
+        .version(HttpClient.Version.HTTP_1_1).followRedirects(HttpClient.Redirect.NEVER).build();
+    static final SecureRandom rng = new SecureRandom();
+    static final Path root = Path.of(env("STATE")), live = root.resolve("live"), view = Path.of(env("VIEW"));
+    static final String host = env("BTC_HOST"), user = env("BTC_USER"), password = env("BTC_PASSWORD");
+    static final int port = number("BTC_PORT"), blockPort = number("BTC_HASHBLOCK"), txPort = number("BTC_RAWTX");
+    static final int apiPort = Integer.parseInt(System.getenv().getOrDefault("ECLAIR_API_PORT","8080"));
+    static final int peerPort = Integer.parseInt(System.getenv().getOrDefault("ECLAIR_PEER_PORT","19737"));
+    static final String chain = env("BTC_NETWORK"), wallet = "eclair-" + chain;
+    static final String target = System.getenv().getOrDefault("ECLAIR_NETWORK","check-only");
+    static final boolean regtest = chain.equals("regtest");
+    static final String tor = System.getenv().getOrDefault("BTC_TOR","");
+    static final ObjectNode state = json.createObjectNode();
+    static final String apiToken = HexFormat.of().formatHex(entropy());
+    static String lastPhase = "";
+
+    static String env(String key) {
+        String s = System.getenv(key);
+        if (s == null || s.isBlank()) throw new IllegalStateException("Missing " + key);
+        return s;
+    }
+    static int number(String key) { return Integer.parseInt(env(key)); }
+    static byte[] entropy() { byte[] bytes = new byte[32]; rng.nextBytes(bytes); return bytes; }
+    static long now() { return Instant.now().getEpochSecond(); }
+    static void atomic(Path p, byte[] bytes) throws IOException {
+        var file = Files.createTempFile(p.getParent(), ".writing-", ".tmp");
+        try {
+            Files.write(file, bytes, WRITE, SYNC);
+            Files.move(file, p, ATOMIC_MOVE, REPLACE_EXISTING);
+        } finally { Files.deleteIfExists(file); }
+    }
+    static void writeJson(Path p, Object value) throws IOException { atomic(p, json.writeValueAsBytes(value)); }
+    static void publish(String phase) throws IOException {
+        state.put("phase",phase).put("time",now()).put("network",chain).put("port",peerPort);
+        if (!phase.equals(lastPhase)) { System.out.println("Eclair | " + phase); lastPhase=phase; }
+        writeJson(view.resolve("status.json"),state);
+    }
+    static class Hold extends Exception { Hold(String message) { super(message); } }
+    static void check(boolean ok,String message) throws Hold { if (!ok) throw new Hold(message); }
+    static JsonNode post(String url, String credentials, String contentType, String body) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(url))
+            .header("Content-Type",contentType)
+            .header("Authorization","Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(UTF_8)))
+            .timeout(Duration.ofSeconds(url.endsWith("/payinvoice") || url.endsWith("/open") ? 70 : 12)).POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        var result = http.send(request,HttpResponse.BodyHandlers.ofInputStream());
+        try (var stream = result.body()) {
+            if (result.statusCode()==401 || result.statusCode()==403) throw new Hold("authentication");
+            var resultJson = json.readTree(stream.readNBytes(8 * 1024 * 1024));
+            if (result.statusCode()!=200 && url.startsWith("http://127.0.0.1:"+apiPort+"/"))
+                throw new IOException("Command declined");
+            return resultJson;
+        }
+    }
+    static JsonNode rpc(String path,String method,Object parameters) throws Exception {
+        String payload = json.writeValueAsString(Map.of("jsonrpc","2.0","id","eclair","method",method,"params",parameters));
+        var answer = post("http://"+host+":"+port+"/"+path,user+":"+password,"application/json",payload);
+        if (answer.hasNonNull("error") || !answer.has("result")) {
+            int code=answer.path("error").path("code").asInt();
+            if (code == -28) throw new Hold("warming_up");
+            if (code == -32601 && (method.contains("wallet") || method.contains("descriptor"))) throw new Hold("wallet_disabled");
+            throw new Hold("rpc_"+method);
+        }
+        return answer.get("result");
+    }
+    static JsonNode core(String method) throws Exception { return rpc("",method,List.of()); }
+    static JsonNode inWallet(String method,Object args) throws Exception { return rpc("wallet/"+wallet,method,args); }
+    static JsonNode api(String route) throws Exception {
+        return call(route,Map.of());
+    }
+    static JsonNode call(String route,Map<String,String> params) throws Exception {
+        var form = new StringJoiner("&");
+        params.forEach((key,value) -> form.add(key+"="+URLEncoder.encode(value, UTF_8)));
+        var result=post("http://127.0.0.1:"+apiPort+"/"+route,":"+apiToken,"application/x-www-form-urlencoded",form.toString());
+        if (result==null || result.isNull() || result.has("error")) throw new IOException("Node unavailable");
+        return result;
+    }
+    static boolean zmq(JsonNode list,String type,int port) {
+        for (var entry:list)
+            if (entry.path("type").asText().equals(type) && entry.path("address").asText().endsWith(":"+port)
+                && entry.path("address").asText().startsWith("tcp://")) return true;
+        return false;
+    }
+    static void preflight() throws Exception {
+        var networks=Map.of("mainnet","main","regtest","regtest","signet","signet","testnet4","testnet4");
+        check(networks.containsKey(chain),"unsupported");
+        check(host.matches("[a-zA-Z0-9.-]+") && (!host.equals("localhost") || regtest),"network");
+        var network=core("getnetworkinfo");
+        int version=network.path("version").asInt();
+        var info=core("getblockchaininfo");
+        long height=info.path("blocks").asLong();
+        boolean synced=regtest || (!info.path("initialblockdownload").asBoolean(true)
+            && info.path("verificationprogress").asDouble() > .999 && info.path("headers").asLong()-height<=1);
+        boolean full=!info.path("pruned").asBoolean(true);
+        var index=core("getindexinfo").path("txindex");
+        boolean indexed=index.path("synced").asBoolean() && index.path("best_block_height").asLong(-1)>=height-1;
+        var notifications=core("getzmqnotifications");
+        boolean blocks=zmq(notifications,"pubhashblock",blockPort), transactions=zmq(notifications,"pubrawtx",txPort);
+        state.put("version",version).put("height",height).put("headers",info.path("headers").asLong())
+             .put("synced",synced).put("full",full).put("index",indexed).put("blocks",blocks).put("tx",transactions)
+             .put("core",version>=320000 && network.path("subversion").asText().startsWith("/Satoshi:"));
+        check(networks.get(chain).equals(info.path("chain").asText()),"network");
+        check(state.path("core").asBoolean(),"core");
+        check(full,"pruned");
+        check(blocks && transactions,"zmq");
+        check(synced,"sync");
+        check(indexed,index.isMissingNode() ? "txindex" : "indexing");
+        check(core("listwallets").isArray(),"wallet_disabled");
+        state.put("walletSupport",true);
+        if (Files.exists(live)) {
+            check(Files.isRegularFile(live.resolve("network")),"identity");
+            check(Files.readString(live.resolve("network")).equals(chain),"network");
+        }
+        check(target.equals("check-only") || target.equals(chain),"network");
+        check(regtest || !tor.isBlank(),"tor");
+    }
+    static String identity(Path dir) throws Exception {
+        var digest=MessageDigest.getInstance("SHA-256");
+        for (var name:List.of("network","node_seed.dat","channel_seed.dat","eclair-signer.conf")) {
+            Path f=dir.resolve(name);
+            check(Files.isRegularFile(f,LinkOption.NOFOLLOW_LINKS) && Files.size(f)>0,"identity");
+            digest.update(Files.readAllBytes(f));
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+    static boolean walletExists() throws Exception {
+        var entries=core("listwalletdir").path("wallets");
+        check(entries.isArray(),"wallet_disabled");
+        for (var entry:entries) if (wallet.equals(entry.path("name").asText())) return true;
+        return false;
+    }
+    static void init() throws Exception {
+        var marker=root.resolve("local-identity");
+        if (!Files.exists(live)) {
+            check(!Files.exists(marker) && !Files.exists(root.resolve("preparing")),"identity");
+            check(!walletExists(),"collision");
+            var staging=Files.createDirectory(root.resolve("preparing"));
+            var words=String.join(" ",MnemonicCode.toMnemonics(entropy()));
+            MnemonicCode.validate(words);
+            writeJson(staging.resolve("eclair-signer.conf"),Map.of("eclair",Map.of("signer",
+                Map.of("mnemonics",words,"passphrase","","wallet",wallet,"timestamp",now()))));
+            atomic(staging.resolve("network"),chain.getBytes(UTF_8));
+            // Independent, fresh 256-bit seeds in Eclair's native file format.
+            atomic(staging.resolve("node_seed.dat"),entropy());
+            atomic(staging.resolve("channel_seed.dat"),entropy());
+            atomic(staging.resolve("provisioning"),new byte[]{1});
+            atomic(marker,identity(staging).getBytes(UTF_8));
+            Files.move(staging,live,ATOMIC_MOVE);
+        }
+        check(Files.isRegularFile(marker),"restore");
+        check(identity(live).equals(Files.readString(marker)),"identity");
+        boolean first=Files.exists(live.resolve("provisioning"));
+        check(first || (Files.isRegularFile(live.resolve("initialized")) &&
+            Files.isRegularFile(live.resolve(chain+"/eclair.sqlite")) && Files.size(live.resolve(chain+"/eclair.sqlite"))>0),"restore");
+        Class.forName("fr.acinq.eclair.Boot",false,Node.class.getClassLoader());
+        var signer=LocalOnChainKeyManager.load(live.toFile(),NodeParams.hashFromChain(chain)).get();
+        check(signer.walletName().equals(wallet),"identity");
+        var expected=new TreeMap<String,Boolean>();
+        var descs=json.createArrayNode();
+        var it=signer.descriptors(0L).descriptors().iterator();
+        while (it.hasNext()) {
+            var d=it.next();
+            descs.addObject().put("desc",d.desc()).put("internal",d.internal()).put("active",true).put("timestamp",d.timestamp());
+            expected.put(normalize(d.desc()),d.internal());
+        }
+        check(expected.size()==4,"identity");
+        if (!walletExists()) {
+            check(first,"missing_wallet");
+            rpc("","createwallet",Map.of("wallet_name",wallet,"disable_private_keys",true,
+                "blank",true,"descriptors",true,"load_on_startup",true));
+        }
+        boolean loaded=false;
+        for(var name:core("listwallets")) if (name.asText().equals(wallet)) loaded=true;
+        if(!loaded) rpc("","loadwallet",Map.of("filename",wallet,"load_on_startup",true));
+        var details=inWallet("getwalletinfo",List.of());
+        check(wallet.equals(details.path("walletname").asText()) && details.path("descriptors").asBoolean()
+            && !details.path("private_keys_enabled").asBoolean(true),"wrong_wallet");
+        check(!details.path("scanning").isObject(),"rescan");
+        var actual=inWallet("listdescriptors",List.of()).path("descriptors");
+        if(first && actual.isArray() && actual.isEmpty()) {
+            var result=inWallet("importdescriptors",List.of(descs));
+            check(result.size()==4,"descriptor_error");
+            for (var d:result) check(d.path("success").asBoolean(),"descriptor_error");
+            actual=inWallet("listdescriptors",List.of()).path("descriptors");
+        }
+        check(actual.isArray() && actual.size()==4,"wrong_wallet");
+        for(var d:actual) {
+            var internal=expected.remove(normalize(d.path("desc").asText()));
+            check(internal!=null && internal==d.path("internal").asBoolean() && d.path("active").asBoolean(),"wrong_wallet");
+        }
+        check(expected.isEmpty(),"wrong_wallet");
+        state.put("watchOnly",true);
+    }
+    // Core can normalize hardened paths to apostrophes, changing the checksum.
+    static String normalize(String s) { return s.split("#",2)[0].replace("'","h"); }
+    static void configure() throws Exception {
+        var config=json.createObjectNode();
+        var e=config.putObject("eclair");
+        e.put("chain",chain).put("node-alias","Eclair on Umbrel").put("node-color","259ade");
+        e.putObject("api").put("enabled",true).put("binding-ip","127.0.0.1").put("password",apiToken).put("port",apiPort);
+        e.putObject("server").put("binding-ip","0.0.0.0").put("port",peerPort).putArray("public-ips");
+        e.putObject("bitcoind").put("auth","password").put("host",host).put("rpcport",port)
+            .put("rpcuser",user).put("rpcpassword",password).put("wallet",wallet)
+            .put("zmqtx","tcp://"+host+":"+txPort).put("zmqblock","tcp://"+host+":"+blockPort)
+            .put("startup-locked-utxos-behavior","stop");
+        e.putObject("socks5").put("enabled",!regtest).put("host",regtest?"127.0.0.1":tor)
+            .put("port",9050).put("randomize-credentials",true);
+        e.putObject("blockchain-watchdog").putArray("sources");
+        e.putObject("file-backup").put("enabled",true);
+        writeJson(live.resolve("eclair.conf"),config);
+        atomic(live.resolve("api.token"),apiToken.getBytes(UTF_8));
+    }
+    // Pass only selected public and operational fields to a separate read-only web container.
+    static volatile long onlineAt;
+    static void report() throws Exception {
+        var info=api("getinfo");
+        check(info.path("nodeId").asText().matches("0[23][a-f0-9]{64}"),"not_ready");
+        var peers=api("peers");
+        var balances=api("channelbalances");
+        var funds=api("onchainbalance");
+        check(peers.isArray() && balances.isArray() && funds.has("confirmed"),"not_ready");
+        var node=json.createObjectNode();
+        node.put("id",info.get("nodeId").asText()).put("alias",info.path("alias").asText())
+            .put("height",info.path("blockHeight").asLong()).put("release",info.path("version").asText())
+            .put("confirmed",funds.path("confirmed").asLong()).put("pending",funds.path("unconfirmed").asLong());
+        var connections=node.putArray("peers");
+        for(var peer:peers) connections.addObject().put("id",peer.path("nodeId").asText())
+             .put("state",peer.path("state").asText()).put("channels",peer.path("channels").asInt());
+        var routes=node.putArray("channels");
+        var byAlias=new HashMap<String,JsonNode>();
+        for(var b:balances) byAlias.put(b.path("remoteNodeId").asText()+":"+b.at("/aliases/localAlias").asText(),b);
+        for(var c:api("channels")) {
+            var id=c.path("nodeId").asText();
+            var b=byAlias.getOrDefault(id+":"+c.at("/data/aliases/localAlias").asText(),json.createObjectNode());
+            routes.addObject().put("peer",id).put("id",c.path("channelId").asText())
+                .put("state",c.path("state").asText()).put("active",b.path("isEnabled").asBoolean())
+                .put("public",b.path("isPublic").asBoolean()).put("sendMsat",b.path("canSend").asLong())
+                .put("receiveMsat",b.path("canReceive").asLong())
+                .put("capacity",c.at("/data/commitments/active/0/fundingAmount").asLong())
+                .put("base",c.at("/data/channelUpdate/feeBaseMsat").asLong())
+                .put("ppm",c.at("/data/channelUpdate/feeProportionalMillionths").asLong());
+        }
+        try { node.set("activity",Control.history()); } catch(Exception unavailable) { node.putNull("activity"); }
+        var backup=live.resolve(chain+"/eclair.sqlite.bak");
+        if(Files.isRegularFile(backup)) node.put("snapshot",Files.getLastModifiedTime(backup).toMillis()/1000);
+        if(Files.exists(live.resolve("provisioning"))) {
+            atomic(live.resolve("initialized"),new byte[]{1});
+            Files.delete(live.resolve("provisioning"));
+        }
+        state.set("node",node);
+        preflight();
+        boolean ready=Math.abs(state.path("height").asLong()-node.path("height").asLong())<=1;
+        publish(ready?"online":"lag");
+        onlineAt=ready ? now() : 0;
+    }
+    static void monitor() {
+        boolean ready=false;
+        while(true) {
+            try {
+                report();
+                ready=true;
+            } catch (Hold hold) {
+                onlineAt=0;
+                try { state.remove("node"); publish(hold.getMessage()); } catch(IOException ignored) { }
+            } catch (Exception ex) {
+                onlineAt=0;
+                try { state.remove("node"); publish(ready?"interrupted":"initializing"); }
+                catch (Exception ignored) { System.err.println("Cannot write status"); }
+            }
+            try { Thread.sleep(ready ? 10000 : 2000); } catch(InterruptedException ex) { return; }
+        }
+    }
+    static void run() throws Exception {
+        for (;;) {
+            state.removeAll();
+            try {
+                preflight();
+                if (target.equals("check-only")) {
+                    state.put("existing",Files.exists(live));
+                    publish("checked");
+                } else {
+                    publish("provision");
+                    init();
+                    configure();
+                    break;
+                }
+            } catch(Hold wait) { publish(wait.getMessage()); }
+            catch(IOException io) { publish(io instanceof FileSystemException ? "storage" : "waiting"); }
+            catch(Exception unexpected) { publish("configuration"); }
+            Thread.sleep(20000);
+        }
+        publish("initializing");
+        Thread.ofPlatform().daemon().name("dashboard").start(Node::monitor);
+        Control.start();
+        Boot.main(new String[0]);
+    }
+    // Hold the lock for the entire JVM lifetime, including after Boot.main has returned.
+    static FileChannel lock;
+    static java.nio.channels.FileLock lease;
+    public static void main(String[] args) throws Exception {
+        lock=FileChannel.open(root.resolve(".lock"),CREATE,WRITE);
+        lease=lock.tryLock();
+        if (lease==null) throw new IllegalStateException("Data directory already in use");
+        run();
+    }
+}

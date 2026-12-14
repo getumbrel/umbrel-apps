@@ -1,0 +1,121 @@
+// A narrow, same-origin bridge. The node owns all approvals and API credentials.
+import net from "node:net"
+import http from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+
+const files = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/dashboard.js', ['dashboard.js', 'text/javascript; charset=utf-8']],
+  ['/qrcode.js', ['qrcode.js', 'text/javascript; charset=utf-8']],
+])
+// Runtime artwork used in the header, overview and browser tab. See NOTICE.
+const mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">
+  <path fill="#1e6cab" d="M0 180L107 70 213 178 320 141 213 251 108 146Z"/>
+  <path fill="#6ecdea" d="M0 180L107 70 108 146Z"/>
+  <path fill="#90c8f6" d="M51 128L107 70 107 109 93 100Z"/>
+  <path fill="#48adf3" d="M0 180L93 100 107 109 53 131Z"/>
+  <path fill="#167aba" d="M65 136L107 109 108 146Z"/>
+  <path fill="#2992d7" d="M65 136L93 100 107 109Z"/>
+  <path fill="#afd2f8" d="M107 70L155 119 107 109Z"/>
+  <path fill="#4a93cc" d="M107 109L155 119 151 151Z"/>
+  <path fill="#1b4e89" d="M108 146L130 132 151 151 135 151Z"/>
+  <path fill="#316fa0" d="M130 132L155 119 151 151Z"/>
+  <path fill="#17437f" d="M155 119L213 178 193 192 151 151Z"/>
+  <path fill="#2f588a" d="M155 119L177 141 151 151Z"/>
+  <path fill="#11295b" d="M151 151L193 192 169 184 135 151Z"/>
+  <path fill="#0858a2" d="M108 146L135 151 169 184 151 178Z"/>
+  <path fill="#171c56" d="M192 155L213 178 213 251 169 184 193 192Z"/>
+  <path fill="#080d3b" d="M151 178L169 184 213 251Z"/>
+  <path fill="#422063" d="M193 192L213 178 213 215Z"/>
+  <path fill="#601658" d="M213 178L320 141 213 251Z"/>
+  <path fill="#ae0d63" d="M213 178L255 185 213 215Z"/>
+  <path fill="#982d79" d="M213 178L255 164 255 185Z"/>
+  <path fill="#f3c4e7" d="M255 164L320 141 277 179 255 185Z"/>
+  <path fill="#e0a1d1" d="M255 185L277 179 320 141 213 251Z"/>
+  <path fill="#d77cb5" d="M213 251L255 185 277 179Z"/>
+</svg>`
+const headers = {
+  'Cache-Control': 'private, no-store',
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Cross-Origin-Resource-Policy': 'same-origin'
+}
+const file = join(process.env.VIEW || '/view', 'status.json')
+async function snapshot() {
+  try {
+    const data = JSON.parse(await readFile(file, 'utf8'))
+    const age = Math.floor(Date.now()/1000)-data.time
+    if (!Number.isFinite(age) || age < -30 || age > (data.phase==='download'?620:70)) return {phase:'stale'}
+    return data
+  } catch { return {phase:'starting'} }
+}
+const socketPath=join(process.env.VIEW || '/view','control.sock')
+const ops=new Set(['invoice','received','address','preview','confirm'])
+let active=false
+function exchange(body) {
+  return new Promise((resolve,reject)=>{
+    const client=net.createConnection({path:socketPath})
+    const parts=[]
+    let length=0
+    client.setTimeout(85000,()=>client.destroy(Error('timeout')))
+    client.on('error',reject)
+    client.on('connect',()=>{
+      const frame=Buffer.alloc(4)
+      frame.writeUInt32BE(body.length)
+      client.write(Buffer.concat([frame,body]))
+    })
+    client.on('data',chunk=>{
+      parts.push(chunk)
+      length+=chunk.length
+      if(length>64000)client.destroy(Error('too large'))
+    })
+    client.on('end',()=>{
+      try {resolve(JSON.parse(Buffer.concat(parts).toString()))}
+      catch {reject(Error('incomplete'))}
+    })
+  })
+}
+async function control(req,reply){
+  const send=(status,body)=>reply(status,'application/json',JSON.stringify(body))
+  const host=req.headers.host
+  const allowed='https://'+host
+  if(!host || req.headers.origin!==allowed || req.headers['x-eclair']!=='1' ||
+     (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin') ||
+     req.headers['content-type']!=='application/json') return send(403,{error:'Use the private Umbrel HTTPS dashboard.'})
+  const size=Number(req.headers['content-length'])
+  if(!Number.isInteger(size) || size<2 || size>12000) return send(413,{error:'Request size is invalid.'})
+  let request
+  try {
+    const parts=[]
+    for await(const piece of req) parts.push(piece)
+    request=JSON.parse(Buffer.concat(parts).toString())
+    if(!ops.has(request?.op)) throw Error()
+  } catch {return send(400,{error:'Unknown command.'})}
+  if((await snapshot()).phase!=='online')return send(409,{error:'Wait for Eclair to come online.'})
+  if(active)return send(409,{error:'Wait for the current operation to finish.'})
+  active=true
+  try {
+    const data=await exchange(Buffer.from(JSON.stringify(request)))
+    send(data.error?422:200,data)
+  } catch {
+    send(503,{error:'No response. Check Eclair and the payment history before retrying.'})
+  } finally {active=false}
+}
+http.createServer({requestTimeout:15000,headersTimeout:12000},async (req,res)=>{
+  const reply=(status,mime,body)=>{res.writeHead(status, {...headers,'Content-Type':mime}); res.end(req.method==='HEAD'?undefined:body)}
+  if(req.method==='POST' && req.url==='/control')return control(req,reply)
+  if (!['GET','HEAD'].includes(req.method)) return reply(405,'text/plain','Method not allowed')
+  if (req.url==='/eclair.svg') return reply(200,'image/svg+xml',mark)
+  if (req.url==='/health') return reply(200,'text/plain','ok')
+  if (req.url==='/status.json') return reply(200,'application/json',JSON.stringify(await snapshot()))
+  const item=files.get(req.url)
+  if (item) {
+    try {return reply(200,item[1],await readFile(new URL(item[0],import.meta.url)))}
+    catch {return reply(503,'text/plain','Unavailable')}
+  }
+  reply(404,'text/plain','Not found')
+}).listen(Number(process.env.PORT || 8080),process.env.HOST || '0.0.0.0')

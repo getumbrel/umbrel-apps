@@ -1,0 +1,81 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: eclair_web_1
+      APP_PORT: "8080"
+
+  web:
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+    image: node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
+    networks: [entrance]
+    entrypoint: ["node", "/app/server.mjs"]
+    volumes:
+      - ${APP_DATA_DIR}/index.html:/app/index.html:ro
+      - ${APP_DATA_DIR}/server.mjs:/app/server.mjs:ro
+      - ${APP_DATA_DIR}/dashboard.js:/app/dashboard.js:ro
+      - ${APP_DATA_DIR}/style.css:/app/style.css:ro
+      - ${APP_DATA_DIR}/qrcode.js:/app/qrcode.js:ro
+      - ${APP_DATA_DIR}/data/view:/view:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+
+  node:
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+    image: eclipse-temurin:21-jdk-noble@sha256:43151467884a80872f6b3683c08969a8d07188ce3d0c357da52bb7e931c350c1
+    entrypoint: ["/bin/bash", "/app/start.sh"]
+    networks: [default]
+    stop_grace_period: 2m
+    # The Lightning peer socket is separate from LND, CLN, the web UI and the local API.
+    ports:
+      - "19737:19737/tcp"
+    environment:
+      BTC_HOST: ${APP_BITCOIN_NODE_IP:?Select Bitcoin Node}
+      BTC_NETWORK: ${APP_BITCOIN_NETWORK:?Missing Bitcoin network}
+      BTC_PORT: ${APP_BITCOIN_RPC_PORT:?Missing Bitcoin RPC port}
+      BTC_USER: ${APP_BITCOIN_RPC_USER:?Missing Bitcoin RPC user}
+      BTC_PASSWORD: ${APP_BITCOIN_RPC_PASS:?Missing Bitcoin RPC password}
+      BTC_RAWTX: ${APP_BITCOIN_ZMQ_RAWTX_PORT:-0}
+      BTC_HASHBLOCK: ${APP_BITCOIN_ZMQ_HASHBLOCK_PORT:-0}
+      BTC_TOR: ${APP_BITCOIN_TOR_PROXY_IP:-}
+      ECLAIR_NETWORK: "check-only"
+      DASHBOARD_PASSWORD: ${APP_PASSWORD:?Missing Umbrel dashboard password}
+      JVM_HEAP: "1024m"
+      HOME: /tmp
+    volumes:
+      - ${APP_DATA_DIR}/Node.java:/app/Node.java:ro
+      - ${APP_DATA_DIR}/Control.java:/app/Control.java:ro
+      - ${APP_DATA_DIR}/start.sh:/app/start.sh:ro
+      - ${APP_DATA_DIR}/cli:/app/cli:ro
+      - ${APP_DATA_DIR}/data/state:/state
+      - ${APP_DATA_DIR}/data/view:/view
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=320m,mode=1777
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /view/status.json && test $$(( $$(date +%s) - $$(stat -c %Y /view/status.json) )) -lt 100"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
+
+networks:
+  entrance:
+    internal: true
