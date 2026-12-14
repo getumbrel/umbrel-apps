@@ -3,7 +3,7 @@ id: stalwart
 name: Stalwart
 tagline: All-in-one Mail & Collaboration server
 category: files
-version: "v1.2.4"
+version: "v1.3.0"
 port: 8745
 description: >-
   📧 Stalwart is a fast, secure, and scalable open-source server for email, calendars, contacts, and file sharing, built in Rust for top-tier performance and safety.
@@ -66,15 +66,17 @@ releaseNotes: >-
   ⚠️ If you send outgoing mail through an SMTP relay that needs a username and password, check the relay route's authentication setting after updating and re-enter missing credentials, especially if you previously upgraded through v1.2.2 or v1.2.3.
 
 
-  Changes in v1.2.4 include:
-    - Adds branding for login pages, calendar invitations and alarm emails
-    - Adds alert notifications through messaging services and webhooks
-    - Adds Apple Notes support over Exchange Web Services
-    - Fixes iOS Mail attachment downloads and Outlook for Mac mail actions
-    - Improves calendar invitations and hardens handling of untrusted reports and delivery-test addresses
+  Changes in v1.3.0 include:
+    - Adds public booking pages and meeting polls for scheduling events
+    - Adds video meeting providers for bookings and polls
+    - Improves calendar invitations, Exchange compatibility and DNSSEC validation
+    - Fixes shared-mailbox permissions, notification access controls and sign-in security
 
 
-  Custom calendar email, alarm and RSVP HTML templates are removed in this release; use the new branding settings instead. JSON clients using emailAlert must rename it to channel.
+  RSVP links in invitations sent by earlier versions no longer work. If you use an OpenID Connect directory with trustedProvider, list its issuer host or address in tenantTrustedDestinations instead. Custom applications must not use the reserved paths book, poll, video or rsvp.
+
+
+  If upgrading from before v1.2.4, replace custom calendar email, alarm and RSVP HTML templates with branding settings. JSON clients using emailAlert must rename it to channel.
 
 
   If you manage settings through JSON, rename archiveDeletedItemsFor to archiveDeletedEmailsFor. Existing stored settings are preserved.
@@ -83,13 +85,13 @@ releaseNotes: >-
   After updating, refresh the spam filter rules so the new QR code checks are used: in the admin panel, go to Tasks > Create task, choose "Perform spam filter maintenance operations", then "Download and update the spam filter rules from the configured source".
 
 
-  After upgrading, ensure the WebUI is v2.2.0 or newer. The standard roles are updated once for this release to include the new branding and messaging gateway permissions. This also restores default permissions previously removed from those roles; review any deliberate restrictions after the update. If you have created your own administrator roles, add sysBrandingGet, sysBrandingUpdate and sysMessagingGateway permissions in the admin panel.
+  After upgrading, ensure the WebUI is v2.3.0 or newer. The standard roles are updated once for this release to include booking, poll and video provider permissions. This also restores default permissions previously removed from those roles; review any deliberate restrictions after the update. If you have created your own roles, add the relevant new permissions in the admin panel.
 
 
   If you use Netcup for DNS and are upgrading from before v1.1.1, update your provider settings with a CloudDNS API key in the apiKey field. The provider supports CloudDNS domains only.
 
 
-  Full release notes: https://github.com/stalwartlabs/stalwart/releases/tag/v1.2.4
+  Full release notes: https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.0
 
 dependencies: []
 path: "/admin"
