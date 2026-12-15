@@ -1,0 +1,41 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: mempool-matrix_web_1
+      APP_PORT: 3000
+
+  web:
+    image: ghcr.io/miguelmedeiros/mempool-matrix:1.0.7@sha256:627e28bae1da6fcb343210b38fa35c0ddd1da0ab6eada7ff17d963deff06aa35
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    stop_grace_period: 30s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777,size=64m
+    mem_limit: 512m
+    environment:
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+      MEMPOOL_API_URL: "http://${APP_MEMPOOL_IP:?Install mempool}:${APP_MEMPOOL_PORT:?Missing mempool port}/api"
+      EXPLORER_PUBLIC_URL: "https://${APP_MEMPOOL_MATRIX_HOST:?Missing LAN host}:${APP_MEMPOOL_PORT:?Missing mempool port}"
+      MEMPOOL_SETTINGS_TOKEN: ${APP_PASSWORD:?Missing app password}
+      MEMPOOL_ALLOW_UNAUTHENTICATED_SETTINGS: "false"
+      MEMPOOL_TRUST_PROXY: "false"
+      MEMPOOL_CONFIG_PATH: /data/runtime-config.json
+      MEMPOOL_HISTORY_DIR: /data/mempool-history
+      MEMPOOL_HISTORY_INTERVAL_MS: "60000"
+      MEMPOOL_HISTORY_RETENTION_DAYS: "30"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
