@@ -36,6 +36,7 @@ x-environment: &env
   MINIO_ROOT_PASSWORD: $APP_PASSWORD
 
   # ---- Django / app ----
+  APP_VERSION: v1.5.2
   SECRET_KEY: $APP_SEED
   LIVE_SERVER_SECRET_KEY: $APP_SEED
   # optional but often helps behind proxies
@@ -111,7 +112,7 @@ services:
     container_name: plane-minio-1
 
   api:
-    image: makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+    image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     user: "1000:1000"
     restart: on-failure
     environment:
@@ -127,7 +128,7 @@ services:
         condition: service_started
 
   worker:
-    image: makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+    image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     user: "1000:1000"
     restart: on-failure
     environment:
@@ -144,7 +145,7 @@ services:
     command: ["sh","-c","celery -A plane worker --loglevel=info"]
 
   beat-worker:
-    image: makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+    image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     user: "1000:1000"
     restart: on-failure
     environment:
@@ -163,7 +164,7 @@ services:
     command: ["sh","-c","celery -A plane beat --loglevel=info"]
 
   migrator:
-    image: makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+    image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     user: "1000:1000"
     restart: on-failure
     environment:
@@ -176,12 +177,8 @@ services:
     command: ["sh","-c","python manage.py wait_for_db && python manage.py migrate"]
 
   web:
-    image: makeplane/plane-frontend:v1.5.1@sha256:dc47b71df2f6099b71e0493cac94e2e5bf3a9ceef9abbe808fc55cb40d078eae
+    image: makeplane/plane-frontend:v1.5.2@sha256:8ac1953b7a4d8d3d0ab0081677a4a12aaac8aa8297ca29faaba443ef0cea8b1e
     restart: on-failure
-    # Plane's Caddy allows 300 static-file requests per minute per client. One
-    # cold page load fetches about 300 files, so pages stay blank behind Umbrel's
-    # proxy. Raise the limit when the server starts; the rest of the config is kept.
-    command: ["sh", "-c", "sed 's/events 300$$/events 3000/' /etc/caddy/Caddyfile > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile"]
     environment:
       <<: *env
     env_file:
@@ -190,7 +187,7 @@ services:
       - api
 
   live:
-    image: makeplane/plane-live:v1.5.1@sha256:a48ff2cf146d5f3e247ee9260b81fe22c7afee18e286f7b0f0d5e584966a06aa
+    image: makeplane/plane-live:v1.5.2@sha256:a16309812284233a4cd200d0a68ae693427369ec8207fda9fe58be5dc064cd54
     stop_grace_period: 30s
     user: "1000:1000"
     restart: on-failure
@@ -202,7 +199,7 @@ services:
       - api
 
   space:
-    image: makeplane/plane-space:v1.5.1@sha256:981bb738cdd5771d7d0e93f1835064ab6439237b4a1f1f3cd56a80f066265ab3
+    image: makeplane/plane-space:v1.5.2@sha256:f801ae34a5d79a750fe11ad326385ba5a878912c98b5f5e99f6f67ac0a308b68
     user: "1000:1000"
     restart: on-failure
     environment:
@@ -219,12 +216,8 @@ services:
       retries: 3
 
   admin:
-    image: makeplane/plane-admin:v1.5.1@sha256:ffa3e414cdc1465f20fd445479d583015ce309e1f9fa2a293c86bb9144a6e004
+    image: makeplane/plane-admin:v1.5.2@sha256:738ad7966104582cfc1852ec94980de8bd3a8b92a9ec223556f844e47ac2379d
     restart: on-failure
-    # Plane's Caddy allows 300 static-file requests per minute per client. One
-    # cold page load fetches about 300 files, so pages stay blank behind Umbrel's
-    # proxy. Raise the limit when the server starts; the rest of the config is kept.
-    command: ["sh", "-c", "sed 's/events 300$$/events 3000/' /etc/caddy/Caddyfile > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile"]
     environment:
       <<: *env
     env_file:
