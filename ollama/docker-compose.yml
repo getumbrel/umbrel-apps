@@ -14,7 +14,17 @@ services:
       OLLAMA_ORIGINS: "*"
       OLLAMA_CONTEXT_LENGTH: 8192
       OLLAMA_VULKAN: "1"
-      OLLAMA_IGPU_ENABLE: "1"
+    # Allow integrated GPUs (Intel/AMD via Vulkan) only when no NVIDIA GPU is passed in,
+    # so Ollama uses the NVIDIA card on systems that have both. A value set in App Settings wins.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -z "$${OLLAMA_IGPU_ENABLE:-}" ]; then
+          unset OLLAMA_IGPU_ENABLE
+          [ -e /dev/nvidiactl ] || export OLLAMA_IGPU_ENABLE=1
+        fi
+        exec /bin/ollama serve
     volumes:
       - ${APP_DATA_DIR}/data:/root/.ollama
     restart: on-failure
