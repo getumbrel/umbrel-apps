@@ -21,17 +21,18 @@ services:
       - no-new-privileges:true
     volumes:
       - ${APP_DATA_DIR}/data:/data
+      # Also makes sure this folder exists before web writes the Caddyfile into it.
       - ${APP_DATA_DIR}/data/caddy/data:/caddy-data
     environment:
       - DATA_DIR=/data
       - CADDYFILE_PATH=/caddy-data/Caddyfile
       - WG_API_HOST=miniweed-tunnel_wg_1
-      - WG_API_TOKEN=${TUNNEL_WG_TOKEN}
+      - WG_API_TOKEN=${APP_MINIWEED_TUNNEL_WG_TOKEN}
       - PORT=3016
       - APP_SEED=${APP_SEED}
 
   caddy:
-    image: caddy:2.8-alpine@sha256:af32e97399febea808609119bb21544d0265c58a02836576e32a2d082c262c17
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: on-failure
     stop_grace_period: 30s
     cap_drop:
@@ -50,7 +51,7 @@ services:
       - ${APP_DATA_DIR}/data/caddy/config:/config
     environment:
       - XDG_DATA_HOME=/data/caddy
-      - WG_API_TOKEN=${TUNNEL_WG_TOKEN}
+      - WG_API_TOKEN=${APP_MINIWEED_TUNNEL_WG_TOKEN}
     command:
       - sh
       - -c
@@ -78,4 +79,4 @@ services:
       # config.json/app-seed/etc.
       - ${APP_DATA_DIR}/data/wg:/data:ro
     environment:
-      - WG_API_TOKEN=${TUNNEL_WG_TOKEN}
+      - WG_API_TOKEN=${APP_MINIWEED_TUNNEL_WG_TOKEN}
