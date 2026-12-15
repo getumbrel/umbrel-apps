@@ -1,0 +1,67 @@
+manifestVersion: 1
+id: elastic
+storage:
+  dataRoot: data
+environment:
+  - name: ES_JAVA_OPTS
+    services:
+      - elasticsearch
+    default: "-Xms1g -Xmx1g"
+    note: >-
+      Memory for Elasticsearch. Raise both values together (for example "-Xms2g -Xmx2g") if you store a lot of data and have RAM to spare.
+category: networking
+name: Elastic
+version: "9.6.0"
+tagline: Search, logs and security monitoring with Elasticsearch and Kibana
+description: >-
+  Elastic is the home of Elasticsearch and Kibana. Elasticsearch stores and searches your logs, metrics and other data. Kibana is the web interface where you explore that data, build dashboards and investigate security events.
+
+
+  On your Umbrel, this app runs a single Elasticsearch node, Kibana and a Fleet Server. Open Kibana, sign in, and add Elastic Agent to the computers and servers you want to keep an eye on. They send their logs and metrics to your Umbrel, where you can search them, chart them and check them against Elastic Security's detection rules.
+
+
+  - Collect logs and metrics from Linux, Windows and macOS with Elastic Agent or Beats
+
+  - Ready-made integrations for common systems, network devices and services
+
+  - Search and chart your data with Discover and dashboards
+
+  - Detection rules, alerts and investigations with Elastic Security
+
+  - Use Elasticsearch directly as a search engine for your own projects
+
+
+  **Adding agents**
+
+
+  In Kibana, go to Fleet and choose Add agent. In the commands Kibana shows, add `--insecure` to the end of the `elastic-agent install` or `elastic-agent enroll` line, because the Fleet Server on your Umbrel uses a self-signed certificate. Agents connect to your Umbrel on ports 8220 (Fleet Server) and 9200 (Elasticsearch).
+
+
+  If a computer can't find your Umbrel by name, go to Fleet, Settings. Edit the Elasticsearch output to use your Umbrel's IP address, then add a Fleet Server host with the IP address and make it the default.
+
+
+  Port 9200 is password-protected but not encrypted, so only send data to it over a network you trust.
+
+
+  This app runs Elastic's free Basic tier. Some features, such as machine learning and sending alerts by email or Slack, need a paid Elastic subscription.
+
+
+  ⚠️ Elastic needs at least 4 GB of free RAM, and the first start takes a few minutes. Collected data is kept until you delete it or set up a retention policy in Kibana, and Elasticsearch stops storing new data when the drive is more than 90% full.
+releaseNotes: ""
+developer: Elastic
+website: https://www.elastic.co
+dependencies: []
+repo: https://github.com/elastic/elasticsearch
+support: https://discuss.elastic.co
+port: 5601
+gallery:
+  - 1.webp
+  - 2.webp
+  - 3.webp
+  - 4.webp
+  - 5.webp
+path: ""
+defaultUsername: "elastic"
+deterministicPassword: true
+submitter: Umbrel
+submission: https://github.com/getumbrel/umbrel-apps/pull/6581
