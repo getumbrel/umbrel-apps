@@ -125,9 +125,11 @@ Design storage so data survives container recreation and upgrades do not require
 
 ## Getting It To Users
 
-Most new apps start out in a community app store (https://github.com/getumbrel/umbrel-community-app-store), where they can find users and build a release history. Do not assume a new app can launch with an official App Store pull request. There are exceptions, such as a new app from a team that already has a track record. When that might apply, suggest opening an app request to ask before packaging.
+For an app that's just getting started, suggest a [community app store](https://github.com/getumbrel/umbrel-community-app-store). People can install the app on umbrelOS right away, and the developer can ship updates whenever they like.
 
-Use `umbrel-package-app` to package for either. "Getting an App on Umbrel" in the umbrel-apps `README.md` says how apps get into the App Store.
+Developers and maintainers of apps that people already self-host and rely on can open a pull request directly for the official App Store or request the app and let Umbrel package it. If they're unsure, suggest an app request first.
+
+Use `umbrel-package-app` to package for either store. For the official App Store, follow "Who Submits Apps" in that skill before packaging.
 
 ## Good App Shapes
 

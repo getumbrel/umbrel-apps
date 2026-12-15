@@ -1,14 +1,22 @@
 <!--
-Before you open this:
+Adding a new app?
 
-The App Store takes apps that people already rely on, submitted by the developers
-who build them.
-- Don't develop the app? Open an app request instead.
-- New or personal project? Start with a community app store:
-  https://github.com/getumbrel/umbrel-community-app-store
+If you develop or maintain an app that people already self-host and rely on,
+you're welcome to open a pull request directly.
+
+If you don't develop or maintain the app, please open an app request instead.
+You can also request your own app if you'd like us to handle the packaging.
+https://github.com/getumbrel/umbrel-apps/issues/new?template=app-request.yml
+
+If your app is just getting started, try a community app store.
+https://github.com/getumbrel/umbrel-community-app-store
+
+Updating an existing app?
 
 We update most apps ourselves, so update pull requests are only needed from
-an app's own developers. More in "Getting an App on Umbrel" in the README.
+an app's own developers or maintainers. If an app has fallen behind, please
+open a package issue.
+https://github.com/getumbrel/umbrel-apps/issues/new?template=package-issue.yml
 
 Title format:
 - Add <app name>

@@ -11,16 +11,21 @@ Keep changes scoped to the requested app unless the task explicitly requires sha
 
 ## Who Submits Apps
 
-"Getting an App on Umbrel" in the repo `README.md` says which apps the App Store takes and who submits them. Read it before writing files if the goal is a pull request to the official App Store. This section is how to apply it.
+Umbrel packages and tests most new apps while it makes changes to umbrelOS. Before preparing a new app pull request for the official App Store, read "Getting an App on Umbrel" in the repo `README.md`. If the user's role is unclear, ask whether they develop or maintain the upstream app.
 
-- Ask the user whether they develop or maintain the app, when it is not clear.
-- Check whether the app is established: how long the project has existed, its release history, and whether people other than its authors use it (issues and discussions from other users, forks, stars, mentions elsewhere, packages on other self-hosting platforms). No single number decides it, and a small app can qualify if the people it is for rely on it.
-- If the user does not develop the app, do not prepare a pull request. Help them search the existing app requests and add a 👍, or open a new app request with the "App request" issue form.
-- If the app is not established yet, tell the user plainly and kindly, and offer to package it for a community app store instead (https://github.com/getumbrel/umbrel-community-app-store). Do not open a pull request here in the meantime.
-- If the user develops an established app, they can submit it themselves with this skill, or open an app request and let Umbrel package it. Mention both options.
-- If it is unclear which case applies, for example a new app from a team that already has a track record, suggest opening an app request that describes the app and asks.
+- If the user doesn't develop or maintain the app, help them [search existing requests](https://github.com/getumbrel/umbrel-apps/issues?q=is%3Aissue+is%3Aopen+%22App+request%22+sort%3Areactions-%2B1-desc) and add a 👍 or [open an app request](https://github.com/getumbrel/umbrel-apps/issues/new?template=app-request.yml). Do not prepare a pull request.
+- If the user develops or maintains an app that people already self-host and rely on, offer both options. They can open a pull request directly or request the app and let Umbrel handle packaging. No prior request or invitation is needed.
+- If their app is just getting started, offer to package it for a [community app store](https://github.com/getumbrel/umbrel-community-app-store) so people can install it now. Do not prepare an official App Store pull request.
+- If it's unclear whether the app is established, suggest an app request before spending time on packaging.
 
-These checks are only for pull requests to the official App Store. They do not apply when packaging for a community app store or for the user's own device.
+When assessing fit for the official App Store, consider the following.
+
+- **Established.** Look at the project's age, release history, and signs that people beyond its authors self-host it and rely on it, such as user issues, discussions, or packages on other self-hosting platforms. A small community can qualify. There's no minimum star count.
+- **Actively maintained.** Releases keep coming, and bugs and security issues get fixed.
+- **Open and verifiable.** Official container images, ideally with public source code and a clear license.
+- **At home on umbrelOS.** One click to install, and everything after that happens in the browser. See "App Store Standard" in the repo `README.md`.
+
+These checks are only for the official App Store. They do not apply when packaging for a community app store or for the user's own device.
 
 ## Community App Stores
 
@@ -445,7 +450,7 @@ Use `umbrel-test-app`. A package is not ready until it installs through Umbrel, 
 
 ## PR Readiness
 
-- In the PR body, state what the "Who Submits Apps" checks found: the user's role in the project, how long the project has existed, its release history, and the evidence that people beyond its authors use it.
+- For a new app, briefly describe the user's role in the project, its age and release history, and how people beyond the authors use it.
 - Keep the diff scoped to one app unless the task explicitly requires shared changes.
 - Do not include generated secrets, rendered templates, runtime data, screenshots, or unrelated files.
 - In the PR body, include the app/version, upstream project URL, image source, testing performed, and any host access, permissions, default credentials, or notable setup behavior.
