@@ -6,14 +6,15 @@ services:
       APP_HOST: penpot_penpot-frontend_1
       APP_PORT: 8080
       # Can consider disabling auth all together. Penpot has its own auth system.
-      PROXY_AUTH_WHITELIST: "/api/*"
+      # /mcp/stream is the endpoint for MCP clients, which authenticate with the user's Penpot MCP key
+      PROXY_AUTH_WHITELIST: "/api/*,/mcp/stream"
 
   penpot-frontend:
     image: penpotapp/frontend:2.20.0@sha256:5b4669098f62e3d4dffc1fb692322bb3a2e9ba2c9c8f314ae093e45841e2306e
     volumes:
       - ${APP_DATA_DIR}/data/assets:/opt/data/assets
     environment:
-      - PENPOT_FLAGS=enable-registration enable-login-with-password
+      - PENPOT_FLAGS=enable-registration enable-login-with-password enable-mcp
       - PENPOT_ADMIN_CONSOLE_URI=http://penpot-admin-console:3000
     depends_on:
       - penpot-backend
@@ -29,7 +30,7 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data/assets:/opt/data/assets
     environment:
-      - PENPOT_FLAGS=enable-registration enable-login-with-password disable-email-verification disable-smtp enable-prepl-server disable-secure-session-cookies
+      - PENPOT_FLAGS=enable-registration enable-login-with-password disable-email-verification disable-smtp enable-prepl-server disable-secure-session-cookies enable-mcp
       - PENPOT_SECRET_KEY=${APP_SEED}
       - PENPOT_ADMIN_CONSOLE_URI=http://penpot-admin-console:3000
       - PENPOT_DATABASE_URI=postgresql://penpot-postgres/penpot
