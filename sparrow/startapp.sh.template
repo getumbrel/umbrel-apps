@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+umask 077
+cd /config/Sparrow
+chmod 700 .
+
+# Apply offline preferences only when creating the profile.
+if [ ! -e config ]; then
+    tmp=$(mktemp .first-run.XXXXXXXX)
+    trap 'rm -f "${tmp:?}"' EXIT
+    cat /package/config.json > "${tmp:?}"
+    mv "${tmp:?}" config
+    trap - EXIT
+fi
+if ! jq -e -s 'length == 1 and (.[0] | type == "object" and (.mode == "ONLINE" or .mode == "OFFLINE"))' config >/dev/null 2>&1; then
+    echo "Sparrow settings are unreadable. Stop the app and restore the config from backup." >&2
+    exit 1
+fi
+chmod 600 config
+export JAVA_TOOL_OPTIONS="-Dprism.order=sw -XX:+DisableAttachMechanism -XX:-UsePerfData"
+exec /opt/sparrowwallet/bin/Sparrow --dir /config/Sparrow

@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+
+# Install dependencies from signed Debian repositories once per container.
+# /var/log and /var/tmp point into /config in the desktop image.
+if [ ! -e /opt/.desktop-ready ]; then
+    mkdir -p /config/log /config/var/tmp
+    chmod 1777 /config/var/tmp
+    printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/80-retry
+    add-pkg ca-certificates curl procps jq sqv fontconfig fonts-dejavu-core fonts-liberation \
+        libasound2t64 libbsd0 libmd0 libx11-6 libxau6 libxcb1 libxdmcp6 libxext6 \
+        libxi6 libxrender1 libxtst6 libxrandr2 libxfixes3 libxcursor1 libx11-xcb1 \
+        libgtk-3-0t64 libgl1 libfontconfig1 libfreetype6 libstdc++6 libudev1 \
+        libusb-1.0-0 libpcsclite1 libnss3 libssl3t64 libzstd1 zlib1g xdg-utils x11-utils
+    fc-cache -f
+    touch /opt/.desktop-ready
+fi
+
+# Download and unpack as the unprivileged desktop user in a private directory.
+install -d -o 1000 -g 1000 -m 0700 /downloads /config/Sparrow
+stage=$(mktemp -d /opt/.sparrow.XXXXXXXX)
+trap 'rm -rf "${stage:?}"' EXIT
+chown 1000:1000 "${stage:?}"
+cd "${stage:?}"
+su-exec 1000:1000 /bin/sh /package/release.sh
+cd /opt
+rm -rf /opt/sparrowwallet
+mv "${stage:?}/extracted/opt/sparrowwallet" /opt/sparrowwallet
+rm -rf "${stage:?}"
+trap - EXIT
+
+install -m 0755 /package/startapp.sh /startapp.sh
+for icon in /opt/noVNC/app/images/icons/*.png /opt/noVNC/app/images/icons/favicon.ico; do
+    install -m 0644 /opt/sparrowwallet/lib/Sparrow.png "${icon:?}"
+done
+
+# Umbrel terminates TLS. Keep nginx variables intact through envsubst.
+printf 'if (%shttp_origin != "https://%shttp_host") { return 403; }\n' '$' '$' > /etc/sparrow-origin.conf
+cd /opt/base/etc/nginx
+if ! grep -Fq 'include /etc/sparrow-origin.conf;' include/vnc.conf; then
+    sed -i '/^location .*websockify/a\    include /etc/sparrow-origin.conf;' include/vnc.conf
+fi
+grep -Fq 'include /etc/sparrow-origin.conf;' include/vnc.conf
+if ! grep -Fq 'X-Frame-Options SAMEORIGIN' default_site.conf; then
+    sed -i '/^server {/a\    add_header X-Frame-Options SAMEORIGIN always;' default_site.conf
+fi
+cd /tmp
+exec /init
