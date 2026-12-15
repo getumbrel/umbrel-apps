@@ -1,0 +1,34 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: zwave-js-ui_app_1
+      APP_PORT: 8091
+
+  app:
+    image: zwavejs/zwave-js-ui:11.28.0@sha256:c57c3d822a232d8ac8f3486924c69ea31922be6306fe521f09defb94811d453a
+    restart: on-failure
+    # Time for the Z-Wave driver to close the stick and save its network cache
+    stop_grace_period: 30s
+    ports:
+      # Z-Wave JS server for Home Assistant. It has no login, so it is only published on the
+      # Umbrel itself, where Home Assistant (host network) reaches it at ws://127.0.0.1:13000.
+      - "127.0.0.1:13000:3000"
+    volumes:
+      - ${APP_DATA_DIR}/data:/usr/src/app/store
+      - ${APP_DATA_DIR}/zwave-settings.json:/usr/src/app/zwave-settings.json:ro
+      # Host /dev so the chosen stick, /dev/serial/by-id links and re-plugged sticks are visible.
+      # Read-only: device nodes can still be opened, but /dev itself can't be changed.
+      - /dev:/dev:ro
+    # Only serial adapters can be opened
+    device_cgroup_rules:
+      - 'c 188:* rw' # ttyUSB (CP210x, CH340, FTDI)
+      - 'c 166:* rw' # ttyACM (USB CDC sticks)
+      - 'c 204:* rw' # ttyAMA (Raspberry Pi UART HATs)
+      - 'c 4:64 rw' # ttyS0 (Raspberry Pi mini UART)
+    environment:
+      # Turns on the Z-Wave JS server and fixes its port to match the mapping above
+      ZWAVE_EXTERNAL_SETTINGS: /usr/src/app/zwave-settings.json
+      # umbrelOS serves the app over HTTPS itself; the app's own HTTPS switch would lock users out
+      FORCE_DISABLE_SSL: "true"
+      # One proxy (umbrelOS) sits in front of the app
+      TRUST_PROXY: "1"

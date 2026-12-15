@@ -1,0 +1,36 @@
+# This file replaces the kibana.yml in the image, so these three lines repeat the image's defaults.
+server.host: "0.0.0.0"
+server.shutdownTimeout: "5s"
+monitoring.ui.container.elasticsearch.enabled: true
+
+# The addresses Kibana puts into the Elastic Agent install commands it shows.
+# allow_edit keeps changes made under Fleet > Settings across restarts: a different default
+# Fleet Server host, or a different Elasticsearch address, for example your Umbrel's IP address.
+xpack.fleet.fleetServerHosts:
+  - id: umbrel-fleet-server
+    name: Umbrel
+    is_default: true
+    host_urls: ["https://${DEVICE_DOMAIN_NAME}:8220"]
+    allow_edit: ["is_default"]
+
+xpack.fleet.outputs:
+  - id: umbrel-elasticsearch
+    name: Umbrel
+    type: elasticsearch
+    is_default: true
+    is_default_monitoring: true
+    hosts: ["http://${DEVICE_DOMAIN_NAME}:9200"]
+    allow_edit: ["hosts"]
+
+# The policy the bundled Fleet Server enrolls itself into.
+xpack.fleet.packages:
+  - name: fleet_server
+    version: latest
+
+xpack.fleet.agentPolicies:
+  - id: fleet-server-policy
+    name: Fleet Server
+    package_policies:
+      - name: fleet_server-1
+        package:
+          name: fleet_server

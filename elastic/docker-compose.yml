@@ -1,0 +1,101 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: elastic_kibana_1
+      APP_PORT: 5601
+
+  elasticsearch:
+    image: elastic/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17
+    restart: on-failure
+    ports:
+      # Elastic Agents and other clients on your network send their data here
+      - "9200:9200"
+    environment:
+      discovery.type: single-node
+      # Set explicitly so Elasticsearch doesn't generate its own certificates and enrollment tokens
+      xpack.security.enabled: "true"
+      ELASTIC_PASSWORD: ${APP_PASSWORD}
+      # Without this, Elasticsearch takes half of the device's memory
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+      # Avoids needing a higher vm.max_map_count on the host
+      node.store.allow_mmap: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 | grep -q 'missing authentication credentials'"]
+      interval: 10s
+      timeout: 10s
+      retries: 60
+    volumes:
+      - ${APP_DATA_DIR}/data/elasticsearch:/usr/share/elasticsearch/data
+
+  # Gives Kibana and Fleet Server their own logins to Elasticsearch. Elastic's own compose example does the same for Kibana.
+  setup:
+    image: elastic/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17
+    restart: on-failure
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTIC_PASSWORD: ${APP_PASSWORD}
+      KIBANA_PASSWORD: ${APP_ELASTIC_KIBANA_PASSWORD}
+    # Keep each command on one line: umbrelOS re-wraps this script, which breaks indented continuation lines.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        set -eo pipefail
+        es=http://elastic_elasticsearch_1:9200
+        # Each step only runs until it has succeeded once, so this still passes after you change the elastic password.
+        # --retry: on first start Elasticsearch can answer 503 for a few seconds after its health check passes.
+        curl -fs -o /dev/null -u "kibana_system:$$KIBANA_PASSWORD" "$$es/_security/_authenticate" || curl -fsS --retry 10 --retry-delay 3 -u "elastic:$$ELASTIC_PASSWORD" -X POST -H "Content-Type: application/json" -d "{\"password\":\"$$KIBANA_PASSWORD\"}" "$$es/_security/user/kibana_system/_password"
+        [ -s /setup/fleet-server-token ] || curl -fsS --retry 10 --retry-delay 3 -u "elastic:$$ELASTIC_PASSWORD" -X POST "$$es/_security/service/elastic/fleet-server/credential/token" | grep -o '"value":"[^"]*"' | cut -d '"' -f 4 | tr -d '\n' > /setup/fleet-server-token
+    volumes:
+      - ${APP_DATA_DIR}/data/setup:/setup
+
+  kibana:
+    image: elastic/kibana:9.6.0@sha256:3f5058edf5156bd99aa0c0fb0dac50a662f46e87b56fbbc64a98aa4b21a1e3d4
+    restart: on-failure
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      # The container name, because other apps on Umbrel's shared network also have a service called "elasticsearch"
+      ELASTICSEARCH_HOSTS: http://elastic_elasticsearch_1:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${APP_ELASTIC_KIBANA_PASSWORD}
+      # Stable keys keep you signed in across restarts and keep saved rules, connectors and Fleet settings readable
+      XPACK_SECURITY_ENCRYPTIONKEY: ${APP_ELASTIC_SESSION_KEY}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${APP_ELASTIC_SAVED_OBJECTS_KEY}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${APP_ELASTIC_REPORTING_KEY}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -I http://localhost:5601 | grep -q 'HTTP/1.1 302 Found'"]
+      interval: 10s
+      timeout: 10s
+      retries: 60
+    volumes:
+      - ${APP_DATA_DIR}/data/kibana:/usr/share/kibana/data
+      - ${APP_DATA_DIR}/kibana.yml:/usr/share/kibana/config/kibana.yml:ro
+
+  # Lets you add and manage Elastic Agents from Kibana
+  fleet-server:
+    image: elastic/elastic-agent:9.6.0@sha256:63eacc3f72d19883303190f4d9749984ea27b80e806d36a26143f7381d6b4d79
+    # The name Fleet Server gets in Kibana's list of agents
+    hostname: fleet-server
+    restart: on-failure
+    depends_on:
+      kibana:
+        condition: service_healthy
+    ports:
+      # Elastic Agents on your network enroll and check in here
+      - "8220:8220"
+    extra_hosts:
+      # Like every agent, Fleet Server sends its own logs to Elasticsearch at your Umbrel's address
+      - "${DEVICE_DOMAIN_NAME}:host-gateway"
+    environment:
+      FLEET_SERVER_ENABLE: "1"
+      FLEET_SERVER_ELASTICSEARCH_HOST: http://elastic_elasticsearch_1:9200
+      FLEET_SERVER_SERVICE_TOKEN_PATH: /setup/fleet-server-token
+      FLEET_SERVER_POLICY_ID: fleet-server-policy
+      STATE_PATH: /state
+    volumes:
+      - ${APP_DATA_DIR}/data/fleet-server:/state
+      - ${APP_DATA_DIR}/data/setup:/setup:ro
