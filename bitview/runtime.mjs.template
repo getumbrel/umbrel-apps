@@ -1,0 +1,77 @@
+import {createHash} from 'node:crypto'
+import {constants, createReadStream, createWriteStream} from 'node:fs'
+import {access, mkdir, rename, rm} from 'node:fs/promises'
+import {pipeline} from 'node:stream/promises'
+import {createGunzip} from 'node:zlib'
+import {resolve} from 'node:path'
+
+const builds = {
+  x64:   ['amd64', '8f66fed72570cf08801fb92027ae6af5310568130828d18cfcfcf8b00b7e5a5e'],
+  arm64: ['arm64', 'b34689d60e6186ae5c7e5546a49b089b6a60e73d69b7176c746db04db9c08896'],
+}
+const release = 'https://github.com/dennysubke/dennys-umbrel-app-store/releases/download/bitview-v0.14.0-1/'
+const networks = {mainnet: 'main', testnet: 'test', testnet4: 'testnet4', regtest: 'regtest', signet: 'signet'}
+
+export async function getBinary(cache, run, arch = process.arch) {
+  if (!Object.hasOwn(builds, arch)) throw new Error('Unsupported CPU')
+  const [platform, expected] = builds[arch]
+  const name = 'bitviewd-linux-' + platform + '.gz'
+  const archive = resolve(cache, expected + '.gz')
+  const binary = resolve(run, 'bitviewd')
+  await mkdir(cache, {recursive: true})
+  async function verified(path) {
+    const hash = createHash('sha256')
+    try {
+      for await (const chunk of createReadStream(path)) hash.update(chunk)
+      return hash.digest('hex') === expected
+    } catch (e) {
+      if (e.code === 'ENOENT') return false
+      throw e
+    }
+  }
+  if (!await verified(archive)) {
+    const part = archive + '.part'
+    await rm(part, {force: true})
+    const response = await fetch(release + name, {signal: AbortSignal.timeout(180000)})
+    if (!response.ok) throw new Error('Release download returned HTTP ' + response.status)
+    await pipeline(response.body, createWriteStream(part, {flags: 'wx', mode: 0o600}))
+    if (!await verified(part)) {
+      await rm(part)
+      throw new Error('Unexpected release checksum')
+    }
+    await rename(part, archive)
+  }
+  // Executables and the RPC cookie live only in this container's private tmpfs.
+  await pipeline(createReadStream(archive), createGunzip(), createWriteStream(binary + '.part', {mode: 0o700}))
+  await rename(binary + '.part', binary)
+  await access(binary, constants.X_OK)
+  return binary
+}
+
+export function requirement(network, info, free, fresh) {
+  if (!Object.hasOwn(networks, network) || networks[network] !== info.chain)
+    return ['Network', 'Restart Bitview after changing the network in Bitcoin Node.']
+  if (info.pruned !== false)
+    return ['Pruning', 'Bitview needs all blocks since genesis. Disable pruning in Bitcoin Node and let it download the missing history.']
+  if (info.initialblockdownload || info.headers !== info.blocks)
+    return ['Syncing', 'Bitcoin Node is still synchronizing. Bitview will start indexing automatically when it catches up.']
+  if (network === 'mainnet' && fresh && free < 290)
+    return ['Storage', 'The initial index needs about 290 GiB of free space. Allow additional room for growth.']
+  if (free < 5)
+    return ['Storage', 'Less than 5 GiB is free. Make space on the data volume to resume indexing.']
+}
+
+export function progress(state, line) {
+  const match = /Indexing block (\d+)/.exec(line)
+  if (match) state.height = Number(match[1])
+  if (/Initializing metrics|Computing metrics|Reloading plugins|Indexing spent outputs/i.test(line))
+    state.detail = 'Computing metrics and preparing the explorer. This can take some time even after all blocks were read.'
+}
+
+export function widget(s) {
+  const item = (title, value, subtext = '') => ({title, text: String(value ?? '–'), subtext})
+  return {
+    type: 'four-stats', refresh: '30s', link: '',
+    items: [item('Status', s.phase), item('Block', s.height), item('Mempool', s.mempool, 'txs'), item('Series', s.series)],
+  }
+}
