@@ -165,16 +165,31 @@ services:
     image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
     restart: on-failure
     network_mode: host
+    # umbrelOS passes the app settings to the container as environment variables,
+    # not to compose interpolation, so LIVEKIT_USE_EXTERNAL_IP is put into the
+    # config here, at start.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        case "$${LIVEKIT_USE_EXTERNAL_IP}" in
+          false) use_external_ip=false ;;
+          *) use_external_ip=true ;;
+        esac
+        export LIVEKIT_CONFIG="$$(printf '%s\n' "$${LIVEKIT_CONFIG}" | sed "s/@USE_EXTERNAL_IP@/$${use_external_ip}/")"
+        exec /livekit-server "$$@"
+      - --
     environment:
       # umbrelOS shows these as the app's username and password, to enter in the
       # LiveKit AVClient module.
       LIVEKIT_KEYS: "foundryvtt: ${APP_PASSWORD}"
+      LIVEKIT_USE_EXTERNAL_IP: "true"
       LIVEKIT_CONFIG: |
         port: 7880
         rtc:
           tcp_port: 7881
           udp_port: 7882
-          use_external_ip: ${LIVEKIT_USE_EXTERNAL_IP:-true}
+          use_external_ip: @USE_EXTERNAL_IP@
           # Keep the home network and VPN addresses next to the public one.
           advertise_internal_ip: true
           # Most home routers do not loop traffic back to their own public address.
