@@ -1,0 +1,26 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: halo-catalog_server_1
+      APP_PORT: 8780
+
+  server:
+    image: ghcr.io/warden-protocol/halo-catalog:0.0.29@sha256:dc4279c1215cf33209e35ee668994a636521a459990d17a2db0197d366b67cdc
+    restart: on-failure
+    init: true
+    stop_grace_period: 30s
+    environment:
+      # Signs you in and seals the wallet in /data. Umbrel shows it as the app's password.
+      HALO_CATALOG_PASSWORD: ${APP_PASSWORD}
+      # The image starts as root only to drop to this user.
+      PUID: "1000"
+      PGID: "1000"
+    ports:
+      # Sharing. Peers are told this port, so inside, published and forwarded must match.
+      - "16881:16881/tcp"
+      - "16881:16881/udp"
+    volumes:
+      - ${APP_DATA_DIR}/data/app:/data
+      - ${APP_DATA_DIR}/data/models:/models
