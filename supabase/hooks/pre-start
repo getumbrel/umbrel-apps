@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+
+# New installations already include the release files. Updates copy only
+# Umbrel's lifecycle files, so import this exact set from the local checkout
+# once. No network access or execution of downloaded scripts is required.
+release=runtime-0.8.6
+destination="$APP_DATA_DIR/$release"
+if [[ ! -d "$destination" ]]; then
+  source_dir="${SCRIPT_APP_REPO_DIR:?Missing local Supabase package}/$release"
+  staging=$(mktemp -d "$APP_DATA_DIR/.supabase-release.XXXXXXXX")
+  trap 'rmdir "$staging" 2>/dev/null || true' EXIT
+  cp -a "$source_dir" "$staging/$release"
+  (cd "$staging/$release" && sha256sum --check --status "$APP_DATA_DIR/runtime.sha256")
+  mv -T "$staging/$release" "$destination"
+fi
