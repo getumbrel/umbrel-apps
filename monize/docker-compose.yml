@@ -1,0 +1,81 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: monize_frontend_1
+      APP_PORT: 3000
+      # MCP clients sign in with a Monize access token and cannot pass the Umbrel login
+      PROXY_AUTH_WHITELIST: "/api/v1/mcp"
+
+  frontend:
+    image: ghcr.io/kenlasko/monize-frontend:1.23.0@sha256:3de2e7a46ea5f0f372f14c50b64e897c6246d3eb945dd3496d847585366f0db4
+    restart: on-failure
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      INTERNAL_API_URL: http://monize_backend_1:3001
+      DISABLE_HTTPS_HEADERS: "true"
+
+  backend:
+    image: ghcr.io/kenlasko/monize-backend:1.23.0@sha256:cb376498c94c97e3a409f08df7f3130ee49093f7de4c51d5b5742e36919ff113
+    user: "1000:1000"
+    restart: on-failure
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3001
+      DATABASE_HOST: monize_postgres_1
+      DATABASE_PORT: 5432
+      DATABASE_NAME: monize
+      DATABASE_USER: monize
+      DATABASE_PASSWORD: ${APP_MONIZE_POSTGRES_PASSWORD}
+      JWT_SECRET: ${APP_MONIZE_JWT_SECRET}
+      ENCRYPTION_KEY: ${APP_MONIZE_ENCRYPTION_KEY}
+      PUBLIC_APP_URL: http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      # Monize only accepts sign-ins and saves from the addresses listed here and in PUBLIC_APP_URL
+      CORS_ORIGIN: http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT},https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT},http://${DEVICE_HOSTNAME}:${APP_PROXY_PORT},https://${DEVICE_HOSTNAME}:${APP_PROXY_PORT},${APP_MONIZE_LOCAL_URLS},http://${APP_HIDDEN_SERVICE}
+      DISABLE_HTTPS_HEADERS: "true"
+      UPDATE_CHECK_ENABLED: "false"
+      # Upstream's default: the public key MSN's own web widgets use, needed for the MSN price source
+      MSN_API_KEY: 0QfOX3Vn51YCzitbLaRkTTBadtWpgTN8NZLW0C1SEM
+    volumes:
+      - ${APP_DATA_DIR}/data/backups:/data/backups
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/v1/health/live').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  postgres:
+    image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    user: "1000:1000"
+    restart: on-failure
+    environment:
+      POSTGRES_DB: monize
+      POSTGRES_USER: monize
+      POSTGRES_PASSWORD: ${APP_MONIZE_POSTGRES_PASSWORD}
+      PGDATA: /data/pgdata
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monize -d monize"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
