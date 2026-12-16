@@ -1,43 +1,65 @@
 manifestVersion: 1
 id: peartune
+storage:
+  dataRoot: data
+folderAccess:
+  - id: umbrel-downloads:music
+    name: Music
+    note: The folder PearTune reads your music from, shown inside PearTune as /music. By default this is the music folder inside Downloads; choose another folder if your music is elsewhere, such as on an external drive. Access is read-only.
+    mounts:
+      - service: app
+        targetPath: /music
+        readOnly: true
+environment:
+  - name: PEARTUNE_DHT_PORT
+    services:
+      - app
+    note: >-
+      Most people can leave this empty: PearTune picks a port itself and no router setup is needed. Advanced: set a fixed UDP port (1 to 65535) only if you want to forward that port on your router so phones on strict networks can reach PearTune directly.
 category: media
 name: PearTune
-version: "1.0.0"
-tagline: Your music, playable anywhere - and shareable with friends
+version: "1.1.15"
+tagline: Your music, playable anywhere and shareable with friends
 description: >-
   Play the music on your Umbrel from anywhere, without exposing your server to the
   internet.
 
 
-  PearTune connects your phone straight to this machine over an encrypted
-  peer-to-peer connection (the Hypercore Protocol). No port forwarding, no VPN, no
-  dynamic DNS, no account, and no copy of your library in anyone's cloud. The music
-  never leaves your hardware: it streams through the live connection while it plays.
+  You listen in the PearTune app on your phone. The iPhone app is on the App Store.
+  The Android app is not on the Play Store yet: for now you install it from
+  PearTune's GitHub releases page.
 
 
-  It reads your existing library. Point it at the Navidrome or Jellyfin you already
-  run and it uses that - your tags, your artwork, your album art, and the server's
-  transcoding. Or point it at a plain folder of files: PearTune reads the tags itself
-  (artist, album, track number, year and embedded cover art), so a folder is a real
-  library, not a list of filenames. You choose the source in the dashboard - no
-  compose file to edit.
+  PearTune connects your phone to your Umbrel over an encrypted connection. No
+  router setup, no account, and no copy of your library in anyone's cloud. If a
+  mobile network blocks a direct connection, the app can pass the still-encrypted
+  stream through a relay run by PeerLoom, which you can turn off in the app.
 
 
-  YOU decide who gets in. Every phone that pairs is a device on this dashboard, with
+  It reads your existing library. By default it looks in the "music" folder inside
+  your Umbrel's Downloads folder and reads the tags itself (artist, album, track
+  number, year and embedded cover art), so a folder is a real library, not a list
+  of filenames. Or point it at the Navidrome or Jellyfin you already run (for
+  Navidrome, choose Subsonic) and it uses that, with your tags and your artwork. You choose the source when you first
+  open PearTune, and can change it later.
+
+
+  You decide who gets in. Every phone that pairs is a device on the dashboard, with
   a name it chose and a person it belongs to. Revoke a device and the music stops
   within a second, mid-song - not "on next login". Revoke a person and every device
-  they hold dies at once. There are no shared passwords or bearer tokens anywhere in
-  the design: every connection is authenticated by the phone's own key.
+  they hold is cut off at once. There are no passwords to share: each phone is
+  recognised by its own key.
 
 
-  That is what makes SHARING safe. Your library is not only for your own phones: let a
+  That is what makes sharing safe. Your library is not only for your own phones: let a
   friend or a family member in and they get their own place here, with their own
-  devices, their own favourites and their own resume points - and no login to pass
-  around. Hand out a guest pass that expires by itself, or cut someone off the moment
-  you want to. They never get a copy of a single file.
+  devices, their own favourites and their own resume points. Hand out a guest pass
+  that expires by itself, or cut someone off the moment you want to.
 
 
-  Pair a phone by scanning the QR code on this dashboard with the PearTune app.
+  To get started, open PearTune from your Umbrel home screen, copy the password
+  umbrelOS shows you and use it to sign in. Follow the short setup, then scan the
+  QR code it shows with the PearTune app.
 releaseNotes: ""
 
 developer: PeerLoom
@@ -47,10 +69,14 @@ repo: https://github.com/peerloomllc/peartune
 support: https://github.com/peerloomllc/peartune/issues
 
 port: 8741
+gallery:
+  - 1.webp
+  - 2.webp
+  - 3.webp
+path: ""
+
 permissions:
   - STORAGE_DOWNLOADS
-gallery: []
-path: ""
 
 defaultUsername: ""
 deterministicPassword: true
