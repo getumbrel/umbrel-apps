@@ -1,6 +1,12 @@
 version: "3.7"
 
 services:
+  # The app needs host networking. Only listen on the Umbrel bridge behind app_proxy.
+  app_proxy:
+    environment:
+      APP_HOST: ${GATEWAY_IP}
+      APP_PORT: 18240
+
   web:
     # Host networking plus kernel TUN mode lets tailscaled create the host
     # tailscale0 interface and routes. umbrelOS host services, such as CIFS
@@ -27,7 +33,7 @@ services:
       - sh
       - -c
       - |
-        tailscale web --listen 0.0.0.0:8240 &
+        tailscale web --listen ${GATEWAY_IP:?Missing Umbrel gateway}:18240 &
 
         (
           for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
