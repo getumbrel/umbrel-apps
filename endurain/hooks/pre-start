@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# This scripts checks the environment file for placeholder values and replaces them with generated keys or system variables.
-
 APP_DIR="$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")"
 APP_DATA_DIR="$APP_DIR/data"
 DESIRED_OWNER="1000:1000"
@@ -14,21 +12,6 @@ if [ ! -f "$ENV_FILE" ]; then
     exit 1
 fi
 
-# Check if the FERNET_KEY value is set to "changeme"
-if grep -Eq '^FERNET_KEY= *changeme$' "$ENV_FILE"; then
-    echo "Placeholder value for FERNET_KEY detected. Generating a new key..."
-
-    # Generate new FERNET key
-    FERNET_KEY=$(python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
-
-    # Replace the placeholder with the new key
-    sed -i -E 's|^FERNET_KEY= *changeme$|FERNET_KEY="'"$FERNET_KEY"'"|' "$ENV_FILE"
-
-    echo "Updated FERNET_KEY in $ENV_FILE"
-else
-    echo "FERNET_KEY is already set. No changes made."
-fi
-
 # Avahi may advertise umbrel-2.local after a name collision while the kernel
 # hostname (and DEVICE_DOMAIN_NAME) remains umbrel. Use the reachable LAN name.
 avahi_hostname=$(busctl --timeout=2 call org.freedesktop.Avahi / org.freedesktop.Avahi.Server GetHostNameFqdn 2>/dev/null |
@@ -37,12 +20,19 @@ avahi_hostname="${avahi_hostname%.}"
 
 # Production authentication requires HTTPS. Follow changes to Umbrel-generated
 # LAN names while preserving custom hostnames, ports, and other settings.
-python3 - "$ENV_FILE" "$DEVICE_DOMAIN_NAME" "$avahi_hostname" "${APP_DATA_DIR}/.endurain-host" <<'PYTHON'
+settings() {
+	python3 - "$ENV_FILE" "$DEVICE_DOMAIN_NAME" "$avahi_hostname" "${APP_DATA_DIR}/.endurain-host" "$@" <<'PYTHON'
 from pathlib import Path
+import json
+import os
 import re
+import stat
+import subprocess
 import sys
+import tempfile
 
 path = Path(sys.argv[1])
+retiring = sys.argv[5] == "retire"
 # Older packages did not record the generated address. Recognize the device's
 # default name and Avahi collision suffixes, e.g. umbrel.local / umbrel-5.local.
 device_name = sys.argv[2].removesuffix(".local")
@@ -67,16 +57,80 @@ def migrate_host(match):
         value = "https://" + value[len("http://"):]
     return f"{prefix}{quote}{value}{quote}{suffix}"
 
-original = path.read_text()
-updated = re.sub(r"^(ENDURAIN_HOST=[ \t]*)([\"']?)([^\"'\s]+)\2([^\r\n]*)$",
-                 migrate_host, original, flags=re.MULTILINE)
-if updated != original:
-    path.write_text(updated)
-    print("Updated Endurain's HTTPS address.")
+# Match complete assignments, including escaped quotes and embedded newlines.
+# A continuation line can itself look like a setting.
+assignment = re.compile(
+    r'''(?m)^[ \t]*(?:export[ \t]+)?([\w.-]+)[ \t]*[=:][ \t]*'''
+    r'''(?:"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|[^\r\n]*)[^\r\n]*(?:\r?\n|$)'''
+)
+retired = set("""
+    ACCESS_TOKEN_EXPIRE_MINUTES REFRESH_TOKEN_EXPIRE_DAYS SESSION_IDLE_TIMEOUT_ENABLED
+    SESSION_IDLE_TIMEOUT_HOURS SESSION_ABSOLUTE_TIMEOUT_HOURS READ_NOTIFICATION_RETENTION_DAYS
+    REVERSE_GEO_PROVIDER REVERSE_GEO_RATE_LIMIT GEOCODES_MAPS_API PHOTON_API_HOST PHOTON_API_USE_HTTPS
+    NOMINATIM_API_HOST NOMINATIM_API_USE_HTTPS SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_FROM
+    SMTP_SECURE SMTP_SECURE_TYPE SMTP_PASSWORD SMTP_PASSWORD_FILE ALGORITHM ALGORITHM_FILE
+""".split())
+
+def update(match):
+    key, line = match[1], match[0]
+    if retiring:
+        return "" if key in retired else line
+    if re.fullmatch(r"FERNET_KEY= *changeme", line.rstrip()):
+        from cryptography.fernet import Fernet
+        return f'FERNET_KEY="{Fernet.generate_key().decode()}"\n'
+    if key == "ENDURAIN_HOST":
+        return re.sub(r"^(ENDURAIN_HOST=[ \t]*)([\"']?)([^\"'\s]+)\2([^\r\n]*)", migrate_host, line)
+    return line
+
+def environment(file):
+    # Let the installed Compose parser check both files. Never print its output.
+    config = {"services": {"app": {"image": "endurain", "env_file": [str(file)]}}}
+    result = subprocess.run(["docker", "compose", "-p", "endurain", "-f", "-", "config", "--format", "json"],
+                            input=json.dumps(config), text=True, capture_output=True)
+    if result.returncode:
+        sys.exit("Cannot validate Endurain settings. Original file retained.")
+    return json.loads(result.stdout)["services"]["app"].get("environment", {})
+
+original = path.read_bytes()
+updated = assignment.sub(update, original.decode()).encode()
+if retiring or updated != original:
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        candidate = Path(directory) / "settings.env"
+        candidate.write_bytes(updated)
+        after = environment(candidate)
+        if retiring:
+            before = environment(path)
+            expected = {k: v for k, v in before.items() if k not in retired}
+            if after != expected:
+                sys.exit("Other Endurain settings would change. Original file retained.")
+            if updated == original:
+                sys.exit(0)
+            # 0.21 ignores SMTP fields without SMTP_HOST. Keep them recoverable,
+            # along with the fixed signing algorithm and any inactive provider keys.
+            active = {k for k in before.keys() & retired if not k.startswith(("SMTP_", "ALGORITHM"))}
+            if (active or "SMTP_HOST" in before) and sys.argv[6] != "imported":
+                sys.exit("Endurain settings import unconfirmed. Original file retained.")
+            backup = path.with_name(".settings-pre-v022.env")
+            saved = Path(directory) / "original"
+            saved.write_bytes(original)
+            saved.chmod(0o600)
+            try:
+                os.link(saved, backup)
+            except FileExistsError:
+                info = backup.lstat()
+                if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                        or stat.S_IMODE(info.st_mode) != 0o600 or backup.read_bytes() != original):
+                    sys.exit("Existing Endurain backup differs. Original file retained.")
+        info = path.stat()
+        os.chown(candidate, info.st_uid, info.st_gid)
+        candidate.chmod(info.st_mode & 0o777)
+        candidate.replace(path)
 if managed_host and managed_host != previous_host:
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_text(managed_host + "\n")
 PYTHON
+}
+settings prepare
 
 # Updates do not copy data directories from the package. Prepare Redis storage
 # for the user in the pinned Redis image before the new sidecar starts.
@@ -153,66 +207,96 @@ if [[ -d "${APP_DATA_DIR}/logs" ]]; then
 	echo "Set recursive ownership of ${APP_DATA_DIR}/logs to ${DESIRED_OWNER}"
 fi
 
-# Endurain 0.21 only starts on a database whose 0.20 data migrations have all
-# finished, and refuses otherwise. Installs that skipped 0.20 (the store shipped
-# 0.19.x until October 2026) would be stuck, so run 0.20.2 once to finish them.
-# This is best effort: if it fails, 0.21 still refuses safely and the next start
-# retries. Fresh installs and installs that are already migrated skip it.
-BRIDGE_IMAGE="ghcr.io/endurain-project/endurain:v0.20.2@sha256:045af8835f82df64203b4e025baa2c603512da9c2e17babd0044533452cc20d6"
-BRIDGE_CONTAINER="endurain_v020_bridge"
-BRIDGE_DONE_FILE="${APP_DATA_DIR}/.v020-migrations-done"
-
-# Prints how many 0.20 data migrations are still pending (0 when there are no
-# users yet, or when 0.21 has already retired the migrations table).
-pending_migrations() {
-	local result
-	result=$(docker exec endurain_db_1 psql -U endurain -d endurain -tAc \
-		"SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM users) THEN 0 ELSE 9 - (SELECT count(*) FROM migrations WHERE executed AND id IN (1,2,3,4,5,6,8,9,10)) END" 2>/dev/null) || result=0
-	[[ "${result}" =~ ^[0-9]+$ ]] || result=0
-	echo "${result}"
-}
-
-bridge_v020() {
-	"${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" up --detach --wait db || return 1
-	[[ "$(pending_migrations)" -gt 0 ]] || return 0
-
-	echo "Finishing Endurain 0.20 data migrations before starting 0.21. This can take a while on large libraries..."
-	local network bridge_env
-	network=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' endurain_db_1) || return 1
-	bridge_env=$(mktemp)
-	# docker run keeps quotes that Compose strips from settings.env, so strip them here.
-	sed -E "s/^([A-Za-z_][A-Za-z0-9_]*)=[[:space:]]*([\"']?)(.*)\2[[:space:]]*$/\1=\3/" "${ENV_FILE}" > "${bridge_env}"
-	docker rm -f "${BRIDGE_CONTAINER}" >/dev/null 2>&1 || true
-	docker run --detach --name "${BRIDGE_CONTAINER}" --network "${network}" \
-		--env-file "${bridge_env}" \
-		-e DB_TYPE=postgres -e DB_HOST=endurain_db_1 -e DB_PORT=5432 -e DB_PASSWORD=endurain \
-		-e SECRET_KEY="${APP_PASSWORD}" -e BEHIND_PROXY=true -e DEPLOYMENT_PROFILE=local -e WEB_WORKERS=1 \
-		-v "${APP_DATA_DIR}/app:/app/backend/data" -v "${APP_DATA_DIR}/logs:/app/backend/logs" \
-		"${BRIDGE_IMAGE}" >/dev/null
-	local status=$?
-	rm -f "${bridge_env}"
-	[[ ${status} -eq 0 ]] || return 1
-
-	# Wait up to 2 hours, or until 0.20 stops on its own.
-	for _ in $(seq 1 720); do
-		[[ "$(pending_migrations)" -eq 0 ]] && break
-		[[ "$(docker inspect -f '{{.State.Running}}' "${BRIDGE_CONTAINER}" 2>/dev/null)" == "true" ]] || break
-		sleep 10
-	done
-	docker logs --tail 20 "${BRIDGE_CONTAINER}" 2>&1 || true
-	docker rm -f "${BRIDGE_CONTAINER}" >/dev/null 2>&1 || true
-	[[ "$(pending_migrations)" -eq 0 ]]
-}
-
-if [[ ! -f "${BRIDGE_DONE_FILE}" ]]; then
-	if [[ ! -d "${APP_DATA_DIR}/db/pgdata" ]]; then
-		touch "${BRIDGE_DONE_FILE}"
-	elif bridge_v020; then
-		echo "Endurain 0.20 data migrations are complete."
-		touch "${BRIDGE_DONE_FILE}"
-	else
-		echo "Could not finish the Endurain 0.20 data migrations. Endurain 0.21 will refuse to start; restart the app to retry."
-	fi
+# Each release retires the previous data migrations. Never run an older
+# checkpoint again after the next release has removed its migration rows.
+done020="${APP_DATA_DIR}/.v020-migrations-done"
+done021="${APP_DATA_DIR}/.v021-migrations-done"
+[[ ! -f "$done021" ]] || exit 0
+if [[ ! -d "${APP_DATA_DIR}/db/pgdata" ]]; then
+	touch "$done020" "$done021"
+	exit 0
 fi
 
-exit 0
+compose() {
+	"${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" "$@"
+}
+
+query() {
+	docker exec endurain_db_1 psql -X -U endurain -d endurain -tAc "$1"
+}
+
+# Force warning visibility only in the checkpoint. Compose uses the same quoting,
+# secrets, proxy configuration, network and storage as a normal start.
+bridge() (
+	local container="endurain_${1}_bridge" override
+	override=$(mktemp)
+	trap 'rm -f "$override"; docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+	printf 'services:\n  app:\n    image: %s\n    restart: "no"\n' "$2" > "$override"
+	docker rm -f "$container" >/dev/null 2>&1 || true
+	compose -f "$override" run --detach --no-deps -e LOG_LEVEL=warning --name "$container" app >/dev/null 2>&1
+
+	# Allow up to two hours for large libraries. Never print the logs, which
+	# can include onboarding tokens. The 0.21 API opens only after settings
+	# import commits, later than the final migration row.
+	for _ in $(seq 1 720); do
+		[[ "$(docker inspect -f '{{.State.Running}}' "$container")" == true ]] || break
+		if [[ "$1" == v020 ]]; then
+			[[ "$(revision)" == d54bdd779392 && "$(ready020)" == t ]] && exit 0
+		elif docker exec "$container" curl -fsS --max-time 5 http://127.0.0.1:8080/api/v1/health >/dev/null 2>&1; then
+			[[ "$(revision)" == e95a7c1d4b36 ]] || break
+			[[ "$(query 'SELECT NOT EXISTS (SELECT 1 FROM users) OR count(*) = 4 FROM migrations WHERE executed AND id IN (11,12,13,14)')" == t ]] || break
+			# Invalid mail/geocoding settings are skipped with a warning.
+			local logs
+			logs=$(docker logs "$container" 2>&1)
+			[[ "$logs" != *"settings were left unchanged"* ]] || break
+			local status=unconfirmed
+			[[ "$logs" != *"Their values were saved to the database"* ]] || status=imported
+			settings retire "$status"
+			exit 0
+		fi
+		sleep 10
+	done
+	echo "Endurain $1 checkpoint failed. Settings retained. Check the configuration and restart to retry."
+	exit 1
+)
+
+ready020() {
+	query 'SELECT NOT EXISTS (SELECT 1 FROM users) OR count(*) = 9 FROM migrations WHERE executed AND id IN (1,2,3,4,5,6,8,9,10)'
+}
+
+image020="ghcr.io/endurain-project/endurain:v0.20.2@sha256:045af8835f82df64203b4e025baa2c603512da9c2e17babd0044533452cc20d6"
+
+# Only released schema heads are safe entry points. The next release deletes
+# old data migration rows, and markers may be missing after a restore.
+revision() {
+	query 'SELECT version_num FROM alembic_version'
+}
+
+compose up --detach --wait db >/dev/null 2>&1 || { echo "Could not start the Endurain database."; exit 1; }
+schema=$(revision)
+case "$schema" in
+	a7d3e91c5b20) # 0.22 already started before the marker was written
+		touch "$done020" "$done021"
+		exit 0
+		;;
+	e95a7c1d4b36) ;; # 0.21
+	d54bdd779392) # 0.20
+		ready=$(ready020)
+		case "$ready" in
+			t) ;;
+			f) bridge v020 "$image020" ;;
+			*) exit 1 ;;
+		esac
+		;;
+	72e2079576d3|2fb0ae78dea9|86b2e24e227e|3c4d5e6f7a8b|2af2c0629b37|ed5f1c867943|da1a7a9cf8ac|215d794b3041|262ec21a6c15|a4dd90d4f76e)
+		# Shipped 0.12.7 through 0.19.4
+		bridge v020 "$image020"
+		;;
+	*)
+		echo "Unknown or incomplete Endurain schema. Refusing to run an older release."
+		exit 1
+		;;
+esac
+touch "$done020"
+bridge v021 ghcr.io/endurain-project/endurain:v0.21.2@sha256:dc74884c2875ea6a8c4273e6f9e85b972e36f5ab286ae37bd3884e3fb6e1c60a
+touch "$done021"
