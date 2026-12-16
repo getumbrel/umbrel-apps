@@ -1,0 +1,92 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: ente_web_1
+      APP_PORT: 3100
+
+  web:
+    image: ghcr.io/ente/web:49b0b5495a5ded1df850e84fcd993a5880745324@sha256:e10c06be14ba58563e9c859931d45239d008f721cb067d545411947dceb753ec
+    restart: on-failure
+    # The image takes the API address as one full URL. Build it from SERVER_ADDRESS so users have a single setting to change.
+    entrypoint: sh -c 'ENTE_API_ORIGIN="http://$$SERVER_ADDRESS:${APP_ENTE_API_PORT}" exec /docker-entrypoint.sh nginx -g "daemon off;"'
+    environment:
+      SERVER_ADDRESS: ${DEVICE_DOMAIN_NAME}
+    volumes:
+      - ${APP_DATA_DIR}/https-redirect.conf:/etc/nginx/conf.d/https-redirect.conf:ro
+    ports:
+      - ${APP_ENTE_ALBUMS_PORT}:3002
+
+  museum:
+    image: ghcr.io/ente/server:0ff1d2c49460a197e041035aceab44a4a1b1a132@sha256:a6017ea58c2499bc0c5818d368093e1e8e68fcc8c261c6c49cdcc981a03996e4
+    restart: on-failure
+    user: "1000:1000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c 'ENTE_S3_B2_EU_CEN_ENDPOINT="$$SERVER_ADDRESS:${APP_ENTE_STORAGE_PORT}" ENTE_APPS_PUBLIC_ALBUMS="http://$$SERVER_ADDRESS:${APP_ENTE_ALBUMS_PORT}" exec ./museum'
+    environment:
+      SERVER_ADDRESS: ${DEVICE_DOMAIN_NAME}
+      ENTE_DB_HOST: ente_postgres_1
+      ENTE_DB_USER: ente
+      ENTE_DB_PASSWORD: ${APP_ENTE_DB_PASSWORD}
+      ENTE_S3_ARE_LOCAL_BUCKETS: "true"
+      ENTE_S3_B2_EU_CEN_KEY: ente
+      ENTE_S3_B2_EU_CEN_SECRET: ${APP_ENTE_STORAGE_PASSWORD}
+      ENTE_S3_B2_EU_CEN_REGION: eu-central-2
+      ENTE_S3_B2_EU_CEN_BUCKET: b2-eu-cen
+      ENTE_KEY_ENCRYPTION: ${APP_ENTE_ENCRYPTION_KEY}
+      ENTE_KEY_HASH: ${APP_ENTE_HASH_KEY}
+      ENTE_JWT_SECRET: ${APP_ENTE_JWT_SECRET}
+      ENTE_INTERNAL_HARDCODED_OTT_LOCAL_DOMAIN_SUFFIX: "@umbrel.local"
+      ENTE_INTERNAL_HARDCODED_OTT_LOCAL_DOMAIN_VALUE: "123456"
+    # Clients upload to storage at SERVER_ADDRESS, and museum checks each upload at that same address.
+    extra_hosts:
+      - ${DEVICE_DOMAIN_NAME}:host-gateway
+    ports:
+      - ${APP_ENTE_API_PORT}:8080
+
+  postgres:
+    image: postgres:15.20@sha256:868b5ee219026c0f34c99d696d4494ccb3705cf1a18bed1e0b9de64d9c011ccd
+    restart: on-failure
+    user: "1000:1000"
+    environment:
+      POSTGRES_USER: ente
+      POSTGRES_PASSWORD: ${APP_ENTE_DB_PASSWORD}
+      POSTGRES_DB: ente_db
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -q -d ente_db -U ente
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  minio:
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293
+    restart: on-failure
+    user: "1000:1000"
+    command: server /data --address ":3200"
+    environment:
+      MINIO_ROOT_USER: ente
+      MINIO_ROOT_PASSWORD: ${APP_ENTE_STORAGE_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data/minio:/data
+    ports:
+      - ${APP_ENTE_STORAGE_PORT}:3200
+
+  # Museum gives every account 10 GB and has no setting to change that. This lifts the limit to the same 100 TB that Ente's own `ente admin update-subscription --no-limit` sets.
+  quota:
+    image: postgres:15.20@sha256:868b5ee219026c0f34c99d696d4494ccb3705cf1a18bed1e0b9de64d9c011ccd
+    restart: on-failure
+    user: "1000:1000"
+    # The loop has nothing to shut down, so stop it at once instead of waiting out the 10 second grace period.
+    stop_signal: SIGKILL
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: ente_postgres_1
+      PGUSER: ente
+      PGPASSWORD: ${APP_ENTE_DB_PASSWORD}
+      PGDATABASE: ente_db
+    command: ["sh", "-c", "while true; do psql -qc \"UPDATE subscriptions SET storage = 109951162777600 WHERE product_id = 'free' AND storage = 10737418240\"; sleep 30; done"]

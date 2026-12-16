@@ -1,0 +1,22 @@
+# umbrelOS serves this app over both HTTP and HTTPS, but Ente's API and storage
+# ports are plain HTTP, and browsers block an HTTPS page from calling them.
+# Send HTTPS visitors to the HTTP address, where everything works. This is a
+# page and not a 302 because the Umbrel login form refuses to follow a redirect
+# to HTTP.
+server {
+    listen 3100;
+
+    location / {
+        default_type text/html;
+        if (${APP_ENTE_NGINX_DOLLAR}http_x_forwarded_proto = https) {
+            return 200 '<script>location.replace("http://"+location.host+"/")</script>';
+        }
+        proxy_pass http://127.0.0.1:3000;
+
+        # Browsers only offer the clipboard API on HTTPS pages, so Ente's copy
+        # buttons (album links, recovery key) would do nothing here. Give them the
+        # older copy command to use instead. sub_filter needs an uncompressed page.
+        proxy_set_header Accept-Encoding "";
+        sub_filter '<head>' '<head><script>if(!navigator.clipboard)navigator.clipboard={writeText:function(t){var f=function(e){e.clipboardData.setData("text/plain",t);e.preventDefault()};document.addEventListener("copy",f);var ok=document.execCommand("copy");document.removeEventListener("copy",f);return ok?Promise.resolve():Promise.reject(new Error("Copy failed"))}}</script>';
+    }
+}
