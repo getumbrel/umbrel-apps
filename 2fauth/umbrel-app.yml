@@ -2,38 +2,86 @@ manifestVersion: 2.0
 id: 2fauth
 storage:
   dataRoot: data
+environment:
+  - name: MAIL_MAILER
+    services:
+      - server
+    default: "log"
+    options:
+      - "log"
+      - "smtp"
+    note: >-
+      Select smtp to let 2FAuth send emails, such as password reset links, then fill in the SMTP settings below. With log, no emails are sent, so a forgotten password cannot be reset.
+  - name: MAIL_HOST
+    services:
+      - server
+    note: >-
+      Your email provider's SMTP server, such as smtp.example.com.
+  - name: MAIL_PORT
+    services:
+      - server
+    default: "587"
+    note: >-
+      SMTP server port. Use the port your email provider gives, usually 587.
+  - name: MAIL_USERNAME
+    services:
+      - server
+    note: >-
+      The username for your email provider's SMTP server.
+  - name: MAIL_PASSWORD
+    services:
+      - server
+    note: >-
+      The password for your email provider's SMTP server. Some providers require a separate password created for apps instead of your normal one.
+  - name: MAIL_FROM_ADDRESS
+    services:
+      - server
+    note: >-
+      Sender address, such as 2fauth@example.com. Use an address your SMTP provider lets you send from.
 category: files
 name: 2FAuth
 version: "9.1.0"
-tagline: Manage your two-factor authentication codes from your own server
+tagline: Get your two-factor authentication codes in your browser
 description: >-
-  2FAuth is a web app for managing your two-factor authentication (2FA) accounts and generating their security codes. It is a self-hosted alternative to one-time passcode apps like Google Authenticator, designed for both mobile and desktop, with a clean interface that does not show stressful countdowns for every account at once.
+  2FAuth keeps your two-factor authentication (2FA) accounts in one place and generates the security codes that websites ask for when you sign in. It is a browser-based alternative to one-time passcode apps like Google Authenticator, designed for both mobile and desktop, with an interface that does not show countdowns for every account at once.
 
 
-  **Getting started:** The first account you register becomes the administrator. Registration stays open for more users until you turn it off in 2FAuth's administration settings.
+  **Getting started**
 
 
-  **Using the camera and security keys**
+  When you open 2FAuth, your browser shows a certificate warning. This is expected and you can continue past it. 2FAuth opens over HTTPS because browsers only allow the camera, used to scan QR codes, and security keys such as a YubiKey on a secure connection. The warning only goes away on a device if you install Umbrel's certificate on it, following the instructions under **Settings → Advanced settings** in umbrelOS, which most people do not need to do.
 
 
-  Browsers only allow the camera, used to scan QR codes, and security keys such as a YubiKey on a secure HTTPS connection. Options include:
-    - **Local HTTPS:** Available on umbrelOS 2.0 or later for connections on your local network. This requires installing and trusting Umbrel's certificate on each device, following the instructions under **Settings → Advanced settings**.
-    - **Tailscale Serve:** A private HTTPS address that works at home and away, with Tailscale connected on your devices.
+  There is no default login. Click **Register** to create your account. The first account registered becomes the administrator. Anyone else who can open the app can also register until you turn on **Disable registration** under **Admin → Authentication** in 2FAuth.
 
 
-  Security keys are tied to your Umbrel's .local address, so open 2FAuth through that address when you register or use a security key.
+  After you register, 2FAuth offers to set up a security key. This is optional, and you can choose **Maybe later**. Signing in with a security key only works at your Umbrel's .local address, the one the app opens at. At any other address, such as your Umbrel's IP address or a Tailscale address, sign in with your password instead.
+
+
+  A forgotten password can only be reset by email, and 2FAuth sends no email until you enter your email provider's SMTP details in the app's settings on Umbrel. Do this before you need it, because there is no other way to reset a password.
+
+
+  When you add an account, 2FAuth looks up a logo for the service by its name in public icon collections, and it checks GitHub weekly for new 2FAuth releases. The logo lookup can be switched off under **Settings → Options** and the update check under **Admin → App setup**.
 
 
   **Features**
-    - Organize your 2FA accounts into groups
-    - Add accounts by scanning or uploading a QR code, or manually with an advanced form
-    - Edit accounts, including imported ones
-    - Generate TOTP, HOTP, and Steam Guard codes
-    - Import accounts from Google Authenticator and other apps, and export them for backup
-    - Sign in with a security key and turn off the password login form
-    - Optionally encrypt sensitive data stored in the database
-    - Log out automatically after a period of inactivity or when a code is copied
-    - Fill in codes from your browser with the official 2FAuth browser extension, using a personal access token
+
+
+  - Organize your 2FA accounts into groups
+
+  - Add accounts by scanning or uploading a QR code, or by typing in the details
+
+  - Works with the standard codes most websites use (TOTP and HOTP), plus Steam Guard
+
+  - Import accounts from Google Authenticator and other apps, and export them for backup
+
+  - Sign in with a security key, and optionally make it the only way to sign in
+
+  - Optionally encrypt the sensitive data 2FAuth stores
+
+  - Log out automatically after a period of inactivity or when a code is copied
+
+  - Use the official 2FAuth browser extension by entering your 2FAuth address and a personal access token created under **Settings → OAuth**
 releaseNotes: ""
 developer: Bubka
 website: https://2fauth.app/
@@ -41,7 +89,12 @@ dependencies: []
 repo: https://github.com/Bubka/2FAuth
 support: https://github.com/Bubka/2FAuth/issues
 port: 8883
-gallery: []
+gallery:
+  - 1.webp
+  - 2.webp
+  - 3.webp
+  - 4.webp
+  - 5.webp
 path: ""
 requiresHttps: true
 defaultUsername: ""

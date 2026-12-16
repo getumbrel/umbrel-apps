@@ -1,13 +1,9 @@
-version: "3.7"
-
 services:
   app_proxy:
     environment:
       APP_HOST: 2fauth_server_1
       APP_PORT: 8000
-      # The official 2FAuth browser extension calls the REST API with a personal
-      # access token and cannot send Umbrel's login cookie. Every /api/v1 route
-      # except a deprecated stub requires 2FAuth's own API authentication.
+      # The 2FAuth browser extension signs in with a personal access token and cannot pass the Umbrel login
       PROXY_AUTH_WHITELIST: "/api/v1/*"
 
   server:
@@ -16,19 +12,12 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data/app:/2fauth
     environment:
+      # Names the session cookie and the sender of emails, which otherwise fall back to "laravel"
       APP_NAME: 2FAuth
-      APP_ENV: production
-      APP_DEBUG: "false"
-      # 2FAuth uses the first 32 characters of a non-base64 key (trimAppKey).
+      # 2FAuth uses the first 32 characters as its encryption key
       APP_KEY: ${APP_SEED}
-      APP_TIMEZONE: UTC
-      # Used for the content security policy and as the WebAuthn origin.
+      # Security keys are registered against this address, and links in emails point to it
       APP_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
       TRUSTED_PROXIES: ${NETWORK_IP}/16
-      LOG_CHANNEL: daily
-      LOG_LEVEL: notice
-      CACHE_DRIVER: file
-      SESSION_DRIVER: file
-      DB_CONNECTION: sqlite
-      DB_DATABASE: /srv/database/database.sqlite
+      # No email is sent until SMTP is set up in the app's settings on Umbrel
       MAIL_MAILER: log
