@@ -1,16 +1,24 @@
 version: "3.7"
 
 services:
+  # The app needs host networking. Only listen on the Umbrel bridge behind app_proxy.
+  app_proxy:
+    environment:
+      APP_HOST: ${GATEWAY_IP}
+      APP_PORT: 18840
+      # Keep monitoring available. Some other GET routes change or delete devices.
+      PROXY_AUTH_WHITELIST: "/api/all,/api/status,/api/status/*,/metrics"
+
   web:
     image: aceberg/watchyourlan:2.1.4@sha256:f77532ca7c3c9a4398cb094df7674013a3d7fcf4699386f1e456c24df6fef00e
-    network_mode: "host"        
+    network_mode: "host"
     restart: on-failure
     stop_grace_period: 1m
     init: true
     environment:
       TZ: "UTC"                         # required: needs your TZ for correct time
-      HOST: "0.0.0.0"                   # optional, default: 0.0.0.0
-      PORT: "8840"                      # optional, default: 8840
+      HOST: ${GATEWAY_IP:?Missing Umbrel gateway}
+      PORT: "18840"
       # Exclude to allow custom config:
       # TIMEOUT: "120"                    # optional, time in seconds, default: 120
       # THEME: "sand"                     # optional
