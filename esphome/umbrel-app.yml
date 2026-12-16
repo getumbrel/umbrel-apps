@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: automation
 name: ESPHome
-version: "2026.11.3-patch.1"
+version: "2026.12.0"
 tagline: Intelligently manage all your ESP8266/ESP32 devices
 description: >-
   ESPHome is a system to control your ESP8266/ESP32 by simple yet powerful configuration files and control them remotely through Home Automation systems.
@@ -22,28 +22,22 @@ path: ""
 defaultUsername: "umbrel"
 deterministicPassword: true
 torOnly: false
-releaseNotes: >-
-  The ESPHome dashboard now requires authentication. You can find your login details under Default credentials in the app’s settings on Umbrel. Your devices and their credentials are unchanged.
+releaseNotes: |-
+  ⚠️ Before updating device firmware, update Home Assistant to 2026.9.0 or newer. Older versions can remove and recreate device entities and delete helpers that depend on them.
 
+  Review the December upgrade checklist before rebuilding firmware: https://esphome.io/blog/2026/12/16/esphome-2026-12/
+  Replace ESP32 `neopixelbus` lights with `esp32_rmt_led_strip`, rename cover `on_open` triggers to `on_opened`, and remove or update framework pins older than ESP-IDF 5.4.3 or Arduino 3.3. Check sensor calibration, custom lambdas, external components, and private TLS/WPA3 settings against the checklist. Downgrading ESP32 firmware to 2026.11.x or older can reset small stored values, including switch states and restored globals.
 
-  ⚠️ Review the upstream upgrade checklist before rebuilding device firmware. Sub-devices under `esphome: devices:` now need `relation: via` or `relation: child`. ESP32 builds require ESP-IDF 5.1 or newer. HTTP-request scripts may need `mode: queued` or `mode: parallel` to preserve repeated runs. Check power-meter calibration on Beken and Realtek chips, renamed configuration options, custom lambdas, and external components.
+  - ESP32 builds now use ESP-IDF 6.1.1 and Arduino 4.0.0 by default.
+  - ESP8266 firmware is smaller, and devices use less memory across platforms.
+  - Compressed over-the-air updates decompress faster, with faster configuration checks and leaner automations.
+  - A new `store_yaml` component can keep a recoverable configuration on your device. New sensors, displays, and networking options are also available.
 
+  The dashboard requires authentication; find your login details under Default credentials in the app's settings on Umbrel. Device credentials are unchanged.
 
-  If upgrading from before 2026.10, ESP8266 now defaults to the native Arduino toolchain; `toolchain: platformio` remains a temporary fallback for custom frameworks. Sendspin requires Music Assistant 2.10.7 or newer (or 2.11.0b4 or newer). Review the October upgrade checklist too: https://esphome.io/blog/2026/10/21/esphome-2026-10/
+  If skipping earlier releases, review the November and October upgrade checklists too: https://esphome.io/blog/2026/11/18/esphome-2026-11/ and https://esphome.io/blog/2026/10/21/esphome-2026-10/
+  Sendspin requires Music Assistant 2.10.7 or newer (or 2.11.0b4 or newer); set `static_delay_adjustable: false` before rebuilding firmware if direct-speaker devices should not accept server-controlled delay.
 
-
-  Sendspin now allows the server to adjust static playback delay by default. If your device drives speakers directly and you do not want server-controlled delay, set `static_delay_adjustable: false` before rebuilding its firmware.
-
-
-  This security update replaces a vulnerable JSON-processing dependency in the Device Builder with a patched alternative. Updating is recommended.
-
-
-  Firmware fixes improve Bluetooth shutdown reliability, Ethernet initialization failure handling, ESP8266 delay timing, and Wi-Fi preference handling. ESP32 builds also correctly retain overridden built-in components when using cached ESP-IDF components.
-
-
-  Upgrade checklist: https://esphome.io/blog/2026/11/18/esphome-2026-11/
-
-
-  Full release notes can be found at https://github.com/esphome/esphome/releases/tag/2026.11.3
+  Full release notes can be found at https://github.com/esphome/esphome/releases/tag/2026.12.0
 submitter: ShonP40
 submission: https://github.com/getumbrel/umbrel-apps/pull/43
