@@ -10,7 +10,7 @@ services:
       PROXY_AUTH_WHITELIST: "/api/*"
 
   app:
-    image: ghcr.io/bookorbit/bookorbit:3.7.0@sha256:0d5f4a31576a2bcd96afa77b8eac75c3b8df395f0f9b9215995de59236f22b95
+    image: ghcr.io/bookorbit/bookorbit:3.12.0@sha256:c0f918854cfe3c19f2e7f0480e38ddadb0a577d182c902ecc7f0dffc0e634a92
     # No user: the entrypoint starts as root, fixes /data ownership, then
     # drops to PUID:PGID.
     restart: on-failure
@@ -33,6 +33,7 @@ services:
       EMAIL_ENCRYPTION_KEY: ${APP_BOOKORBIT_EMAIL_KEY}
       MIGRATION_ENCRYPTION_KEY: ${APP_BOOKORBIT_MIGRATION_KEY}
       BOOK_REQUEST_ENCRYPTION_KEY: ${APP_BOOKORBIT_REQUEST_KEY}
+      AI_ENCRYPTION_KEY: ${APP_BOOKORBIT_AI_KEY}
       LIBRARY_BROWSE_ROOT: /books
     volumes:
       - ${APP_DATA_DIR}/data/app:/data
@@ -58,7 +59,7 @@ services:
         condition: service_healthy
 
   db:
-    image: pgvector/pgvector:0.8.7-pg18@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
+    image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m

@@ -3,3 +3,4 @@ export APP_BOOKORBIT_JWT_SECRET="$(derive_entropy "${app_entropy_identifier}-jwt
 export APP_BOOKORBIT_EMAIL_KEY="$(derive_entropy "${app_entropy_identifier}-email-encryption-key")"
 export APP_BOOKORBIT_MIGRATION_KEY="$(derive_entropy "${app_entropy_identifier}-migration-encryption-key")"
 export APP_BOOKORBIT_REQUEST_KEY="$(derive_entropy "${app_entropy_identifier}-book-request-encryption-key")"
+export APP_BOOKORBIT_AI_KEY="$(derive_entropy "${app_entropy_identifier}-ai-encryption-key")"
