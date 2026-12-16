@@ -1,0 +1,106 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: dockhand_dockhand_1
+      APP_PORT: 3000
+
+  docker:
+    image: docker:27.2.0-dind@sha256:f9f72ad901a78f27be922b2d320bbc263174f12919c1b37e6a01f828fa904565
+    privileged: true
+    network_mode: host
+    stop_grace_period: 1m
+    restart: on-failure
+    environment:
+      # Own bridge and range so containers here don't clash with the dind0
+      # bridge (10.32.0.0/16) that Portainer CE and other dind apps share,
+      # or dind1 (10.33.0.0/16) used by Portainer Business.
+      DOCKER_ENSURE_BRIDGE: "dind2:10.34.0.1/16"
+      # Keep Docker on the nftables backend selected by entrypoint.sh.
+      # An empty value disables legacy auto-selection; "false" enables it.
+      DOCKER_IPTABLES_LEGACY: ""
+    entrypoint: /entrypoint.sh
+    # --group makes the socket group-owned by GID 1000 so Dockhand, which runs
+    # as PUID/PGID 1000, can use it.
+    command: >
+      dockerd
+        --bridge dind2
+        --data-root /data/data
+        --exec-root /data/exec
+        --host unix:///data/docker.sock
+        --pidfile /data/docker.pid
+        --group 1000
+    volumes:
+      - ${APP_DATA_DIR}/entrypoint.sh:/entrypoint.sh
+      - ${APP_DATA_DIR}/data/docker:/data
+      # Same path as in the dockhand service, so relative bind mounts in
+      # stacks (./config) resolve to persistent app data.
+      - ${APP_DATA_DIR}/data/dockhand:/app/data
+    # Dockhand waits for this. It reconnects by itself if dockerd comes up
+    # later, but what it does once at startup (the socket check in its
+    # entrypoint, cleanup of leftover helper containers) is then skipped.
+    healthcheck:
+      test: ["CMD", "docker", "--host", "unix:///data/docker.sock", "version"]
+      # Each check is an exec into dind, which logs a cgroup warning in the system log.
+      # Check every 5s while starting, then only every 5 minutes once healthy.
+      start_period: 5m
+      start_interval: 5s
+      interval: 5m
+      timeout: 10s
+      retries: 3
+
+  dockhand:
+    image: fnsys/dockhand:v1.0.61@sha256:c6ea8aaa6e07625af5eedc4ccabd69527ae7e76e13c6afe25e38c4819cd96f80
+    restart: on-failure
+    depends_on:
+      docker:
+        condition: service_healthy
+      login-setup:
+        condition: service_completed_successfully
+    environment:
+      # The image defaults to 1001; match Umbrel's app data owner instead.
+      PUID: 1000
+      PGID: 1000
+      # Dockhand's own container is not visible to the nested daemon, so path
+      # auto-detection cannot work. The docker service mounts the same path.
+      HOST_DATA_DIR: /app/data
+      # The daemon's socket path inside the docker service. Vulnerability
+      # scanners run there and mount it to read local images.
+      HOST_DOCKER_SOCKET: /data/docker.sock
+    volumes:
+      - ${APP_DATA_DIR}/data/dockhand:/app/data
+      - ${APP_DATA_DIR}/data/docker:/var/run
+
+  # Dockhand ships with its login turned off, and other apps on Umbrel's Docker
+  # network can reach it directly without passing Umbrel's login. Before
+  # Dockhand first starts, this runs it on loopback only, creates an "umbrel"
+  # admin with the password Umbrel shows, adds the Docker engine above as an
+  # environment and turns the login on. Dockhand has no environment variable
+  # or config file for any of this, so it goes through Dockhand's API. The
+  # marker file makes it a one-time step, so a login the user later changes or
+  # turns off is left alone. If it fails, Dockhand does not start.
+  login-setup:
+    image: fnsys/dockhand:v1.0.61@sha256:c6ea8aaa6e07625af5eedc4ccabd69527ae7e76e13c6afe25e38c4819cd96f80
+    user: "1000:1000"
+    environment:
+      HOST: 127.0.0.1
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        [ -f /app/data/.umbrel-login-setup ] && exit 0
+        node /app/server.js &
+        api=http://127.0.0.1:3000/api
+        session=$$(curl -fsS --retry 60 --retry-delay 2 --retry-connrefused $$api/auth/session)
+        # Skip only if the login is already on. The first two calls fail
+        # when an interrupted run already made the user or the environment, so
+        # only the last one has to succeed. It fails while there is no user.
+        case $$session in *'"authEnabled":true'*) ;; *)
+          curl -sS -o /dev/null -H 'Content-Type: application/json' -d '{"username":"umbrel","password":"${APP_PASSWORD}"}' $$api/users
+          curl -sS -o /dev/null -H 'Content-Type: application/json' -d '{"name":"Umbrel","connectionType":"socket","socketPath":"/var/run/docker.sock"}' $$api/environments
+          curl -fsS -o /dev/null -X PUT -H 'Content-Type: application/json' -d '{"authEnabled":true}' $$api/auth/settings
+        esac
+        kill $$!
+        wait $$! || true
+        touch /app/data/.umbrel-login-setup
+    volumes:
+      - ${APP_DATA_DIR}/data/dockhand:/app/data

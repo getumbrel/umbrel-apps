@@ -1,0 +1,84 @@
+manifestVersion: 1.1
+id: dockhand
+environment:
+  - name: COMPOSE_TIMEOUT
+    services:
+      - dockhand
+    default: "900"
+    note: >-
+      Seconds Dockhand waits for stack operations such as pulling images or starting a stack. Increase it if deploys time out on a slow connection or device.
+  - name: SKIP_DF_COLLECTION
+    services:
+      - dockhand
+    default: "false"
+    options:
+      - "true"
+      - "false"
+    note: >-
+      Set to true to turn off disk usage collection if Dockhand is slow or stalls on your storage. Dockhand then stops showing disk usage.
+  - name: TRUSTED_ORIGINS
+    services:
+      - dockhand
+    note: >-
+      Comma-separated extra addresses, such as https://dockhand.example.com, that Dockhand accepts actions, uploads and terminal connections from. Only needed if you reach Dockhand through your own domain or reverse proxy.
+  - name: ORIGIN
+    services:
+      - dockhand
+    note: >-
+      The HTTPS address you use to open Dockhand, including the port if there is one, such as https://dockhand.example.com. Required for passkeys, which then work only at this address and need a certificate your browser trusts.
+category: developer
+name: Dockhand
+version: "1.0.61"
+tagline: Manage Docker containers and Compose stacks from one place
+description: >-
+  Dockhand on Umbrel runs its own separate Docker engine. It does not show or control your Umbrel apps, and containers you create here are independent of them.
+
+
+  When you first open Dockhand, sign in with the username and password shown by Umbrel. The Docker engine built into this app is already added as the "Umbrel" environment.
+
+
+  You can change the password and add more users under Settings > Authentication.
+
+
+  Dockhand is a modern Docker management interface. Start, stop and inspect containers, follow logs in real time, open a terminal inside any container, and browse or edit the files in containers and volumes. Deploy multi-container apps as Compose stacks with a built-in editor, or pull stacks straight from a Git repository and keep them in sync.
+
+
+  It also tracks image updates, scans images for known vulnerabilities, runs scheduled clean-up and update tasks, and can manage other Docker hosts alongside the one built into this app.
+
+
+  A few things to know when running containers on Umbrel:
+
+
+  - Keep data in named volumes, or in folders relative to the stack (for example ./config). Data stored at other host paths is lost when the app restarts or updates.
+
+  - Choose ports that are not used by your Umbrel apps. A container that publishes port 5050 is reachable at http://umbrel.local:5050.
+
+  - Set a restart policy of "unless-stopped" or "always" so your containers come back after Dockhand restarts or updates.
+
+  - If you back up to a local folder, choose one under /app/data, such as /app/data/backups. Backups stored at other local paths are lost when the app restarts or updates.
+
+
+  Dockhand is free for personal and home use. Businesses need a commercial licence from the developer.
+releaseNotes: ""
+
+developer: Finsys
+website: https://dockhand.pro
+dependencies: []
+repo: https://github.com/Finsys/dockhand
+support: https://github.com/Finsys/dockhand/issues
+
+port: 3866
+gallery:
+  - 1.webp
+  - 2.webp
+  - 3.webp
+  - 4.webp
+  - 5.webp
+path: ""
+
+defaultUsername: "umbrel"
+defaultPassword: ""
+deterministicPassword: true
+
+submitter: Umbrel
+submission: https://github.com/getumbrel/umbrel-apps/pull/<number>
