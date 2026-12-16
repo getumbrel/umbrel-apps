@@ -2,15 +2,51 @@ manifestVersion: 1
 id: trek
 storage:
   dataRoot: data
+environment:
+  - name: TZ
+    services:
+      - web
+    note: >-
+      Time zone for reminders, scheduled backups and log times, such as Europe/London. Leave empty to use UTC.
+  - name: ALLOW_INTERNAL_NETWORK
+    services:
+      - web
+    default: "false"
+    options:
+      - "false"
+      - "true"
+    note: >-
+      Set to true to let TREK connect to other apps on your home network, such as Immich or Paperless-ngx on your Umbrel. These connections are blocked while this is false.
+  - name: TREK_SERVICES
+    services:
+      - web
+    default: "auto"
+    options:
+      - "auto"
+      - "off"
+    note: >-
+      Address search and route calculation use online services run by the TREK project, which receive what you search for. Set to off to use public OpenStreetMap services instead. To also switch off TREK's place search, set TREK_PLACES_ENABLED to false.
+  - name: TREK_PLACES_ENABLED
+    services:
+      - web
+    default: "true"
+    options:
+      - "true"
+      - "false"
+    note: >-
+      Place search uses an online service run by the TREK project, which receives what you search for. Set to false to search with public OpenStreetMap services instead.
 category: files
 name: TREK
-version: "4.3.3"
+version: "5.3.0"
 tagline: Plan trips together, from itinerary to budget
 description: >-
-  ✈️ TREK is a self-hosted travel planner that keeps your whole trip in one place: the day-by-day itinerary, an interactive map, bookings, shared costs, packing lists, and a travel journal. Everyone you invite works on the same plan in real time, so there's no more juggling spreadsheets, screenshots, and group chats.
+  ✈️ TREK is a travel planner that keeps your whole trip in one place: the day-by-day itinerary, an interactive map, bookings, shared costs, packing lists, and a travel journal. Everyone you invite works on the same plan in real time, so there's no more juggling spreadsheets, screenshots, and group chats.
 
 
-  🔑 On first launch, sign in with the credentials shown by Umbrel. TREK will then ask you to choose a new password.
+  🔑 On first launch, sign in with the username and password shown by Umbrel. TREK will then ask you to choose a new password. From then on only your new password works, so keep it safe.
+
+
+  👥 TREK has its own login page, which is not behind your Umbrel login. Anyone who can open TREK's address can create their own account there, but they can't see your trips unless you invite them. To choose who gets an account, turn off Password Registration under Admin → Settings → Authentication Methods in TREK and send invite links from Admin → Users instead.
 
 
   - Day-by-day itineraries with drag-and-drop, times, notes, and automatic route sorting
@@ -29,10 +65,10 @@ description: >-
 
   - PDF and calendar export, an installable mobile web app that works offline, and more than 20 languages
 
-  - Two-factor authentication, passkeys, and single sign-on with your own OpenID provider
+  - Two-factor authentication, plus passkeys and single sign-on if you set them up in the admin settings
 
 
-  Your trips, documents, and photos stay on your Umbrel.
+  🌍 Place search, address search and route calculation are answered by online services run by the TREK project, so what you search for and the locations involved are sent to their servers. On umbrelOS 2 you can use public OpenStreetMap services instead: open TREK's app settings in umbrelOS → Advanced → Environment variables, then set TREK_SERVICES to off and TREK_PLACES_ENABLED to false.
 releaseNotes: ""
 developer: liketrek
 website: https://liketrek.com
@@ -40,9 +76,14 @@ dependencies: []
 repo: https://github.com/liketrek/TREK
 support: https://github.com/liketrek/TREK/issues
 port: 8800
-gallery: []
+gallery:
+  - 1.webp
+  - 2.webp
+  - 3.webp
+  - 4.webp
 path: ""
 defaultUsername: "umbrel@umbrel.local"
+defaultPassword: ""
 deterministicPassword: true
 submitter: al-lac
-submission: https://github.com/getumbrel/umbrel-apps/pull/6156
+submission: https://github.com/getumbrel/umbrel-apps/pull/6157
