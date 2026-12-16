@@ -4,142 +4,224 @@ services:
       APP_HOST: wazuh_wazuh.dashboard_1
       APP_PORT: 5601
 
-  wazuh.certs-generator:
-    image: wazuh/wazuh-certs-generator:0.0.5@sha256:1be9f9abfb6a37ac7bd3d6d707e1b43589c2b81b23c01a46992e93832795abf9
-    # Generate the certificates on first start only, so the stack keeps its identity.
-    entrypoint: sh -c "[ -f /certificates/root-ca.pem ] || /entrypoint.sh"
+  # Wazuh 5 cannot read 4.x storage and upstream has no in-place upgrade, so
+  # Wazuh 5 keeps its state in data/v5. Any 4.x data is left untouched.
+  wazuh.prepare:
+    image: wazuh/wazuh-manager:5.0.0@sha256:07c948de55aeb3325512862dfb87d4a8ff8318aa381ea771a1538262fe74c213
     restart: on-failure
+    network_mode: none
     environment:
-      CERT_TOOL_VERSION: "4.14"
+      DEVICE_DOMAIN_NAME: ${DEVICE_DOMAIN_NAME}
+      DEVICE_HOSTNAME: ${DEVICE_HOSTNAME}
+      LOCAL_IPS: ${APP_WAZUH_LOCAL_IPS}
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        set -o pipefail
+        umask 077
+        mkdir -p /state/ca /state/certs/indexer /state/certs/dashboard /state/manager/etc /state/indexer
+        chown 0:0 /state/ca
+        chmod 700 /state/ca
+        if [ ! -f /state/manager/etc/wazuh-manager.conf ]; then
+          cp -a /var/wazuh-manager/data_tmp/permanent/etc/wazuh-manager/. /state/manager/etc/
+        fi
+        mkdir -p /state/manager/etc/ca /state/manager/etc/certs /state/manager/data
+        if [ -z "$$(find /state/manager/data -mindepth 1 -print -quit)" ]; then
+          cp -a /var/wazuh-manager/data/. /state/manager/data/
+        fi
+        if [ ! -f /state/ca/root-ca.pem ]; then
+          openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 \
+            -subj '/C=US/L=California/O=Wazuh/OU=Wazuh/CN=Umbrel Wazuh CA' \
+            -keyout /state/ca/root-ca-key.pem -out /state/ca/root-ca.pem
+        fi
+        issue() {
+          local name="$$1" directory="$$2" filename="$$3" san="$$4"
+          if [ ! -f "$$directory/$$filename.pem" ]; then
+            openssl req -new -newkey rsa:3072 -nodes \
+              -subj "/C=US/L=California/O=Wazuh/OU=Wazuh/CN=$$name" \
+              -keyout "$$directory/$$filename-key.pem" -out /state/ca/request.csr
+            printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\nsubjectAltName=%s\n' "$$san" > /state/ca/extensions
+            openssl x509 -req -sha256 -days 3650 -in /state/ca/request.csr \
+              -CA /state/ca/root-ca.pem -CAkey /state/ca/root-ca-key.pem -CAcreateserial \
+              -extfile /state/ca/extensions -out "$$directory/$$filename.pem"
+          fi
+          chown 0:101 "$$directory/$$filename.pem" "$$directory/$$filename-key.pem"
+          chmod 640 "$$directory/$$filename.pem" "$$directory/$$filename-key.pem"
+        }
+        issue wazuh.indexer /state/certs/indexer indexer 'DNS:wazuh.indexer,DNS:localhost,IP:127.0.0.1'
+        issue admin /state/certs/indexer admin 'DNS:admin'
+        issue wazuh.dashboard /state/certs/dashboard dashboard 'DNS:wazuh.dashboard,DNS:localhost,IP:127.0.0.1'
+        issue wazuh.manager /state/manager/etc/certs apid 'DNS:wazuh.manager,DNS:localhost,IP:127.0.0.1'
+        # Agents must reach the manager by a name or IP in this certificate,
+        # so reissue it whenever the Umbrel's addresses change.
+        remoted_san="DNS:wazuh.manager,DNS:localhost,IP:127.0.0.1,DNS:$$DEVICE_DOMAIN_NAME,DNS:$$DEVICE_HOSTNAME"
+        for ip in $$LOCAL_IPS; do
+          if [[ "$$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$$ ]]; then remoted_san="$$remoted_san,IP:$$ip"; fi
+        done
+        if [ "$$(cat /state/manager/etc/certs/remoted.san 2>/dev/null)" != "$$remoted_san" ]; then
+          rm -f /state/manager/etc/certs/remoted.pem /state/manager/etc/certs/remoted-key.pem
+        fi
+        issue wazuh.manager /state/manager/etc/certs remoted "$$remoted_san"
+        printf '%s' "$$remoted_san" > /state/manager/etc/certs/remoted.san
+        for target in /state/certs/indexer/root-ca.pem /state/certs/dashboard/indexer-ca.pem /state/certs/dashboard/manager-ca.pem /state/manager/etc/ca/root-ca.pem /state/manager/etc/certs/root-ca.pem /state/manager/etc/certs/indexer-ca.pem; do
+          install -o 0 -g 101 -m 640 /state/ca/root-ca.pem "$$target"
+        done
+        chmod 750 /state/certs/indexer /state/certs/dashboard /state/manager/etc/certs
+        chown 0:101 /state/certs/indexer /state/certs/dashboard /state/manager/etc/certs
+        chown 0:0 /state/manager/etc/ca /state/manager/etc/ca/root-ca.pem
+        chmod 700 /state/manager/etc/ca
+        chmod 600 /state/manager/etc/ca/root-ca.pem
+        chown 101:101 /state/indexer
+        chmod 750 /state/indexer
+        rm -f /state/ca/request.csr /state/ca/extensions
+        echo 'Fresh Wazuh 5 storage and certificates prepared.'
     volumes:
-      - ${APP_DATA_DIR}/data/certs:/certificates
-      - ${APP_DATA_DIR}/certs.yml:/config/certs.yml:ro
+      - ${APP_DATA_DIR}/data/v5:/state
 
   wazuh.indexer:
-    image: wazuh/wazuh-indexer:4.14.11@sha256:6855bea0a883fda201cba1b9969a744d01559bb4ee05aa4703b937edee0c11e5
+    image: wazuh/wazuh-indexer:5.0.0@sha256:613cb5d1973ff9d741715f344d37d1075ad452d9cb4ecc1e536b235b33bd4e9b
     hostname: wazuh.indexer
     restart: on-failure
     depends_on:
-      wazuh.certs-generator:
+      wazuh.prepare:
         condition: service_completed_successfully
     environment:
-      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+      OPENSEARCH_JAVA_OPTS: "-Xms2g -Xmx2g"
+      # Same as Wazuh 4.x on Umbrel: no mmap (avoids the vm.max_map_count check)
+      # and no read-only indices when the disk gets full.
+      node.store.allow_mmap: "false"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      bootstrap.memory_lock: "true"
+      network.host: 0.0.0.0
+      node.name: wazuh.indexer
+      cluster.initial_cluster_manager_nodes: wazuh.indexer
+      discovery.seed_hosts: wazuh.indexer
+      node.max_local_storage_nodes: "1"
+      plugins.security.allow_default_init_securityindex: "true"
+      NODES_DN: CN=wazuh.indexer,OU=Wazuh,O=Wazuh,L=California,C=US
+      WAZUH_INDEXER_ADMIN_PASSWORD: ${APP_WAZUH_BOOTSTRAP_PASSWORD}
+      WAZUH_INDEXER_KIBANASERVER_PASSWORD: ${APP_WAZUH_DASHBOARD_PASSWORD}
+      WAZUH_INDEXER_MANAGER_PASSWORD: ${APP_WAZUH_INDEXER_MANAGER_PASSWORD}
     ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-      nofile:
-        soft: 65536
-        hard: 65536
+      memlock: {soft: -1, hard: -1}
+      nofile: {soft: 65536, hard: 65536}
     healthcheck:
-      test: ["CMD-SHELL", "curl -fks --cert config/certs/admin.pem --key config/certs/admin-key.pem https://localhost:9200/_cluster/health"]
+      test: ["CMD-SHELL", "curl -fks https://localhost:9200/_plugins/_security/health | grep -q '\"status\":\"UP\"'"]
       interval: 20s
       timeout: 10s
       retries: 15
       start_period: 60s
     volumes:
-      - ${APP_DATA_DIR}/data/indexer:/var/lib/wazuh-indexer
-      - ${APP_DATA_DIR}/data/certs:/usr/share/wazuh-indexer/config/certs:ro
-      - ${APP_DATA_DIR}/opensearch.yml:/usr/share/wazuh-indexer/config/opensearch.yml:ro
-      - ${APP_DATA_DIR}/internal_users.yml:/usr/share/wazuh-indexer/config/opensearch-security/internal_users.yml:ro
+      - ${APP_DATA_DIR}/data/v5/indexer:/var/lib/wazuh-indexer
+      - ${APP_DATA_DIR}/data/v5/certs/indexer:/usr/share/wazuh-indexer/config/certs:ro
 
-  # Sets the indexer passwords from the Umbrel-derived secrets on every start.
+  # Retain the admin password displayed by Umbrel. The upstream bootstrap
+  # resolver requires a different format; the security API sets the final value.
   wazuh.indexer-users:
-    image: wazuh/wazuh-indexer:4.14.11@sha256:6855bea0a883fda201cba1b9969a744d01559bb4ee05aa4703b937edee0c11e5
+    image: wazuh/wazuh-indexer:5.0.0@sha256:613cb5d1973ff9d741715f344d37d1075ad452d9cb4ecc1e536b235b33bd4e9b
     restart: on-failure
     depends_on:
       wazuh.indexer:
         condition: service_healthy
     environment:
       ADMIN_PASSWORD: ${APP_PASSWORD}
-      DASHBOARD_PASSWORD: ${APP_WAZUH_DASHBOARD_PASSWORD}
     entrypoint:
       - /bin/bash
-      - -c
+      - -ec
       - |
-        set -e
-        put_user() {
+        printf '{"password":"%s","backend_roles":["admin"]}' "$$ADMIN_PASSWORD" | \
           curl -fsS --cacert /certs/root-ca.pem --cert /certs/admin.pem --key /certs/admin-key.pem \
-            -X PUT -H "Content-Type: application/json" -d "$$2" \
-            "https://wazuh.indexer:9200/_plugins/_security/api/internalusers/$$1"
-          echo
-        }
-        put_user admin "{\"password\": \"$$ADMIN_PASSWORD\", \"backend_roles\": [\"admin\"]}"
-        put_user kibanaserver "{\"password\": \"$$DASHBOARD_PASSWORD\"}"
+          -X PUT -H 'Content-Type: application/json' --data-binary @- \
+          https://wazuh.indexer:9200/_plugins/_security/api/internalusers/admin
     volumes:
-      - ${APP_DATA_DIR}/data/certs:/certs:ro
+      - ${APP_DATA_DIR}/data/v5/certs/indexer:/certs:ro
 
   wazuh.manager:
-    image: wazuh/wazuh-manager:4.14.11@sha256:3d0e5752ea98cb3b036530074cd9851dce6ab1fa01122e0d939226b766389a6d
+    image: wazuh/wazuh-manager:5.0.0@sha256:07c948de55aeb3325512862dfb87d4a8ff8318aa381ea771a1538262fe74c213
     hostname: wazuh.manager
     restart: on-failure
+    stop_grace_period: 120s
     depends_on:
       wazuh.indexer-users:
         condition: service_completed_successfully
-    # Copy the packaged ossec.conf in on first start only, so changes made in the dashboard survive restarts.
-    entrypoint:
-      - /bin/bash
-      - -c
-      - |
-        if [ -e /var/ossec/etc/ossec.conf ]; then
-          rm -rf /wazuh-config-mount
-        else
-          mkdir -p /wazuh-config-mount/etc && cp /wazuh-default/ossec.conf /wazuh-config-mount/etc/ossec.conf
-        fi
-        exec /init
-    ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-      nofile:
-        soft: 655360
-        hard: 655360
+    environment:
+      WAZUH_INDEXER_HOSTS: wazuh.indexer:9200
+      WAZUH_NODE_NAME: manager
+      WAZUH_CLUSTER_NODES: wazuh.manager
+      WAZUH_CLUSTER_BIND_ADDR: wazuh.manager
+      WAZUH_INDEXER_MANAGER_PASSWORD: ${APP_WAZUH_INDEXER_MANAGER_PASSWORD}
+      WAZUH_MANAGER_API_PASSWORD: ${APP_WAZUH_API_PASSWORD}
+      WAZUH_MANAGER_WUI_PASSWORD: ${APP_WAZUH_WUI_PASSWORD}
     ports:
-      # Agent connection and enrollment
       - "1514:1514"
       - "1515:1515"
-    environment:
-      INDEXER_URL: https://wazuh.indexer:9200
-      INDEXER_USERNAME: admin
-      INDEXER_PASSWORD: ${APP_PASSWORD}
-      FILEBEAT_SSL_VERIFICATION_MODE: full
-      SSL_CERTIFICATE_AUTHORITIES: /etc/wazuh-certs/root-ca-manager.pem
-      SSL_CERTIFICATE: /etc/wazuh-certs/wazuh.manager.pem
-      SSL_KEY: /etc/wazuh-certs/wazuh.manager-key.pem
-      API_USERNAME: wazuh-wui
-      API_PASSWORD: ${APP_WAZUH_API_PASSWORD}
+      - "1517:1517"
+    ulimits:
+      memlock: {soft: -1, hard: -1}
+      nofile: {soft: 655360, hard: 655360}
+    healthcheck:
+      test: ["CMD", "/var/wazuh-manager/bin/wazuh-manager-control", "status"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
     volumes:
-      - ${APP_DATA_DIR}/data/manager/api-configuration:/var/ossec/api/configuration
-      - ${APP_DATA_DIR}/data/manager/etc:/var/ossec/etc
-      - ${APP_DATA_DIR}/data/manager/logs:/var/ossec/logs
-      - ${APP_DATA_DIR}/data/manager/queue:/var/ossec/queue
-      - ${APP_DATA_DIR}/data/manager/multigroups:/var/ossec/var/multigroups
-      - ${APP_DATA_DIR}/data/manager/integrations:/var/ossec/integrations
-      - ${APP_DATA_DIR}/data/manager/active-response:/var/ossec/active-response/bin
-      - ${APP_DATA_DIR}/data/manager/agentless:/var/ossec/agentless
-      - ${APP_DATA_DIR}/data/manager/wodles:/var/ossec/wodles
-      - ${APP_DATA_DIR}/data/filebeat/etc:/etc/filebeat
-      - ${APP_DATA_DIR}/data/filebeat/var:/var/lib/filebeat
-      - ${APP_DATA_DIR}/data/certs:/etc/wazuh-certs:ro
-      - ${APP_DATA_DIR}/ossec.conf:/wazuh-default/ossec.conf:ro
+      - ${APP_DATA_DIR}/data/v5/manager/etc:/etc/wazuh-manager
+      - ${APP_DATA_DIR}/data/v5/manager/api-configuration:/var/wazuh-manager/api/configuration
+      - ${APP_DATA_DIR}/data/v5/manager/logs:/var/wazuh-manager/logs
+      - ${APP_DATA_DIR}/data/v5/manager/queue:/var/wazuh-manager/queue
+      - ${APP_DATA_DIR}/data/v5/manager/multigroups:/var/wazuh-manager/var/multigroups
+      - ${APP_DATA_DIR}/data/v5/manager/data:/var/wazuh-manager/data
+
+  wazuh.dashboard-init:
+    image: wazuh/wazuh-dashboard:5.0.0@sha256:08015bae44c341ba836fb7b46a77111cdc7b664a02e6e22537deb431bc3202a2
+    restart: on-failure
+    network_mode: none
+    depends_on:
+      wazuh.prepare:
+        condition: service_completed_successfully
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        if [ ! -f /config/opensearch_dashboards.yml ]; then
+          cp -a /usr/share/wazuh-dashboard/config/. /config/
+        fi
+        mkdir -p /config/certs
+        cp /certs/indexer-ca.pem /certs/manager-ca.pem /certs/dashboard.pem /certs/dashboard-key.pem /config/certs/
+        chown 0:101 /config /config/certs /config/opensearch_dashboards.yml /config/certs/*.pem
+        chmod 750 /config /config/certs
+        chmod 640 /config/opensearch_dashboards.yml /config/certs/*.pem
+    volumes:
+      - ${APP_DATA_DIR}/data/v5/dashboard/config:/config
+      - ${APP_DATA_DIR}/data/v5/certs/dashboard:/certs:ro
 
   wazuh.dashboard:
-    image: wazuh/wazuh-dashboard:4.14.11@sha256:38ad3289540e4c5d42a4e434c82299f092ae8aeb1e10bc28a472fdc268ffb752
+    image: wazuh/wazuh-dashboard:5.0.0@sha256:08015bae44c341ba836fb7b46a77111cdc7b664a02e6e22537deb431bc3202a2
     hostname: wazuh.dashboard
     restart: on-failure
     depends_on:
+      wazuh.dashboard-init:
+        condition: service_completed_successfully
       wazuh.indexer-users:
         condition: service_completed_successfully
       wazuh.manager:
-        condition: service_started
+        condition: service_healthy
     environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "5601"
+      SERVER_SSL_ENABLED: "false"
+      OPENSEARCH_HOSTS: https://wazuh.indexer:9200
       WAZUH_API_URL: https://wazuh.manager
-      DASHBOARD_USERNAME: kibanaserver
-      DASHBOARD_PASSWORD: ${APP_WAZUH_DASHBOARD_PASSWORD}
-      API_USERNAME: wazuh-wui
-      API_PASSWORD: ${APP_WAZUH_API_PASSWORD}
+      WAZUH_INDEXER_KIBANASERVER_PASSWORD: ${APP_WAZUH_DASHBOARD_PASSWORD}
+      WAZUH_MANAGER_WUI_PASSWORD: ${APP_WAZUH_WUI_PASSWORD}
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:5601/app/login"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
     volumes:
-      - ${APP_DATA_DIR}/data/dashboard/config:/usr/share/wazuh-dashboard/data/wazuh/config
-      - ${APP_DATA_DIR}/data/dashboard/custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom
-      - ${APP_DATA_DIR}/data/certs:/usr/share/wazuh-dashboard/certs:ro
-      - ${APP_DATA_DIR}/opensearch_dashboards.yml:/usr/share/wazuh-dashboard/config/opensearch_dashboards.yml:ro
+      - ${APP_DATA_DIR}/data/v5/dashboard/config:/usr/share/wazuh-dashboard/config
+      - ${APP_DATA_DIR}/data/v5/dashboard/custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom

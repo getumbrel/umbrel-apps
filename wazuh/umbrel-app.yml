@@ -6,12 +6,12 @@ environment:
   - name: OPENSEARCH_JAVA_OPTS
     services:
       - wazuh.indexer
-    default: "-Xms1g -Xmx1g"
+    default: "-Xms2g -Xmx2g"
     note: >-
-      Memory for the Wazuh indexer. Raise both values together (for example "-Xms2g -Xmx2g") if you monitor many agents and have RAM to spare.
+      Memory for the Wazuh indexer. Raise both values together (for example "-Xms4g -Xmx4g") if you monitor many agents and have RAM to spare.
 category: networking
 name: Wazuh
-version: "4.14.11"
+version: "5.0.0"
 tagline: Unified XDR and SIEM protection for endpoints and cloud workloads
 description: >-
   Wazuh is a free and open source security platform that unifies XDR and SIEM protection for endpoints and cloud workloads.
@@ -31,11 +31,22 @@ description: >-
   - Regulatory compliance reports for PCI DSS, GDPR, HIPAA, and NIST 800-53
 
 
-  This app runs the full single-node stack: the Wazuh indexer, server, and dashboard. Agents connect to your Umbrel on ports 1514 and 1515.
+  This app runs the full single-node stack: the Wazuh indexer, server, and dashboard. Wazuh 5 agents connect to your Umbrel on port 1517. Ports 1514 and 1515 are retained for legacy agents.
 
 
   ⚠️ Wazuh needs at least 4 GB of free RAM. The first start takes a few minutes while the indexer sets itself up.
-releaseNotes: ""
+releaseNotes: |-
+  ⚠️ Wazuh 5.0 is a major new version that cannot upgrade a 4.x installation in place. Wazuh's own upgrade path is a new installation followed by a manual migration, which can't be done automatically on Umbrel. So this update starts a new, empty Wazuh 5.0 setup on your Umbrel.
+
+  What this means for you:
+    - Your agents need to be enrolled again. We recommend upgrading them to Wazuh 5 agents, which connect on port 1517. Ports 1514 and 1515 stay open for 4.x agents, but these have fewer features with Wazuh 5.0.
+    - Alerts and history from Wazuh 4.x are not shown in Wazuh 5.0.
+    - Custom rules, decoders and settings from Wazuh 4.x need to be set up again, because Wazuh 5.0 uses a new rule format.
+    - Your Wazuh 4.x data is not deleted. You can find it in the Files app under Apps > wazuh > data, in the certs, dashboard, filebeat, indexer and manager folders (Wazuh 5.0 uses the v5 folder). It still uses disk space, so delete those folders once you no longer need them. It is also removed if you uninstall Wazuh.
+
+  Wazuh 5.0 also brings HTTPS agent communication with token-based enrollment, a new detection engine, and vulnerability detection with CVSS v4.0 support. The indexer now uses 2 GB of memory by default.
+
+  Full release notes can be found at https://github.com/wazuh/wazuh/releases/tag/v5.0.0
 developer: Wazuh
 website: https://wazuh.com
 dependencies: []
