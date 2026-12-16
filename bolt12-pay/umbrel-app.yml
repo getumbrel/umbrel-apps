@@ -5,7 +5,7 @@ storage:
 name: BOLT12 Pay
 tagline: Self-hosted Lightning addresses (BOLT12/LNURL), powerful browser wallet, NIP-05, Zaps, NWC
 category: bitcoin
-version: 0.4.4
+version: 0.4.5.1
 port: 8367
 description: |-
   Self-hosted Lightning addresses with BOLT12 & LNURL, powerful browser wallet with Lightning & on-chain payments, contacts and transaction history, NIP-05, Zaps, NWC, LND & Phoenixd backends and Cloudflare automation.
@@ -15,12 +15,13 @@ description: |-
   Your Nostr identity.
   Your wallets.
   Your server.
+  Your relay.
   Your level of privacy.
   Your choice.
 
-  BOLT12 Pay is a self-hosted Bitcoin and Lightning payment and identity platform supporting LND + LNDK, Phoenixd, or both.
+  BOLT12 Pay is a self-hosted Bitcoin and Lightning payment and identity platform connecting to LND through an integrated modified LNDK fork, Phoenixd, or both.
 
-  Create and manage your own Lightning addresses using BOLT12, BIP353, LNURL and BOLT11. Manage your Nostr identity, receive Zaps and connect compatible applications through Nostr Wallet Connect.
+  Create and manage your own Lightning addresses using BOLT12, BIP353, LNURL and BOLT11. Manage your Nostr identity, receive Zaps, connect compatible applications through Nostr Wallet Connect and optionally run your own integrated Khatru relay.
 
   Send and receive Bitcoin and Lightning payments, manage your existing backend wallets, inspect channel liquidity and transaction history, and export your activity with fiat valuations.
 
@@ -39,6 +40,8 @@ description: |-
   • Direct BOLT12 Offers work without a domain.
   • Lightning Addresses and public payment pages require your own domain.
   • Cloudflare DNS automation and Cloudflare Tunnel are optional.
+  • The integrated Nostr relay is optional.
+  • Public relay access supports WebSocket-compatible reverse proxies.
 
   UMBREL OS 2.0
 
@@ -65,30 +68,30 @@ description: |-
 
   NOSTR IDENTITY AND ZAPS
 
-  A Nostr Identity connects an alias to a Nostr public key. NIP-05 publishes alias@domain as a verifiable Nostr identity. Zap / Nostr makes the alias's LNURL Lightning Address able to receive NIP-57 Zaps. BIP353 addresses alone cannot receive Nostr Zaps.
+  Open Nostr identity & Zaps to configure your identity, NIP-05 and Zap functionality independently.
 
-  1. Create a Lightning Address alias in the Console, for example zap.
-  2. Open Nostr / Identity under /pay.
-  3. Enter the same alias, the receiving Nostr profile's npub and its relays.
-  4. Save the identity.
-  5. Enter the resulting Lightning Address in your Nostr client's Lightning or Zap address field.
-
-  To edit an identity later, enter its alias again and then select Load identity.
+  Create or select a Lightning Address alias, configure your Nostr identity and enable Zaps as needed. BIP353 addresses alone cannot receive NIP-57 Zaps.
 
   ZAP NOTIFICATIONS
 
-  To receive encrypted Zap notifications by Nostr direct message, enter the nsec of the same Nostr profile and select Initialize Zap Notifications. BOLT12 Pay encrypts this nsec and creates a separate internal signer key pair automatically.
-
-  BOLT12 Pay sends each notification as an encrypted NIP-04 self-DM from that same Nostr profile through the relays saved with the Identity. This keeps Zap notifications in the familiar private-message flow without introducing a second visible sender profile. The public Zap receipt still uses the relays requested by the paying client.
-
-  LND-backed keys are unlocked through LND; new standalone keys can use local encryption. The private app-signer nsec is never displayed. Show app signer reveals only its public npub. Existing plaintext Nostr keys are encrypted during this update.
-
-  The saved notification nsec is never loaded back into the input field. To replace it, enter a new nsec and select Save new notification nsec. Regenerate app signer replaces only the internal signer key pair.
+  Encrypted Zap notifications can use the integrated relay, external relays or both. Configure notification delivery and optional own Zap receipts in the Relay Manager.
 
   Keep every nsec secret. Never share it in support messages, logs or screenshots.
 
   Full Nostr setup guide:
   https://github.com/Alex71btc/lndk-pay/blob/main/README.md#-nostr
+
+  INTEGRATED NOSTR RELAY
+
+  Manage your optional Khatru relay in the Relay Manager. New NWC connections can use the integrated relay or an external relay.
+
+  For public relay access, configure a WebSocket-compatible reverse proxy that can reach the following internal Docker service:
+
+  http://bolt12-pay_web_1:18476
+
+  No additional Umbrel host port is required. Cloudflare Tunnel is one option, not a requirement.
+
+  Save your public relay address and verify the connection in the Relay Manager before using it for new NWC connections.
 
   OLDER LND VERSIONS
 
@@ -108,17 +111,21 @@ submission: https://github.com/getumbrel/umbrel-apps/pull/5429
 repo: https://github.com/Alex71btc/lndk-pay
 support: https://github.com/Alex71btc/lndk-pay/issues
 releaseNotes: |-
-  More accurate historical fiat valuations for Lightning and on-chain transactions, with persistent price references, expandable rate details and improved CSV exports.
+  Integrated, optional and lightweight Khatru Nostr relay with Relay Manager, resource monitoring, pair-scoped access controls and automatic activation for new integrated NWC connections.
 
-  Improved Lightning address compatibility. Ordinary LNURL payments no longer require unnecessary DNSSEC confirmations. Payment method selection is available when both BOLT12 and LNURL are supported.
+  Private and public relay connectivity with WebSocket-compatible reverse proxies, public connection verification and copyable proxy service URLs. Umbrel relay networking remains container-internal without an additional host port.
 
-  Improved Nostr Wallet Connect interoperability, including LaWallet, and LNURL connectivity and error handling.
+  Expanded Nostr Wallet Connect management: edit connection names, budgets, budget periods, per-payment limits and permissions without re-pairing. Improved wallet history, Zap metadata and upgrade compatibility.
 
-  Strict BIP353 DNSSEC validation and existing payment security protections remain in place. Historical fiat references are integrated into backend-scoped privacy cleanup.
+  Optional own Zap receipts and configurable encrypted Zap notifications through integrated or external relays, or both.
 
-  Existing wallet connections, addresses, settings, transaction history and Companion pairings are retained. Android Companion remains at version 1.2.2.
+  Simplified initial setup, centralized domain configuration, improved backend selection and independent NIP-05 and Zap controls.
 
-  https://github.com/Alex71btc/lndk-pay/releases/tag/v0.4.4
+  Improved NWC budget enforcement, relay access isolation and container security hardening.
+
+  Existing wallet connections, addresses, settings, budgets and transaction history are preserved during normal upgrades. Android Companion remains at version 1.2.2.
+
+  https://github.com/Alex71btc/lndk-pay/releases/tag/v0.4.5.1
 
 dependencies: []
 gallery:
