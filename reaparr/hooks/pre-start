@@ -1,28 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# umbrelOS 2 rewrites the legacy Compose mount to Home/Downloads.
-downloads="${UMBREL_ROOT}/data/storage/downloads"
-if [[ -d "${UMBREL_ROOT}/home/Downloads" ]]; then
-  downloads="${UMBREL_ROOT}/home/Downloads"
-fi
+# umbrelOS before 1.4 keeps the Downloads folder in data/storage.
+downloads="${UMBREL_ROOT}/home/Downloads"
+[[ -d "${downloads}" ]] || downloads="${UMBREL_ROOT}/data/storage/downloads"
 
-prepare_directory() {
-  local path="$1"
-  if [[ -L "${path}" ]]; then
-    printf 'Reaparr: refusing to prepare symlink %s\n' "${path}" >&2
-    return 1
+# Reaparr's setup can't continue until its download, movie and TV show folders exist.
+# Create any that are missing, owned by the Umbrel user so Reaparr can write to them.
+for folder in reaparr movies shows; do
+  if [[ ! -d "${downloads}/${folder}" ]]; then
+    mkdir "${downloads}/${folder}"
+    chown 1000:1000 "${downloads}/${folder}"
   fi
-  mkdir -p -- "${path}"
-  if [[ "$(stat -c '%u:%g' -- "${path}")" != '1000:1000' ]]; then
-    chown -h 1000:1000 -- "${path}"
-  fi
-}
-
-prepare_directory "${downloads}/reaparr"
-prepare_directory "${downloads}/reaparr/incomplete"
-prepare_directory "${downloads}/reaparr/movies"
-prepare_directory "${downloads}/reaparr/tv"
-prepare_directory "${downloads}/reaparr/music"
-prepare_directory "${downloads}/reaparr/photos"
-prepare_directory "${downloads}/reaparr/other-videos"
+done
