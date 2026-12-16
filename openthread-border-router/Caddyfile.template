@@ -1,0 +1,18 @@
+{
+    admin off
+}
+
+:8080 {
+    handle_path /dashboard/* {
+        reverse_proxy ${GATEWAY_IP}:7587
+    }
+
+    # The dashboard uses same-origin API calls over HTTP and HTTPS.
+    handle /api/* {
+        reverse_proxy ${GATEWAY_IP}:8083
+    }
+
+    handle {
+        reverse_proxy ${GATEWAY_IP}:17586
+    }
+}

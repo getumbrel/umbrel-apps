@@ -13,8 +13,8 @@ import socket
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("SETUP_PORT", "7586"))
-OTBR_WEB_PORT = os.environ.get("OTBR_WEB_PORT", "8080")
+HOST = os.environ["SETUP_HOST"]
+PORT = int(os.environ["SETUP_PORT"])
 OTBR_REST_PORT = os.environ.get("OTBR_REST_PORT", "8083")
 SETTINGS_FILE = "/data/settings.env"
 APPLIED_FILE = "/data/.applied"
@@ -343,14 +343,9 @@ PAGE = """<!doctype html>
  </footer>
 </div>
 <script>
- for (const el of document.querySelectorAll('[data-host-link]')) {{
-   const port = el.getAttribute('data-host-link');
-   const url = location.protocol + '//' + location.hostname + ':' + port + '/';
-   el.href = url; if (el.dataset.fill) el.textContent = url;
- }}
  for (const el of document.querySelectorAll('[data-host-code]')) {{
    const port = el.getAttribute('data-host-code');
-   el.textContent = location.protocol + '//' + location.hostname + ':' + port + '/';
+   el.textContent = 'http://' + location.hostname + ':' + port + '/';
  }}
  function bindManual(selectId, inputId) {{
    const s = document.getElementById(selectId);
@@ -544,7 +539,7 @@ def render_status(values):
   <p class="muted">Or manage the Thread network directly in the OTBR dashboard:</p>
   <div class="endpoint">
     <span>OTBR web dashboard</span>
-    <a class="linkbtn" data-host-link="{esc(OTBR_WEB_PORT)}" target="_blank" rel="noopener">Open ↗</a>
+    <a class="linkbtn" href="/dashboard/" target="_blank" rel="noopener">Open ↗</a>
   </div>
 
   <h2>Current settings</h2>
@@ -694,8 +689,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    print(f"[setup] OTBR setup wizard listening on :{PORT}", flush=True)
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    print(f"[setup] OTBR setup wizard listening on {HOST}:{PORT}", flush=True)
     server.serve_forever()
 
 

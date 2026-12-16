@@ -1,6 +1,19 @@
 version: "3.7"
 
 services:
+  app_proxy:
+    environment:
+      APP_HOST: openthread-border-router_proxy_1
+      APP_PORT: 8080
+
+  # Serve both the setup wizard and the router dashboard through one Umbrel login.
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "1000:1000"
+    restart: on-failure
+    volumes:
+      - ${APP_DATA_DIR}/Caddyfile:/etc/caddy/Caddyfile:ro
+
   setup:
     image: python:3.12-alpine@sha256:236173eb74001afe2f60862de935b74fcbd00adfca247b2c27051a70a6a39a2d
     # Host networking so the wizard sees the real host serial devices and the
@@ -9,8 +22,8 @@ services:
     restart: on-failure
     stop_grace_period: 10s
     environment:
-      SETUP_PORT: "7586"
-      OTBR_WEB_PORT: "7587"
+      SETUP_HOST: ${GATEWAY_IP:?Missing Umbrel gateway}
+      SETUP_PORT: "17586"
       OTBR_REST_PORT: "8083"
     volumes:
       - ${APP_DATA_DIR}/server.py:/app/server.py:ro
@@ -30,7 +43,11 @@ services:
     depends_on:
       - setup
     environment:
+      # Upstream disables the dashboard at startup unless OTBR_WEB is set.
+      OTBR_WEB: "1"
+      OTBR_WEB_INTERFACE: ${GATEWAY_IP:?Missing Umbrel gateway}
       OTBR_WEB_PORT: "7587"
+      # Home Assistant connects to the REST API directly.
       OTBR_REST_PORT: "8083"
     volumes:
       - ${APP_DATA_DIR}/data:/data
@@ -65,8 +82,8 @@ services:
         # Record the settings we are launching with so the wizard can tell when
         # the live border router matches the saved config (vs. a pending restart).
         cat "$$SETTINGS" > /data/.applied 2>/dev/null || true
-        find / -type f -name app.js -path '*frontend/res/js/*' 2>/dev/null \
-          | xargs -r sed -i "s/restServerPort = '8081'/restServerPort = '$${OTBR_REST_PORT:-8081}'/"
+        # Keep dashboard API calls on the same authenticated origin over HTTP and HTTPS.
+        sed -i 's/ipAddr = formatRestAddr(.*);/ipAddr = window.location.host;/' /opt/otbr-*/share/otbr-web/frontend/res/js/app.js
         # s6-overlay must run as PID 1, so exec it. A background watcher restarts
         # the container when settings change: it asks s6 to shut down with a
         # non-zero exit code (via s6's container-results file), which restart:
