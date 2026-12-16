@@ -1,0 +1,16 @@
+// Keep user settings and flows in /data across upgrades.
+const settings = require('fs').existsSync('/data/settings.js')
+    ? require('/data/settings.js')
+    : { uiPort: Number(process.env.PORT), flowFile: 'flows.json' }
+const password = process.env.APP_PASSWORD
+delete process.env.APP_PASSWORD
+
+if (!settings.adminAuth) {
+    const bcrypt = require('bcryptjs')
+    settings.adminAuth = {
+        type: 'credentials',
+        users: [{ username: 'umbrel', password: bcrypt.hashSync(password, 10), permissions: '*' }]
+    }
+}
+
+module.exports = settings

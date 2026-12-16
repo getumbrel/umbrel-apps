@@ -6,7 +6,10 @@ services:
     network_mode: host
     restart: on-failure
     stop_grace_period: 1m
+    command: ["--settings", "/usr/src/node-red/umbrel-settings.js"]
     volumes:
+      - ${APP_DATA_DIR}/umbrel-settings.js:/usr/src/node-red/umbrel-settings.js:ro
       - ${APP_DATA_DIR}/data:/data
     environment:
       PORT: 1881
+      APP_PASSWORD: ${APP_PASSWORD:?Missing app password}
