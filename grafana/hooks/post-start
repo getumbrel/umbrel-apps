@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-time: installations created before the generated password may still use
+# the old default admin password. If so, replace it with the password Umbrel shows
+# for this app. Any other password is left alone.
+
+data_dir="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+generated="${data_dir}/.umbrel-generated-password"
+checked="${data_dir}/.umbrel-default-password-checked"
+
+if [[ -f "${generated}" || -f "${checked}" ]]; then
+  exit 0
+fi
+
+# The inner script prints result=migrated when it replaced the old default,
+# result=generated when the generated password already works (an earlier run
+# was interrupted), and result=changed for any other definitive answer. No
+# output means Grafana isn't ready yet. Only one login with the old default is
+# ever tried, so Grafana's lockout is never reached. The script goes on stdin
+# because umbrelOS's app script splits compose arguments on spaces, and
+# passwords go to curl on stdin to keep them out of process lists.
+for attempt in $(seq 1 30); do
+  result="$("${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" exec -T web sh <<'SH' 2>/dev/null || true
+new="${GF_SECURITY_ADMIN_PASSWORD:?}"
+code="$(printf '{"oldPassword":"admin","newPassword":"%s"}' "${new}" |
+  curl --silent --max-time 10 --output /dev/null --write-out '%{http_code}' \
+    --user admin:admin --request PUT --header 'Content-Type: application/json' \
+    --data @- http://127.0.0.1:3000/api/user/password)"
+case "${code}" in
+  200) echo "result=migrated" ;;
+  000 | 5*) ;;
+  *)
+    code="$(printf 'user = "admin:%s"\n' "${new}" |
+      curl --silent --max-time 10 --output /dev/null --write-out '%{http_code}' \
+        --config - http://127.0.0.1:3000/api/user)"
+    case "${code}" in
+      200) echo "result=generated" ;;
+      000 | 5*) ;;
+      *) echo "result=changed" ;;
+    esac
+    ;;
+esac
+SH
+  )"
+
+  case "${result}" in
+    *result=migrated* | *result=generated*)
+      touch "${generated}"
+      # Show the generated password in Umbrel right away.
+      "$(dirname "${BASH_SOURCE[0]}")/pre-start"
+      [[ "${result}" != *result=migrated* ]] || echo "Replaced Grafana's default admin password with the Umbrel app password."
+      exit 0
+      ;;
+    *result=changed*)
+      touch "${checked}"
+      exit 0
+      ;;
+  esac
+
+  sleep 2
+done
+
+echo "Grafana is not ready yet; will check the default admin password on the next start."

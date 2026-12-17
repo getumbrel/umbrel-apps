@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Only new data folders receive this marker. Updates replace the manifest
+# but keep the data folder and its original login.
+data_dir="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+manifest="${APP_DATA_DIR}/umbrel-app.yml"
+if [[ -f "${data_dir}/.umbrel-generated-password" ]]; then
+  credential='deterministicPassword: true'
+else
+  credential='defaultPassword: "admin"'
+fi
+
+if ! grep -Fxq "${credential}" "${manifest}"; then
+  sed -i -E "s/^(deterministicPassword|defaultPassword): .*/${credential}/" "${manifest}"
+fi
