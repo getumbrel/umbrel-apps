@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-time: installations created before the generated password may still use
+# the old default superuser password. If so, replace it with the password Umbrel shows
+# for this app. Any other password is left alone.
+
+data_dir="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+generated="${data_dir}/.umbrel-generated-password"
+checked="${data_dir}/.umbrel-default-password-checked"
+
+if [[ -f "${generated}" || -f "${checked}" ]]; then
+  exit 0
+fi
+
+# The inner script prints result=migrated when it replaced the old default,
+# result=generated when the generated password already works (an earlier run
+# was interrupted), and result=changed for any other definitive answer. No
+# output means PocketBase isn't ready yet. The script goes on stdin because
+# umbrelOS's app script splits compose arguments on spaces.
+for attempt in $(seq 1 30); do
+  result="$("${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" exec -T app sh <<'SH' 2>/dev/null || true
+status() {
+  wget -S -q -T 10 -O /dev/null --header 'Content-Type: application/json' \
+    --post-data "{\"identity\":\"umbrel@umbrel.local\",\"password\":\"$1\"}" \
+    http://127.0.0.1:8090/api/collections/_superusers/auth-with-password 2>&1 |
+    sed -n 's/.*HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' | head -n 1
+}
+code="$(status umbrel-pocketbase)"
+case "${code}" in
+  200)
+    /usr/local/bin/pocketbase superuser update umbrel@umbrel.local "${UMBREL_INITIAL_PASSWORD:?}" --dir=/pb_data > /dev/null &&
+      echo "result=migrated"
+    ;;
+  "" | 429 | 5*) ;;
+  *)
+    code="$(status "${UMBREL_INITIAL_PASSWORD:?}")"
+    case "${code}" in
+      200) echo "result=generated" ;;
+      "" | 429 | 5*) ;;
+      *) echo "result=changed" ;;
+    esac
+    ;;
+esac
+SH
+  )"
+
+  case "${result}" in
+    *result=migrated* | *result=generated*)
+      touch "${generated}"
+      # Show the generated password in Umbrel right away.
+      "$(dirname "${BASH_SOURCE[0]}")/pre-start"
+      [[ "${result}" != *result=migrated* ]] || echo "Replaced PocketBase's default superuser password with the Umbrel app password."
+      exit 0
+      ;;
+    *result=changed*)
+      touch "${checked}"
+      exit 0
+      ;;
+  esac
+
+  sleep 2
+done
+
+echo "PocketBase is not ready yet; will check the default superuser password on the next start."
