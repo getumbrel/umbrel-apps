@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.85.0"
+version: "3.87.0"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,19 +44,24 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  Back up your destination and `data/gitea-mirror.db` before updating. If a source becomes private, make its mirror private before pushing sensitive code. Gitea Mirror can cache visibility for an hour.
+  **Before updating**, back up your destination and `data/gitea-mirror.db`. Check Repository cleanup: if an archived repository disappears from the source, cleanup now applies to it too. With Delete and “Delete from the destination too” enabled, you can lose the mirror on the first check unless you set a waiting period.
 
-  Automatic Syncing now shows whether GitHub sync on push is enabled. It stays off on Umbrel by default and requires a shared secret and a webhook reachable from GitHub. Issues and releases still follow your schedule.
+  If a source becomes private, make its mirror private before pushing sensitive code. Gitea Mirror can remember the old visibility for an hour.
 
-  Review retention rules before enabling cleanup. Excluded releases, assets and image tags may be deleted. Check older size limits because MB and GB now use decimal units.
+  - The Activity Log opens with the latest 100 entries and loads more as you scroll. Search now matches all your words across the full history.
+  - Repositories archived at the source resume syncing. Mirrors archived by cleanup stay archived.
+  - You can include the source owner in new mirror names. Gitea Mirror also finds existing mirrors under other names to avoid duplicates and take snapshots before approved syncs.
+  - SAML sign-in now rejects malformed responses.
 
-  If upgrading from before 3.78.0, GitLab images start copying on the next sync when container mirroring is enabled. Schedules run at most hourly since 3.77.0.
+  If you use the activities API, follow `nextCursor` to read beyond the first page. Entries no longer include `itemIds` or `completedItemIds`.
 
-  If upgrading from before 3.73.0, review Repository Selection before importing. Private and archived imports default to on. From versions before 3.66.0, rescan before renaming or transferring repositories and verify reused names.
+  **Skipping older updates?** Review retention rules and decimal size limits to avoid deleting releases, assets or image tags. If you used untrusted Forgejo repositories before the external asset fixes, rotate the source token.
 
-  If upgrading from before 3.57.0, the first account must review and re-save other users’ SSO providers. Affected sessions, OAuth tokens and API keys are revoked. If upgrading from before 3.17.0, rotate registered OAuth client secrets.
+  - Before 3.78.0: If container mirroring is on, the next sync copies GitLab images. Schedules now run at most hourly.
+  - Before 3.73.0: Check Repository Selection before importing. Private and archived repositories are included by default.
+  - Before 3.66.0: Rescan before renaming or transferring repositories and check reused names.
+  - Before 3.57.0: The first account must review and re-save other users’ SSO providers. Affected sessions, OAuth tokens and API keys are revoked.
+  - Before 3.17.0: Rotate registered OAuth client secrets.
 
-  Rotate any source token used with untrusted Forgejo repositories before the external asset fixes. Private CA certificates need CA:TRUE and a supported file extension.
-
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.85.0)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.87.0)
 path: ""
