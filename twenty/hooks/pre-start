@@ -226,13 +226,35 @@ if [[ "${#VERSIONS[@]}" -ne "${#IMAGES[@]}" ]]; then
   exit 1
 fi
 
+# The previous APP_SECRET also encrypted stored credentials. Only the offline
+# rotation command should see it as a fallback, never the running server or worker.
+LEGACY_APP_SECRET="2Gn5puuVCH0SI386E9RqOqHm0hGIAyrB"
+KEY_ROTATION_MARKER="${APP_ROOT_DIR}/data/.twenty-keys-rotated"
+
+rotate_stored_secrets() {
+  [[ -f "${KEY_ROTATION_MARKER}" ]] && return 0
+
+  echo "Migrating Twenty's stored credentials to this Umbrel's encryption key."
+  "${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" run --rm \
+    -e "FALLBACK_ENCRYPTION_KEY=${LEGACY_APP_SECRET}" \
+    -e DISABLE_CRON_JOBS_REGISTRATION=true \
+    server yarn command:prod secret-encryption:rotate
+  touch "${KEY_ROTATION_MARKER}"
+}
+
+# A fresh database will only ever use the new keys.
+if [[ ! -f "${APP_ROOT_DIR}/data/db-data/PG_VERSION" ]]; then
+  touch "${KEY_ROTATION_MARKER}"
+fi
+
 "${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" up -d db
 wait_for_db_healthy
 
 current_version=$(get_workspace_version)
 
 if [[ -z "${current_version}" ]]; then
-  echo "No Twenty workspace version found in the database. No migration needed."
+  # Recent Twenty releases no longer store the version on core.workspace.
+  rotate_stored_secrets
   exit
 fi
 
@@ -243,6 +265,7 @@ current_minor_version="${current_version#*.}"
 current_minor_version="${current_minor_version%%.*}"
 
 if [[ "${current_major_version}" =~ ^[0-9]+$ ]] && [[ "${current_major_version}" -ge 2 ]]; then
+  rotate_stored_secrets
   exit
 fi
 
@@ -261,6 +284,9 @@ fi
 printf '%s\n' "$$" >"${MIGRATION_IN_PROGRESS_FILE}"
 cp --archive "${APP_COMPOSE_FILE}" "${APP_COMPOSE_BACKUP_FILE}"
 trap 'mv "${APP_COMPOSE_BACKUP_FILE}" "${APP_COMPOSE_FILE}" 2>/dev/null || true; rm -f "${MIGRATION_IN_PROGRESS_FILE}"' EXIT
+
+# Keep the original key while running the historical upgrade images.
+LEGACY_APP_SECRET="${LEGACY_APP_SECRET}" yq -i '(.services.server, .services.worker).environment.APP_SECRET = strenv(LEGACY_APP_SECRET)' "${APP_COMPOSE_FILE}"
 
 for i in "${!VERSIONS[@]}"; do
   [[ "${i}" -le "${active_version_idx}" ]] && continue
@@ -301,3 +327,5 @@ done
 mv "${APP_COMPOSE_BACKUP_FILE}" "${APP_COMPOSE_FILE}"
 rm -f "${MIGRATION_IN_PROGRESS_FILE}"
 trap - EXIT
+
+rotate_stored_secrets
