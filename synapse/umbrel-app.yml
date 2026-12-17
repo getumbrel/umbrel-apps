@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: social
 name: Synapse
-version: "1.167.0-patch.1"
+version: "1.167.1"
 tagline: Matrix homeserver
 description: >-
   Synapse is an open source Matrix homeserver implementation, written and maintained by Element. Matrix is the open standard for secure and interoperable real time communications.
@@ -49,27 +49,16 @@ defaultPassword: ""
 torOnly: false
 submitter: Umbrel
 submission: https://github.com/getumbrel/umbrel/commit/c9f0975e766e79d4bd6adf4255cd081f54d654cb
-releaseNotes: >-
-  This update improves how Synapse is set up on Umbrel.
+releaseNotes: |-
+  Update promptly, especially if people you don't know have accounts on your server.
 
-  - Your server now always keeps the name it was created with, so turning Tor remote access on or off no longer stops Synapse from starting.
-  - New installs use umbrel.local as the server name instead of a placeholder. Existing servers, accounts and messages are not changed.
-  - The app description now explains that Synapse on Umbrel is for chats between accounts on your own server and doesn't connect to other Matrix servers.
+  Before updating, check these settings only if you manually edited homeserver.yaml:
 
+  - If you enabled `limit_profile_requests_to_users_who_share_rooms`, also set `require_auth_for_profile_requests: true` or Synapse won't start.
+  - If you configured LiveKit, add a matching `m.livekit` entry for each `livekit` entry. Keep both for compatibility with older clients.
 
-  Previous 1.167.0 release notes:
+  This security update strengthens checks on room invitations, who can join private rooms, and which messages Synapse signs on your behalf.
 
+  If you missed the previous Umbrel update, Synapse now keeps your server name when you turn Tor remote access on or off. Your accounts and messages stay intact.
 
-  ⚠️ If you manually enabled limit_profile_requests_to_users_who_share_rooms in homeserver.yaml, also enable require_auth_for_profile_requests before updating, or remove the shared-room restriction option. Synapse will no longer start with the shared-room restriction enabled without authenticated profile requests. The default Umbrel configuration is unaffected.
-
-  This update improves room synchronization, message expiry, and MatrixRTC compatibility.
-
-  - Adds built-in support for LiveKit token endpoints when no application service handles them.
-  - Fixes missing room-leave updates after invitations are withdrawn or rejected.
-  - Fixes self-destructing messages failing to expire after an earlier message was purged.
-  - Fixes application services remaining unavailable after failed deliveries.
-  - Improves error handling for rooms you have not joined and browser rate-limit retries.
-
-  If you manually configured LiveKit transports, add matching m.livekit entries alongside your existing livekit entries for compatibility with newer clients.
-
-  Full release notes can be found at https://github.com/element-hq/synapse/releases/tag/v1.167.0
+  Full release notes can be found at https://github.com/element-hq/synapse/releases/tag/v1.167.1
