@@ -1,0 +1,119 @@
+x-pangolin: &image fosrl/pangolin:1.28.3@sha256:4c584321065bf8b3be177a30592f91e28e088c50ea5b2e3649438c463a13edc3
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: pangolin_traefik_1
+      APP_PORT: 8090
+
+  # Generate settings before startup, with no network access.
+  prepare:
+    image: *image
+    network_mode: none
+    restart: "no"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    environment:
+      LAN_HOST: ${APP_PANGOLIN_HOST:?Missing Umbrel LAN hostname}
+      LAN_PORT: ${APP_PROXY_PORT:?Missing Umbrel port}
+      SERVER_KEY: ${APP_PANGOLIN_SECRET:?Missing server secret}
+      PROVIDER_KEY: ${APP_PANGOLIN_PROVIDER:?Missing provider key}
+    volumes:
+      - ${APP_DATA_DIR}/prepare.cjs:/prepare.cjs:ro
+      - ${APP_DATA_DIR}/data:/state
+    entrypoint: [node, /prepare.cjs]
+
+  pangolin:
+    image: *image
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 45s
+    depends_on:
+      prepare: {condition: service_completed_successfully}
+    networks: [gateway]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      HOME: /tmp
+      PANGOLIN_SETUP_TOKEN: ${APP_PANGOLIN_SETUP_TOKEN:?Missing setup token}
+      NODE_OPTIONS: --require=/https.cjs
+      NEXT_TELEMETRY_DISABLED: "1"
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - ${APP_DATA_DIR}/https.cjs:/https.cjs:ro
+      - ${APP_DATA_DIR}/data/config:/app/config
+      - ${APP_DATA_DIR}/data/letsencrypt:/letsencrypt:ro
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS http://127.0.0.1:3001/api/v1/ >/dev/null && curl -fsS http://127.0.0.1:3002/auth/login >/dev/null"]
+      start_period: 45s
+      interval: 10s
+      timeout: 8s
+      retries: 12
+
+  # Own the shared namespace so the dashboard is independent of WireGuard startup.
+  traefik:
+    image: traefik:v3.7.22@sha256:12da7194e45b607214a94bb8101b6e382a9ad9ff3366a6c5c25378480f273dad
+    user: "1000:1000"
+    restart: on-failure
+    depends_on:
+      pangolin: {condition: service_healthy}
+    networks:
+      gateway:
+        aliases: [gerbil]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    ports:
+      - "19081:80/tcp"
+      - "19444:443/tcp"
+      - "51981:51981/udp"
+      - "21821:21821/udp"
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    volumes:
+      - ${APP_DATA_DIR}/data/traefik:/etc/traefik:ro
+      - ${APP_DATA_DIR}/data/letsencrypt:/letsencrypt
+      # Unmodified MIT plugin sources from https://github.com/fosrl/badger/tree/v1.8.0
+      # Top-level templates keep the local plugin with the package across Umbrel updates.
+      - ${APP_DATA_DIR}/badger.go:/plugins-local/src/github.com/fosrl/badger/main.go:ro
+      - ${APP_DATA_DIR}/badger-ips.go:/plugins-local/src/github.com/fosrl/badger/ips/ips.go:ro
+      - ${APP_DATA_DIR}/badger-version.go:/plugins-local/src/github.com/fosrl/badger/version/version.go:ro
+      - ${APP_DATA_DIR}/badger.mod:/plugins-local/src/github.com/fosrl/badger/go.mod:ro
+      - ${APP_DATA_DIR}/badger.yml:/plugins-local/src/github.com/fosrl/badger/.traefik.yml:ro
+    healthcheck:
+      test: [CMD, traefik, healthcheck, --ping, --configFile=/etc/traefik/traefik.yml]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # The WireGuard interface and routing rules stay inside Traefik’s network namespace.
+  gerbil:
+    image: fosrl/gerbil:1.6.1@sha256:03f61662b13d711e2c5f54238deaafe898a718d72dcec38cf0041ad4b932d9d2
+    restart: on-failure
+    network_mode: service:traefik
+    depends_on:
+      traefik: {condition: service_started}
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+    command:
+      - --reachableAt=http://gerbil:3004
+      - --generateAndSaveKeyTo=/var/config/key
+      - --remoteConfig=http://pangolin:3001/api/v1/
+    volumes:
+      - ${APP_DATA_DIR}/data/gerbil:/var/config
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:3004/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+networks:
+  gateway: {}
