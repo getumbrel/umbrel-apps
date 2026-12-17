@@ -1,0 +1,26 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: trek_web_1
+      APP_PORT: 3000
+      # TREK has its own accounts, and invited travel companions, public share
+      # links, calendar feeds and the mobile apps can't pass the Umbrel login.
+      PROXY_AUTH_ADD: "false"
+
+  web:
+    image: mauriceboe/trek:5.3.0@sha256:f65ad939cf6edc8528b5648bd065e554b252fc23a0664494fb891ecddceccf7d
+    restart: on-failure
+    environment:
+      ENCRYPTION_KEY: ${APP_SEED}
+      # Sets the first admin's login to the credentials Umbrel shows. Ignored
+      # once any user exists.
+      ADMIN_EMAIL: umbrel@umbrel.local
+      ADMIN_PASSWORD: ${APP_PASSWORD}
+      # Base URL for calendar feed links and links in notification emails.
+      APP_URL: http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      # Umbrel serves the app over both http and https, and TREK's default
+      # Secure cookie would break sign-in over http.
+      COOKIE_SECURE: "false"
+    volumes:
+      - ${APP_DATA_DIR}/data/app:/app/data
+      - ${APP_DATA_DIR}/data/uploads:/app/uploads
