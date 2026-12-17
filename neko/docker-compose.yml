@@ -13,10 +13,23 @@ services:
       PUID: 1000
       PGID: 1000
       NEKO_DESKTOP_SCREEN: 1920x1080@30
-      NEKO_MEMBER_MULTIUSER_USER_PASSWORD: neko
       NEKO_MEMBER_MULTIUSER_ADMIN_PASSWORD: $APP_PASSWORD
       NEKO_WEBRTC_EPR: 52000-52100
       NEKO_WEBRTC_ICELITE: 0
+    # Disable guest sessions until the owner sets a password. An empty
+    # password alone would make Neko accept its public default again.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        case "$${NEKO_MEMBER_MULTIUSER_USER_PASSWORD:-}" in
+          ""|neko)
+            export NEKO_MEMBER_MULTIUSER_USER_PROFILE='{"can_login":false,"can_connect":false}'
+            read -r NEKO_MEMBER_MULTIUSER_USER_PASSWORD < /proc/sys/kernel/random/uuid
+            export NEKO_MEMBER_MULTIUSER_USER_PASSWORD
+            ;;
+        esac
+        exec /usr/bin/supervisord -c /etc/neko/supervisord.conf
     shm_size: "2gb"
     restart: on-failure
     ports:
