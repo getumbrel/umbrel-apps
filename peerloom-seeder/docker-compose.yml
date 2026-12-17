@@ -1,0 +1,17 @@
+services:
+  app:
+    image: ghcr.io/peerloomllc/peerloom-seeder:1.0.2@sha256:fb1bad8629c2c6b53ca64474dcc324c3f35751378dd1fdce7a2f05993405ff7c
+    restart: on-failure
+    stop_grace_period: 1m
+    # Phones on the same home network pair with the seeder directly. Behind
+    # Docker's bridge network they never connect, even with its UDP port
+    # published, so it needs the host's network.
+    network_mode: host
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # Host networking means no Umbrel login in front of the dashboard, so it
+      # uses its own login with the app password umbrelOS shows.
+      SEEDER_PASSWORD: ${APP_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
