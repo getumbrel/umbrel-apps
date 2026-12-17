@@ -1,0 +1,17 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: iris-drive_web_1
+      APP_PORT: 38190
+
+  web:
+    image: ghcr.io/mmalmi/iris-drive-umbrel:v0.1.62@sha256:6f5c4ddc4990e57eabb51023cdcc6b1e1310a3f44cd3da61f2aeeeb55f53eb37
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    command:
+      - --listen
+      - 0.0.0.0:38190
+      - --behind-trusted-proxy
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
