@@ -1,0 +1,19 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: questarr_server_1
+      APP_PORT: 5000
+      # Integration API for clients that sign in with a Questarr API key (Playnite, SeerrNG)
+      PROXY_AUTH_WHITELIST: "/api/integration/*"
+
+  server:
+    image: ghcr.io/doezer/questarr:v1.7.1@sha256:503af612f9eba796707585bdf83b7db1d65a53a95d325bb44f5c31e47150624e
+    restart: on-failure
+    # Node runs as PID 1 and ignores SIGTERM without an init process
+    init: true
+    environment:
+      - PUID=1000
+      - PGID=1000
+    volumes:
+      - ${APP_DATA_DIR}/data/questarr:/app/data
+      - ${UMBREL_ROOT}/data/storage/downloads:/data
