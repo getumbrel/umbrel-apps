@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: automation
 name: ESPHome
-version: "2026.12.0"
+version: "2026.12.1"
 tagline: Intelligently manage all your ESP8266/ESP32 devices
 description: >-
   ESPHome is a system to control your ESP8266/ESP32 by simple yet powerful configuration files and control them remotely through Home Automation systems.
@@ -28,16 +28,18 @@ releaseNotes: |-
   Review the December upgrade checklist before rebuilding firmware: https://esphome.io/blog/2026/12/16/esphome-2026-12/
   Replace ESP32 `neopixelbus` lights with `esp32_rmt_led_strip`, rename cover `on_open` triggers to `on_opened`, and remove or update framework pins older than ESP-IDF 5.4.3 or Arduino 3.3. Check sensor calibration, custom lambdas, external components, and private TLS/WPA3 settings against the checklist. Downgrading ESP32 firmware to 2026.11.x or older can reset small stored values, including switch states and restored globals.
 
-  - ESP32 builds now use ESP-IDF 6.1.1 and Arduino 4.0.0 by default.
-  - ESP8266 firmware is smaller, and devices use less memory across platforms.
-  - Compressed over-the-air updates decompress faster, with faster configuration checks and leaner automations.
-  - A new `store_yaml` component can keep a recoverable configuration on your device. New sensors, displays, and networking options are also available.
+  If your custom web page processes ESP32 camera streams with JavaScript, serve it from the camera's address or use a proxy before flashing this firmware. Ordinary image embedding and server-side camera readers still work.
+
+  - Improves device security by tightening web-server authentication and closing keyless API connections when provisioning ends.
+  - Prevents other websites from reading ESP32 camera frames through your browser.
+  - Fixes malformed Ruuvi Bluetooth records, USB descriptor handling, and device logging issues.
+  - Improves link-local API reconnections and disables ESP-IDF 6's WPA3 compatibility mode by default.
 
   The dashboard requires authentication; find your login details under Default credentials in the app's settings on Umbrel. Device credentials are unchanged.
 
   If skipping earlier releases, review the November and October upgrade checklists too: https://esphome.io/blog/2026/11/18/esphome-2026-11/ and https://esphome.io/blog/2026/10/21/esphome-2026-10/
   Sendspin requires Music Assistant 2.10.7 or newer (or 2.11.0b4 or newer); set `static_delay_adjustable: false` before rebuilding firmware if direct-speaker devices should not accept server-controlled delay.
 
-  Full release notes can be found at https://github.com/esphome/esphome/releases/tag/2026.12.0
+  Full release notes can be found at https://github.com/esphome/esphome/releases/tag/2026.12.1
 submitter: ShonP40
 submission: https://github.com/getumbrel/umbrel-apps/pull/43
