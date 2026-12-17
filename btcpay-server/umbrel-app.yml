@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: BTCPay Server
-version: "2.5.0"
+version: "2.5.1"
 tagline: Accept Bitcoin payments with 0 fees & no 3rd party
 description: >-
   BTCPay Server is a payment processor that allows you to receive
@@ -36,24 +36,22 @@ path: ""
 defaultUsername: ""
 defaultPassword: ""
 releaseNotes: |-
-  This update brings important security improvements and fixes.
+  Before updating, check how you receive payment notifications. Pay Buttons and anonymous BitPay API requests no longer send notifications to a URL supplied with the request. Set up a store webhook or authenticate your BitPay API requests to keep receiving them.
 
-  Check before updating if you use any of these:
-  - Payjoin is no longer supported.
-  - Amazon S3, Azure or Google Cloud storage for uploads is no longer supported. Move existing uploads to local storage before updating.
-  - Your own external Lightning node (not Umbrel's Lightning Node app) with a self-signed certificate may stop connecting.
-  - Per-invoice email notifications have been removed. Use email rules instead.
-  - Connections to other apps on your home network that you set up yourself may need updating.
+  If you're upgrading from before 2.5:
+  - On 1.x, upgrade to 2.0.x first and wait for invoice conversion to finish. You can't update directly to 2.5.
+  - Move uploads from Amazon S3, Azure or Google Cloud to local storage before updating. Replace per-invoice emails with email rules.
+  - Check custom local connections and external Lightning nodes with self-signed certificates. For non-English checkout, install a language pack under Server Settings > Translations.
+  - Payjoin is no longer available. On-chain invoices need at least one confirmation.
 
-  Other changes:
-  - On-chain invoices now need at least one confirmation before they're marked paid.
-  - API keys can now expire and be limited to specific actions.
-  - Store language settings now apply to customer-facing pages. Non-English checkout needs a language pack from Server Settings > Translations.
-  - Fixes for duplicate Lightning payouts and refunds, payment accounting, Point of Sale inventory and reports.
-  - More reliable startup.
+  If you used BTCPay Server before 2.4.2 and haven't changed your Lightning Node credentials since, [change them immediately after updating](https://github.com/getumbrel/umbrel-apps/blob/ef1400c9571d4f317f0dae38130f42afc98e9af6/btcpay-server/umbrel-app.yml#L43-L65). Updating alone won't invalidate old credentials.
 
-  If you used BTCPay Server before version 2.4.2 and haven't changed your Lightning Node credentials since, update and then change them right away: https://github.com/getumbrel/umbrel-apps/blob/ef1400c9571d4f317f0dae38130f42afc98e9af6/btcpay-server/umbrel-app.yml#L43-L65
+  What's new in 2.5.1:
+  - Reports now require access to the data they show and tell you which permissions are missing.
+  - QR sign-in asks you to confirm the account. Changing your password invalidates unused sign-in codes.
+  - Staff who can view invoices can ring up consecutive Point of Sale purchases without hitting the public rate limit.
+  - Wallet sends, automatic payouts and fee bumps now round fractional fees up to the next satoshi.
 
-  Full release notes: https://github.com/btcpayserver/btcpayserver/releases/tag/v2.5.0
+  Full release notes: https://github.com/btcpayserver/btcpayserver/releases/tag/v2.5.1
 submitter: Umbrel
 submission: https://github.com/getumbrel/umbrel/pull/353
