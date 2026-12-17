@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# umbrelOS before 1.4 keeps the Downloads folder in data/storage.
+downloads="${UMBREL_ROOT}/home/Downloads"
+[[ -d "${downloads}" ]] || downloads="${UMBREL_ROOT}/data/storage/downloads"
+
+# Reaparr's setup can't continue until its download, movie and TV show folders exist.
+# Create any that are missing, owned by the Umbrel user so Reaparr can write to them.
+for folder in reaparr movies shows; do
+  if [[ ! -d "${downloads}/${folder}" ]]; then
+    mkdir "${downloads}/${folder}"
+    chown 1000:1000 "${downloads}/${folder}"
+  fi
+done
