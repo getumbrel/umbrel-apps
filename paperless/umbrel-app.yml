@@ -30,7 +30,7 @@ environment:
       Only needed if the Consume folder is on a network share, because Paperless-ngx can't notice new files there on its own. Enter how often to check for new files, in seconds, for example 60. Leave empty otherwise.
 category: files
 name: Paperless-ngx
-version: "3.6.1-patch.1"
+version: "3.6.2"
 tagline: Transform your physical documents into a searchable online archive
 description: >-
   Paperless-ngx is a community-supported open-source document management system that transforms your physical documents into a searchable online archive so you can keep, well, less paper.
@@ -50,38 +50,26 @@ description: >-
   - Supports PDF documents, images, plain text files, Office documents (Word, Excel, PowerPoint, and LibreOffice equivalents) and more.
 
   - Paperless stores your documents plain on disk. Filenames and folders are managed by paperless and their format can be configured freely with different configurations assigned to different documents.
-releaseNotes: >-
-  This update fixes importing emails: mail rules that save the email itself as a document work again. Emails that failed before need a manual retry, described below.
+releaseNotes: |-
+  Before updating from 2.x, back up your data and decrypt any documents using legacy encryption. If you're on a version older than 2.20.15, don't update directly to 3.x. You need to upgrade to 2.20.15 first. See https://github.com/paperless-ngx/paperless-ngx/blob/v3.6.2/docs/migration-v3.md
 
+  If you share documents, check who should see their notes. Readers now need permission to view notes as well as access to the document.
 
-  To retry them, open Mail in Paperless-ngx, click "View Processed Mail" next to your mail rule, select the emails marked as failed, click "Delete selected" and confirm. Paperless-ngx imports them the next time it checks your mail. Emails older than the rule's maximum age (30 days by default) are skipped unless you raise it. If the rule also imports attachments as separate documents, those are imported again.
+  If email imports failed before 3.6.1-patch.1, open Mail after updating and choose “View Processed Mail” next to the rule. Select only the failed entries, click “Delete selected” and confirm. Paperless retries them on the next check. Raise the rule's maximum age for older messages (the default is 30 days). Attachments saved separately will be imported again.
 
+  If you're skipping earlier updates:
 
-  The notes below are from the 3.6.1 update:
+  - Check any integrations you used with 2.x. Version 3 dropped API versions below 9 and positional arguments for pre- and post-consume scripts.
+  - If your scanner saves files to Home/paperless/consume, select that folder in the app's Consume setting. Since 3.4.2-patch.2, pending files move to app storage automatically. Earlier exports stay in Home/paperless/export.
+  - If you're upgrading from a version older than 3.6.0, sign in again after updating. If sign-in fails, wait a few minutes and retry.
 
+  What's fixed in 3.6.2:
 
-  This update improves document imports, search reliability, and permission checks.
+  - Document notes show the latest changes, and search uses the page count of the latest document version.
+  - The Open button on dashboard cards takes you to the right view again.
+  - Workflow filters ignore deleted custom fields, and archived documents sent by email are correctly identified as PDFs.
 
-
-  - Fixed imports failing on documents containing invalid text characters and improved recovery when the search index directory is missing.
-
-  - Invalid bulk-selection filters are now rejected instead of accidentally selecting every document.
-
-  - Improved OCR template permissions and document permission checks when rebuilding shared bundles, along with security fixes.
-
-  - Reduced timeouts when rendering zone OCR results.
-
-
-  You will need to sign in again after updating. If sign-in temporarily fails, wait a few minutes and try again while old cached login data expires.
-
-
-  Paperless-ngx's consume and export folders now live in the app's own storage and are included in backups. Pending files in Home/paperless/consume move across automatically; earlier exports remain in Home/paperless/export. If a scanner or another device saves files to Home/paperless/consume, choose that folder as the Consume folder in the app's settings so it keeps working.
-
-
-  If you're updating from a pre-3.0 version, API v1 compatibility has been removed, legacy document/thumbnail encryption is no longer supported, and pre/post-consume scripts no longer receive positional arguments.
-
-
-  Full release notes can be found at https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.6.1
+  Full release notes can be found at https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.6.2
 backupIgnore:
   - data/redisdata/*
 developer: Paperless-ngx Community
