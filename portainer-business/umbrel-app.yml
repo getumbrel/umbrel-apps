@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: portainer-business
 category: developer
 name: Portainer Business
-version: "2.45.5-patch.1"
+version: "2.45.6"
 tagline: Manage Docker containers on your Umbrel with Portainer Business Edition
 description: >-
   ⚠️ Portainer Business Edition needs a license key from Portainer. You'll be asked for it after you sign in for the
@@ -43,21 +43,20 @@ description: >-
   5. To use external API clients or incoming webhooks, first set a strong, unique Portainer admin password.
   Then turn off “Require Umbrel login” in the app’s settings on Umbrel.
 releaseNotes: |-
-  Portainer now requires Umbrel login by default. Your existing Portainer credentials remain unchanged.
+  This update fixes several security issues and bugs in Portainer.
+  - LDAP and OAuth sign-ins now only match the Portainer user with exactly the same username.
+  - Users can only create images from containers they have access to.
+  - You can save changes to existing Docker registry access policies again.
+  - Uploading over an existing file in the volume browser now replaces the whole file.
+  - Docker events from the local environment now show up right away.
 
-  External API clients and incoming webhooks without an Umbrel session will stop working. To restore access, first set a strong, unique Portainer admin password. Then turn off “Require Umbrel login” in the app’s settings on Umbrel (umbrelOS 2.0 or later).
+  Known issue: environment administrators can't prune unused networks through the Docker API. A Portainer administrator can do this instead.
 
-  This update strengthens security and improves stack and template management.
+  Updating from before 2.45.5-patch.1? Portainer now requires Umbrel login by default, and your Portainer credentials stay the same. To keep external API clients and incoming webhooks working, first set a strong, unique Portainer admin password. Then turn off “Require Umbrel login” in the app’s settings on Umbrel (umbrelOS 2.0 or later).
 
-  - Tightens access controls for container recreation, stack migration, custom templates, and sensitive credentials.
-  - Fixes a crash during simultaneous template Git fetches and blank pages for templates without variables.
-  - Fixes misleading Swarm deployment failures and environment groups incorrectly appearing empty.
+  Updating from before 2.45.5? Template creators now need explicit access to restricted templates, Compose stacks with provider services are no longer accepted, and a custom HTTPS reverse proxy must forward the original Host and Origin headers for console sessions.
 
-  ⚠️ Custom template creators now need explicit access to restricted templates. An administrator can restore access for the creator or their team. Stacks still require access to the Docker networks they use; grant access or deploy as an administrator.
-
-  ⚠️ Console sessions behind a custom HTTPS reverse proxy require the original Host and Origin headers, or a matching TRUSTED_ORIGINS setting. Docker Compose stacks using provider services are no longer accepted.
-
-  Full release notes can be found at https://github.com/portainer/portainer/releases/tag/2.45.5
+  Full release notes can be found at https://docs.portainer.io/release-notes#release-2.45.6-lts
 
 developer: Portainer
 website: https://www.portainer.io
