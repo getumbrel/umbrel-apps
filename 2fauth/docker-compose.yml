@@ -1,0 +1,23 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: 2fauth_server_1
+      APP_PORT: 8000
+      # The 2FAuth browser extension signs in with a personal access token and cannot pass the Umbrel login
+      PROXY_AUTH_WHITELIST: "/api/v1/*"
+
+  server:
+    image: 2fauth/2fauth:9.1.0@sha256:7560d3d5e7a35c2d1b7751b52ee7d10df8e53961cd5f6a1f72e2fdf41eeb57a2
+    restart: on-failure
+    volumes:
+      - ${APP_DATA_DIR}/data/app:/2fauth
+    environment:
+      # Names the session cookie and the sender of emails, which otherwise fall back to "laravel"
+      APP_NAME: 2FAuth
+      # 2FAuth uses the first 32 characters as its encryption key
+      APP_KEY: ${APP_SEED}
+      # Security keys are registered against this address, and links in emails point to it
+      APP_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      TRUSTED_PROXIES: ${NETWORK_IP}/16
+      # No email is sent until SMTP is set up in the app's settings on Umbrel
+      MAIL_MAILER: log
