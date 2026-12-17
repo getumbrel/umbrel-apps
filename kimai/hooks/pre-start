@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Keep the original default visible on installations still using it.
+[[ -f "${APP_DATA_ROOT:-${APP_DATA_DIR}/data}/.umbrel-generated-password" ]] || exit 0
+
+# Umbrel's built-in generated password has 64 characters, too long for Kimai,
+# so show the shorter generated password in the installed manifest instead.
+manifest="${APP_DATA_DIR}/umbrel-app.yml"
+credential="defaultPassword: \"${APP_KIMAI_ADMIN_PASSWORD}\""
+if ! grep -Fxq "${credential}" "${manifest}"; then
+  sed -i -E "s/^defaultPassword: .*/${credential}/" "${manifest}"
+fi

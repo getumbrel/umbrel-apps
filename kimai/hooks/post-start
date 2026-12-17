@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-time: installations created before the generated password may still use
+# the old default admin password. If so, replace it with the password Umbrel shows
+# for this app. Any other password is left alone.
+
+data_dir="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+generated="${data_dir}/.umbrel-generated-password"
+checked="${data_dir}/.umbrel-default-password-checked"
+
+if [[ -f "${generated}" || -f "${checked}" ]]; then
+  exit 0
+fi
+
+# The inner script prints result=migrated when it replaced the old default,
+# result=generated when the generated password already works (an earlier run
+# was interrupted, or Kimai recreated the admin), and result=changed
+# otherwise. No output means Kimai isn't ready yet. Stored hashes are checked
+# directly, so a changed password never counts as a failed login. The script
+# goes on stdin because umbrelOS's app script splits compose arguments on
+# spaces. ADMINPASS is the generated password from the compose file.
+for attempt in $(seq 1 30); do
+  result="$("${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" exec -T -u www-data app sh <<'SH' 2>/dev/null || true
+state="$(php <<'PHP'
+<?php
+ini_set('display_errors', '0');
+$url = parse_url(getenv('DATABASE_URL'));
+$db = new PDO('mysql:host=' . $url['host'] . ';dbname=' . ltrim($url['path'], '/'), urldecode($url['user']), urldecode($url['pass']), [PDO::ATTR_TIMEOUT => 10]);
+$query = $db->prepare('SELECT username, password FROM kimai2_users WHERE email = ?');
+$query->execute(['umbrel@umbrel.local']);
+$row = $query->fetch(PDO::FETCH_ASSOC);
+if ($row !== false && password_verify('changeme', $row['password'])) {
+  echo 'default ' . $row['username'];
+} elseif ($row !== false && password_verify(getenv('ADMINPASS'), $row['password'])) {
+  echo 'generated';
+} else {
+  echo 'changed';
+}
+PHP
+)" || exit 0
+case "${state}" in
+  "default "?*)
+    /opt/kimai/bin/console kimai:user:password --no-interaction "${state#default }" "${ADMINPASS:?}" > /dev/null &&
+      echo "result=migrated"
+    ;;
+  generated | changed) echo "result=${state}" ;;
+esac
+SH
+  )"
+
+  case "${result}" in
+    *result=migrated* | *result=generated*)
+      touch "${generated}"
+      # Show the generated password in Umbrel right away.
+      "$(dirname "${BASH_SOURCE[0]}")/pre-start"
+      [[ "${result}" != *result=migrated* ]] || echo "Replaced Kimai's default admin password with the Umbrel app password."
+      exit 0
+      ;;
+    *result=changed*)
+      touch "${checked}"
+      exit 0
+      ;;
+  esac
+
+  sleep 2
+done
+
+echo "Kimai is not ready yet; will check the default admin password on the next start."
