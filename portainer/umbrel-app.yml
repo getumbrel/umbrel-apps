@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: portainer
 category: developer
 name: Portainer
-version: "2.45.5-patch.1"
+version: "2.45.6"
 tagline: Run custom Docker containers on your Umbrel
 description: >-
   ⚠️ Make sure to only use named Docker volumes for your stacks and containers. Data in bind-mounted volumes
@@ -54,29 +54,20 @@ gallery:
 path: ""
 defaultUsername: "admin"
 defaultPassword: "changeme"
-releaseNotes: >-
-  Portainer now requires Umbrel login by default. Your existing Portainer credentials remain unchanged.
+releaseNotes: |-
+  Before updating from a version older than 2.45.3, check your login providers, registries, and Git hosts for eMudhra (emSign) certificates. Portainer no longer trusts them. If your login provider is affected, only the initial administrator can sign in.
 
+  If you skipped 2.45.5-patch.1, Umbrel login is now required by default. External API clients and incoming webhooks without an Umbrel session will stop working. To restore access, first set a strong, unique Portainer admin password, then turn off “Require Umbrel login” in the app’s settings on umbrelOS 2.0 or later.
 
-  External API clients and incoming webhooks without an Umbrel session will stop working. To restore access, first set a strong, unique Portainer admin password. Then turn off “Require Umbrel login” in the app’s settings on Umbrel (umbrelOS 2.0 or later).
+  Skipping earlier updates? If a stack fails to deploy, ask an administrator for access to every network it uses. If a custom template disappears, ask them to share it with you or your team.
 
+  What's new in 2.45.6:
 
-  ⚠️ Portainer no longer trusts compromised eMudhra (emSign) certificates. Before upgrading, check certificates used by your login providers, registries, and Git hosts. Affected connections will fail; if your login provider is affected, only the initial administrator can sign in.
+  - Only administrators can prune unused Docker networks. Users can save a container as an image only if they have access to it.
+  - LDAP and OAuth logins now match exact usernames. Signing out of a local account no longer sends you to the OAuth provider.
+  - Docker events now appear as they happen instead of arriving in batches.
 
-
-  ⚠️ Stacks deployed by non-administrators now require access to every Docker network they use. If a deployment fails, grant the user or team access to the network, or deploy it as an administrator.
-
-
-  ⚠️ Custom templates now respect their access controls even for their creators. If a template disappears, ask an administrator to grant you or your team access.
-
-
-  This release strengthens permissions for containers, stacks, and templates, and adds origin checks to browser console connections.
-
-
-  It also fixes custom-template crashes and blank pages, incorrect environment group counts, and Swarm stack update and image-pull failures.
-
-
-  Full release notes can be found at https://github.com/portainer/portainer/releases/tag/2.45.5
+  Full release notes can be found at https://github.com/portainer/portainer/releases/tag/2.45.6
 permissions:
   - GPU
 developer: Portainer
