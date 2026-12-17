@@ -3,7 +3,7 @@ id: stalwart
 name: Stalwart
 tagline: All-in-one Mail & Collaboration server
 category: files
-version: "v1.3.0"
+version: "v1.3.1"
 port: 8745
 description: >-
   📧 Stalwart is a fast, secure, and scalable open-source server for email, calendars, contacts, and file sharing, built in Rust for top-tier performance and safety.
@@ -50,48 +50,27 @@ gallery:
   - 3.webp
   - 4.webp
   - 5.webp
-releaseNotes: >-
-  ⚠️ Expect a longer update. This release migrates your mail and settings to Stalwart v1, and Stalwart is unavailable until it finishes. Umbrel may remain at 99% while the migration is running. Larger mailboxes take longer. Keep Umbrel powered on and do not restart it during the update.
+releaseNotes: |-
+  ⚠️ Before updating, check that every domain you use is enabled. Disabled domains will stop accepting mail and users will no longer be able to sign in with those addresses. If you use custom Sieve mail filters, replace regular expressions that use look-around, backreferences or atomic groups.
 
+  If you moved accounts between tenants, ask the owners to remove any old shares that cross tenant boundaries. Stalwart now removes these shares automatically on future moves only.
 
-  Back up your app before updating, and make sure there is free space for a second copy of your mail store plus 512 MiB. The migration uses Stalwart's official migration tool and verifies every account. Your v0.16 data is kept untouched. If the migration cannot complete, Stalwart stays stopped with your data intact, and restarting the app retries it.
+  If you're skipping earlier updates:
 
+  - From before v1: Back up Stalwart before updating and allow free space for a second copy of your mail store plus 512 MiB. Mail will be offline during migration. Keep Umbrel powered on even if progress stays at 99%. Afterwards, sign in to OAuth apps again and re-register them if needed.
+  - From v0.15 or earlier: Review the migration guide for custom routing, listeners, spam rules and administrator roles you may need to recreate or reassign: https://github.com/stalwartlabs/stalwart/blob/v0.16.27/UPGRADING/v0_16.md
+  - From before v1.3: Review any restrictions you placed on standard roles after updating, as the one-time permissions refresh restores defaults. Use WebUI v2.3.0 or newer and grant custom roles the booking, poll and video permissions they need. For OpenID Connect, replace trustedProvider with the issuer host in tenantTrustedDestinations. Move custom apps off the reserved paths book, poll, video and rsvp.
+  - From before v1.2.4: Replace custom calendar email and RSVP templates with branding settings. If you missed the v1.2.2 spam filter update, use Tasks in the admin panel to download the latest spam rules. Check any authenticated SMTP relay and re-enter missing credentials.
+  - From before v1.1.1: If you use Netcup DNS, enter a CloudDNS API key after updating. Only CloudDNS domains are supported.
 
-  After updating, apps signed in with OAuth must sign in again and may need to be registered again. Calendar and contact clients resynchronise, and searches may be incomplete while indexes rebuild. On a fresh installation, restart the app after completing setup to enable the admin login.
+  What's new in v1.3.1:
 
+  - Restored unexpired RSVP links from invitations sent before v1.3 and fixed replies from Apple Calendar.
+  - Raised the default event limit from 20 to 100 attendees without changing limits you set yourself.
+  - Fixed missing calendar updates in Outlook and missing recipients when sending from Thunderbird over Exchange.
+  - Protected hidden attendee lists, removed credentials from HTTP trace logs and strengthened certificate checks for outgoing mail.
 
-  If you are upgrading from v0.15.x or earlier, your data is first migrated to v0.16. Custom mail routing, listeners, spam rules and other unsupported configuration must be recreated, and custom administrator roles reassigned. See https://github.com/stalwartlabs/stalwart/blob/v0.16.27/UPGRADING/v0_16.md
-
-
-  ⚠️ If you send outgoing mail through an SMTP relay that needs a username and password, check the relay route's authentication setting after updating and re-enter missing credentials, especially if you previously upgraded through v1.2.2 or v1.2.3.
-
-
-  Changes in v1.3.0 include:
-    - Adds public booking pages and meeting polls for scheduling events
-    - Adds video meeting providers for bookings and polls
-    - Improves calendar invitations, Exchange compatibility and DNSSEC validation
-    - Fixes shared-mailbox permissions, notification access controls and sign-in security
-
-
-  RSVP links in invitations sent by earlier versions no longer work. If you use an OpenID Connect directory with trustedProvider, list its issuer host or address in tenantTrustedDestinations instead. Custom applications must not use the reserved paths book, poll, video or rsvp.
-
-
-  If upgrading from before v1.2.4, replace custom calendar email, alarm and RSVP HTML templates with branding settings. JSON clients using emailAlert must rename it to channel.
-
-
-  If you manage settings through JSON, rename archiveDeletedItemsFor to archiveDeletedEmailsFor. Existing stored settings are preserved.
-
-
-  After updating, refresh the spam filter rules so the new QR code checks are used: in the admin panel, go to Tasks > Create task, choose "Perform spam filter maintenance operations", then "Download and update the spam filter rules from the configured source".
-
-
-  After upgrading, ensure the WebUI is v2.3.0 or newer. The standard roles are updated once for this release to include booking, poll and video provider permissions. This also restores default permissions previously removed from those roles; review any deliberate restrictions after the update. If you have created your own roles, add the relevant new permissions in the admin panel.
-
-
-  If you use Netcup for DNS and are upgrading from before v1.1.1, update your provider settings with a CloudDNS API key in the apiKey field. The provider supports CloudDNS domains only.
-
-
-  Full release notes: https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.0
+  Full release notes: https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.1
 
 dependencies: []
 path: "/admin"
