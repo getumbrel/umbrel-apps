@@ -7,7 +7,7 @@ services:
       APP_PORT: 8080
 
   web:
-    image: secondark/bark-web:0.13.0@sha256:b5299fef623cc6ee8b34665faacaa61605f4f1ed63068da245e87d8d2c714445
+    image: secondark/bark-web:0.14.0@sha256:1859816d86fff2b1417727a57880ee2b036b688ee7edf4793133e84a295d3020
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
@@ -15,7 +15,7 @@ services:
       - barkd
 
   api:
-    image: secondark/bark-web-api:0.13.0@sha256:e7e7050e2bcc0dcebdcca111d69ddb4c63f6a153e1fadf708cae56bf88d16f8d
+    image: secondark/bark-web-api:0.14.0@sha256:5451889576e517464dc609328936df50ff3163122066a77bf478e8f3aa1aa055
     restart: on-failure
     stop_grace_period: 1m
     # Other apps share Umbrel's Docker network and can reach this API (directly or through the web container)
@@ -49,7 +49,7 @@ services:
       - barkd
 
   barkd:
-    image: secondark/bark:0.9.1@sha256:fa32478b51264851fbb294918d110bf5b770dcdb6433ea3fbc97209c93573386
+    image: secondark/bark:0.9.3@sha256:349bcd7e01bf0b5ff06bc82a8a4e4b353f2ef36e14fbb363f9e46c1588f50870
     # The image now dispatches arguments through bark; keep the existing shell startup.
     entrypoint: []
     # Fix bind mount ownership, then drop to UID 1000 so the API can read barkd's auth token.
