@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+root="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+for dir in mongo objects identity; do
+  [ ! -L "$root/$dir" ]
+  case "$dir" in mongo) owner=999 ;; *) owner=1000 ;; esac
+  install -d -m 0700 -o "$owner" -g "$owner" -- "$root/$dir"
+done
