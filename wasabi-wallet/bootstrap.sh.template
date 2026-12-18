@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+# Install the GUI libraries from Debian's signed repositories in the container.
+# /var/log and /var/tmp are symlinks into the base image's /config directory.
+if [ ! -e /opt/.desktop-ready ]; then
+    mkdir -p /config/log /config/var/tmp
+    chmod 1777 /config/var/tmp
+    printf 'Acquire::Retries "3";\n' > /etc/apt/apt.conf.d/80-retry
+    add-pkg ca-certificates curl procps jq fontconfig fonts-dejavu-core fonts-liberation \
+        libicu76 libgssapi-krb5-2 libevent-2.1-7t64 libx11-6 libxext6 libxi6 libxrandr2 \
+        libxrender1 libxfixes3 libxcursor1 libx11-xcb1 libxkbcommon-x11-0 libice6 libsm6 \
+        libfontconfig1 libfreetype6 libgl1 libgtk-3-0t64
+    fc-cache -f
+    touch /opt/.desktop-ready
+fi
+
+# The upstream entrypoint prepares the desktop and drops privileges. Only the
+# unprivileged user downloads, verifies and unpacks the upstream application.
+install -d -o 1000 -g 1000 -m 0755 /opt/wallet
+su-exec 1000:1000 /bin/sh /package/release.sh
+install -m 0755 /package/startapp.sh /startapp.sh
+for icon in /opt/noVNC/app/images/icons/*.png /opt/noVNC/app/images/icons/favicon.ico; do
+    install -m 0644 /opt/wallet/icon.png "${icon:?}"
+done
+
+# Umbrel terminates TLS. Only allow the desktop stream from the HTTPS app origin.
+# Format the nginx variables separately so Umbrel's envsubst leaves them intact.
+printf 'if (%shttp_origin != "https://%shttp_host") { return 403; }\n' '$' '$' > /etc/desktop-origin.conf
+cd /opt/base/etc/nginx
+if ! grep -Fq 'include /etc/desktop-origin.conf;' include/vnc.conf; then
+    sed -i '/^location .*websockify/a\    include /etc/desktop-origin.conf;' include/vnc.conf
+fi
+grep -Fq 'include /etc/desktop-origin.conf;' include/vnc.conf
+if ! grep -Fq 'X-Frame-Options SAMEORIGIN' default_site.conf; then
+    sed -i '/^server {/a\    add_header X-Frame-Options SAMEORIGIN always;' default_site.conf
+fi
+cd /tmp
+exec /init

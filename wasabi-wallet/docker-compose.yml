@@ -1,0 +1,61 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: wasabi-wallet_web_1
+      APP_PORT: 5800
+    networks: [default, desktop]
+
+  web:
+    image: jlesage/baseimage-gui:debian-13-v4.15.3@sha256:1ee0d34e84660e8432251aef6252d3c04fed39e1209dfefe68ca8403d5f27dcd
+    entrypoint: ["/bin/sh", "/package/bootstrap.sh"]
+    restart: on-failure
+    # Keep the remote desktop off the shared app network.
+    networks: [desktop]
+    extra_hosts:
+      - "umbrel-node:host-gateway"
+    stop_grace_period: 2m
+    shm_size: 1gb
+    security_opt: ["no-new-privileges:true"]
+    ulimits:
+      core: 0
+    environment:
+      APP_NAME: Wasabi Wallet
+      APP_VERSION: "2.8.5"
+      USER_ID: "1000"
+      GROUP_ID: "1000"
+      TZ: ${TZ:-Etc/UTC}
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      DISPLAY_WIDTH: "1440"
+      DISPLAY_HEIGHT: "860"
+      KEEP_APP_RUNNING: "1"
+      SERVICES_GRACETIME: "90000"
+      VNC_LISTENING_PORT: "-1"
+      WEB_AUDIO: "0"
+      WEB_MICROPHONE: "0"
+      WEB_HOST_CLIPBOARD_SYNC: "0"
+      WEB_FILE_MANAGER: "0"
+      WEB_TERMINAL: "0"
+      WEB_NOTIFICATION: "0"
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      DOTNET_EnableDiagnostics: "0"
+    volumes:
+      - ${APP_DATA_DIR}/bootstrap.sh:/package/bootstrap.sh:ro
+      - ${APP_DATA_DIR}/release.sh:/package/release.sh:ro
+      - ${APP_DATA_DIR}/startapp.sh:/package/startapp.sh:ro
+      - ${APP_DATA_DIR}/mainnet.json:/package/mainnet.json:ro
+      - ${APP_DATA_DIR}/data/downloads:/downloads
+      - ${APP_DATA_DIR}/data/profile:/config/Wasabi
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -u 1000 -x wassabee >/dev/null && curl -fsS --max-time 4 http://127.0.0.1:5800/ >/dev/null"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+      start_period: 5m
+      start_interval: 3s
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+
+networks:
+  desktop: {}
