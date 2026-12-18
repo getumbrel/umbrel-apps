@@ -1,12 +1,94 @@
 services:
   app_proxy:
     environment:
-      APP_HOST: lonestrike-cash_dashboard_1
-      APP_PORT: 3000
+      APP_HOST: lonestrike-cash_ui_1
+      APP_PORT: 8080
+      # External displays use their own read-only device key (off by default).
+      PROXY_AUTH_WHITELIST: /api/device
+
+  # The API runs as uid 1000. It replaces settings files atomically in
+  # directories previously created by root. Leave SV2 keys alone.
+  init-permissions:
+    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    user: "0:0"
+    restart: on-failure
+    network_mode: none
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p /data/pool/config /data/pool/logs /data/sv2 /data/lonestrike
+        chown 1000:1000 /data/pool/config /data/sv2 /data/lonestrike
+        # asicseer creates 0750 stats and per-height share directories.
+        # Give the API group read access, including on future heights.
+        find /data/pool/logs -maxdepth 1 -type d -exec chgrp 1000 {} +
+        chmod 2750 /data/pool/logs
+        # As in LoneStrike, make Pulse and the alias registry opt-in.
+        if [ ! -e /data/lonestrike/config.json ]; then
+          printf '%s\n' '{"privacy":{"pulse":false,"registry":false}}' > /data/lonestrike/config.json
+          chown 1000:1000 /data/lonestrike/config.json
+        fi
+
+  api:
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.11@sha256:048d67a082f46f22d7df943f733ee92e26dff797ecd87b3f8ee01fe212e8c9ba
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
+      dashboard:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "--timeout=5", "http://localhost:3001/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      NODE_ENV: production
+      LS_COIN: bch
+      LS_APP_VERSION: "1.5.1"
+      APP_PASSWORD: ${APP_PASSWORD}
+      CONFIG_DIR: /data/lonestrike
+      CASH_POOL_DIR: /data/pool
+      CASH_SV2_DIR: /data/sv2
+      CKPOOL_LOG_DIR: /data/pool/logs
+      # The previous dashboard still tracks blocks and Stratum V2 shares.
+      CASH_ENGINE_URL: http://lonestrike-cash_dashboard_1:3000
+      BITCOIN_RPC_HOST: ${APP_BITCOIN_CASH_NODE_NODE_IP}
+      BITCOIN_RPC_PORT: "${APP_BITCOIN_CASH_NODE_RPC_PORT}"
+      BITCOIN_RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
+      BITCOIN_RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
+      BITCOIN_ZMQ_HASHBLOCK: tcp://${APP_BITCOIN_CASH_NODE_NODE_IP}:${APP_BITCOIN_CASH_NODE_ZMQ_HASHBLOCK_PORT}
+      STRATUM_PORT: "3383"
+      STRATUM_PORT_SV2: "33333"
+      STRATUM_CHECK_HOST: lonestrike-cash_pool_1
+      STRATUM_SV2_CHECK_HOST: lonestrike-cash_sv2-pool_1
+
+  ui:
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.11@sha256:be2d5fd2a3aef289f21dd1fda8a1a861a53554979ba81347fe064ee0ce8ebdd7
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      API_HOST: lonestrike-cash_api_1
+      LS_COIN: bch
+      LS_APP_VERSION: "1.5.1"
+    depends_on:
+      - api
 
   pool:
     image: ghcr.io/danhaus93-ops/asicseer-pool:db30e426ea243b426e5f5152f20941905352fc1d@sha256:ea9e91834ae8d1ea9d90074349c93789fe0bb7bf15844e5a15c1bd96bbfb5188
     restart: on-failure
+    depends_on:
+      init-permissions:
+        condition: service_completed_successfully
     stop_grace_period: 30s
     environment:
       RPC_HOST: ${APP_BITCOIN_CASH_NODE_NODE_IP}
@@ -20,7 +102,7 @@ services:
       - "3383:3333"
 
   dashboard:
-    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:50d3654258790f2e08f8fa696c7c99e62e88cfa2@sha256:94260bb03e6e881540185c35c77d5dcee0009024b7ff6d32505c48f31fc4d39e
+    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:17ee013b3c3e32070a14a236bb24acded544af58@sha256:933f80aa00529f3cafe19b4f783720191cde8e407359a6f92e85073abb2c2858
     restart: on-failure
     init: true
     environment:
@@ -31,7 +113,7 @@ services:
       RPC_PORT: "${APP_BITCOIN_CASH_NODE_RPC_PORT}"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
-      APP_VERSION: v1.4.82
+      APP_VERSION: v1.5.1
       # SV2 pool monitoring API, by this app's container name
       SV2_MON_URL: http://lonestrike-cash_sv2-pool_1:9090
       # Required to change settings. umbrelOS shows it to the owner
