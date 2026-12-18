@@ -1,0 +1,24 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: worldtivi_server_1
+      APP_PORT: 8080
+
+  server:
+    image: ghcr.io/ptrinh/worldtivi-umbrel:1.0.1@sha256:2b5802180e64f99cfd78d076149903815726a994ff3174143dd9e4c71d3d8b8f
+    restart: on-failure
+    user: "1000:1000"
+    ports:
+      # The shared stream proxy, for World Tivi in other browsers. It answers 403 until
+      # "Share on your network" is switched on in the app (Settings > Network > Stream
+      # proxy), and then only with the API key shown there. Remove this mapping to
+      # keep it closed for good.
+      - "8727:8788"
+    environment:
+      # The port above, as shown in the app next to the address to enter elsewhere.
+      SHARE_PORT: "8727"
+    volumes:
+      # The shared proxy's switch and API key.
+      - ${APP_DATA_DIR}/data:/data
