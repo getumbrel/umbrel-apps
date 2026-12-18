@@ -1,0 +1,112 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: lemmy_gateway_1
+      APP_PORT: 8080
+      PROXY_AUTH_ADD: "false"
+    networks: [default, lemmy]
+
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    restart: on-failure
+    entrypoint: [nginx, -g, "daemon off;"]
+    volumes:
+      - ${APP_DATA_DIR}/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${APP_DATA_DIR}/runtime/launch:/launch:ro
+    networks: [lemmy]
+
+  ui:
+    image: dessalines/lemmy-ui:0.19.21@sha256:d78d073a888c780f83e10850867841eca03261c8c459b65465fa337b4071768d
+    restart: on-failure
+    init: true
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        node /umbrel/setup.cjs
+        export LEMMY_UI_LEMMY_EXTERNAL_HOST="$$(cat /instance/hostname)"
+        unset INITIAL_PASSWORD MEDIA_KEY LEMMY_SMTP_PASSWORD
+        exec node dist/js/server.js
+    environment:
+      LEMMY_UI_LEMMY_INTERNAL_HOST: server:8536
+      LEMMY_UI_HTTPS: "true"
+      LAN_AUTHORITY: ${APP_LEMMY_LAN_HOST}:${APP_PROXY_PORT:-8536}
+      INITIAL_PASSWORD: ${APP_LEMMY_ADMIN_PASSWORD}
+      MEDIA_KEY: ${APP_LEMMY_MEDIA_KEY}
+    volumes:
+      - ${APP_DATA_DIR}/setup.cjs:/umbrel/setup.cjs:ro
+      - ${APP_DATA_DIR}/setup.html:/umbrel/setup.html:ro
+      - ${APP_DATA_DIR}/data/instance:/instance
+      - ${APP_DATA_DIR}/runtime/config:/settings
+      - ${APP_DATA_DIR}/runtime/launch:/launch
+    networks: [lemmy]
+
+  server:
+    image: dessalines/lemmy:0.19.21@sha256:839d72704b10d574a21dacab046d9369e241366e4092b950d801e821f779de29
+    user: "1000:1000"
+    restart: on-failure
+    init: true
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        cat /etc/ssl/certs/ca-certificates.crt /run/umbrel-ca.pem > /tmp/lemmy-ca.pem
+        export SSL_CERT_FILE=/tmp/lemmy-ca.pem
+        until [ -s /settings/config.json ]; do sleep 1; done
+        if [ ! -f /instance/initialized ]; then
+          LEMMY_CONFIG_LOCATION=/settings/bootstrap.json lemmy_server --disable-activity-sending --disable-scheduled-tasks &
+          bootstrap_pid=$$!
+          trap 'kill -TERM "$$bootstrap_pid" 2>/dev/null || true' TERM INT
+          until [ -f /instance/initialized ]; do
+            kill -0 "$$bootstrap_pid" || exit 1
+            sleep 1
+          done
+          kill -TERM "$$bootstrap_pid"
+          wait "$$bootstrap_pid" || true
+          trap - TERM INT
+        fi
+        if [ -f /settings/local-only ]; then export LEMMY_DISABLE_ACTIVITY_SENDING=true; fi
+        exec lemmy_server
+    environment:
+      LEMMY_CONFIG_LOCATION: /settings/config.json
+      LEMMY_DATABASE_URL: postgresql://lemmy:${APP_LEMMY_DB_PASSWORD}@db:5432/lemmy
+    extra_hosts:
+      - ${APP_LEMMY_LAN_HOST}:host-gateway
+    depends_on:
+      db: {condition: service_healthy}
+      media: {condition: service_started}
+    volumes:
+      - ${UMBREL_ROOT}/lan-ingress/ca.pem:/run/umbrel-ca.pem:ro
+      - ${APP_DATA_DIR}/runtime/config:/settings:ro
+      - ${APP_DATA_DIR}/data/instance:/instance:ro
+    networks: [lemmy]
+
+  media:
+    image: asonix/pictrs:0.5.25@sha256:6c64d7d282b67931716861b92bce48392791b57b571f5b7bbe132a10b4f0c39e
+    user: "991:991"
+    restart: on-failure
+    environment:
+      PICTRS__SERVER__API_KEY: ${APP_LEMMY_MEDIA_KEY}
+      PICTRS__MEDIA__VIDEO__VIDEO_CODEC: vp9
+    volumes:
+      - ${APP_DATA_DIR}/data/media:/mnt
+    networks: [lemmy]
+
+  db:
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: on-failure
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: lemmy
+      POSTGRES_USER: lemmy
+      POSTGRES_PASSWORD: ${APP_LEMMY_DB_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U lemmy -d lemmy"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [lemmy]
+
+networks:
+  lemmy: {}
