@@ -115,7 +115,7 @@ services:
         exec nginx -g 'daemon off;'
 
   appwrite:
-    image: appwrite/appwrite:2.8.0@sha256:3760294af5cf132f5a69f6e70fcfacfa99d1dadba266ecf3738cace6fa6cfc78
+    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
     <<: *logging
     restart: on-failure
     depends_on:
@@ -145,11 +145,11 @@ services:
     restart: on-failure
     environment:
       VITE_CONSOLE_PROFILE: self-hosted
-      VITE_APPWRITE_VERSION: 2.8.0
+      VITE_APPWRITE_VERSION: 2.8.1
       APPWRITE_ENDPOINT_SAME_ORIGIN: "true"
 
   appwrite-realtime:
-    image: appwrite/appwrite:2.8.0@sha256:3760294af5cf132f5a69f6e70fcfacfa99d1dadba266ecf3738cace6fa6cfc78
+    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
     <<: *logging
     entrypoint: realtime
     restart: on-failure
@@ -160,7 +160,7 @@ services:
 
   # Runs the PHP queues; mail and execution logging use separate Rust workers.
   appwrite-worker:
-    image: appwrite/appwrite:2.8.0@sha256:3760294af5cf132f5a69f6e70fcfacfa99d1dadba266ecf3738cace6fa6cfc78
+    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
     <<: *logging
     entrypoint: worker
     restart: on-failure
@@ -179,14 +179,14 @@ services:
     environment: *appwrite-env
 
   appwrite-worker-mails:
-    image: appwrite/appwrite:2.8.0-worker-mails@sha256:fa658522cf033a1371627f40132831b5ff58e844aa71f1d503ef571b0e90f82a
+    image: appwrite/appwrite:2.8.1-worker-mails@sha256:9f62ac4c215b3fbd416258e5cda290a0dbfbca5447acab66c1d2c457ff839853
     <<: *logging
     restart: on-failure
     depends_on:
       - redis
     environment:
       _APP_ENV: production
-      _APP_VERSION: 2.8.0
+      _APP_VERSION: 2.8.1
       _APP_CONSOLE_DOMAIN: ${DEVICE_DOMAIN_NAME}
       _APP_OPTIONS_FORCE_HTTPS: disabled
       _APP_REDIS_HOST: appwrite_redis_1
@@ -194,7 +194,7 @@ services:
       _APP_WORKER_MAX_COROUTINES: "6"
 
   appwrite-worker-executions:
-    image: appwrite/appwrite:2.8.0-worker-executions@sha256:0d279249e983bd8d16c75fdd58e0bea85039dc830c62fe09818c13803421491d
+    image: appwrite/appwrite:2.8.1-worker-executions@sha256:467542b928ecbef0826374e5adf3f6cc2bd2f903d9c657964cc92c8212970685
     <<: *logging
     restart: on-failure
     depends_on:
@@ -202,14 +202,14 @@ services:
       - clickhouse
     environment:
       _APP_ENV: production
-      _APP_VERSION: 2.8.0
+      _APP_VERSION: 2.8.1
       _APP_REDIS_HOST: appwrite_redis_1
       _APP_REDIS_PORT: "6379"
       _APP_CONNECTIONS_DB_USAGE: http://appwrite:${APP_APPWRITE_CLICKHOUSE_PASSWORD}@appwrite_clickhouse_1:8123/appwrite
       _APP_CONNECTIONS_DB_EXECUTIONS: http://appwrite:${APP_APPWRITE_CLICKHOUSE_PASSWORD}@appwrite_clickhouse_1:8123/appwrite
 
   appwrite-task-scheduler:
-    image: appwrite/appwrite:2.8.0@sha256:3760294af5cf132f5a69f6e70fcfacfa99d1dadba266ecf3738cace6fa6cfc78
+    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
     <<: *logging
     entrypoint: schedule
     restart: on-failure
@@ -219,7 +219,7 @@ services:
     environment: *appwrite-env
 
   appwrite-task-maintenance:
-    image: appwrite/appwrite:2.8.0@sha256:3760294af5cf132f5a69f6e70fcfacfa99d1dadba266ecf3738cace6fa6cfc78
+    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
     <<: *logging
     entrypoint: maintenance
     restart: on-failure
@@ -229,7 +229,7 @@ services:
     environment: *appwrite-env
 
   appwrite-task-interval:
-    image: appwrite/appwrite:2.8.0@sha256:3760294af5cf132f5a69f6e70fcfacfa99d1dadba266ecf3738cace6fa6cfc78
+    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
     <<: *logging
     entrypoint: interval
     restart: on-failure
@@ -301,7 +301,7 @@ services:
       - ${APP_DATA_DIR}/data/docker-run:/run/dind
     environment:
       DOCKER_HOST: unix:///run/dind/docker.sock
-      IMAGE: openruntimes/executor:1.3.10@sha256:88e1c1b160a6f949ab6d88178bcb8509ea462cdc0ee2b6af46fef2228adeae81
+      IMAGE: openruntimes/executor:1.3.12@sha256:0da6ffd677d080ce500e20823c6b21608b4d768c69970777d49e315e9f12bd56
       OPR_EXECUTOR_ENV: production
       OPR_EXECUTOR_SECRET: ${APP_APPWRITE_EXECUTOR_SECRET}
       OPR_EXECUTOR_NETWORK: runtimes
