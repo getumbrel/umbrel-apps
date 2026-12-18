@@ -6,7 +6,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   app:
-    image: solidtime/solidtime:0.24.0@sha256:ed5404cc859edccbb58addd115125df6b51b80506d8713b8033aaff267b33381
+    image: solidtime/solidtime:0.25.0@sha256:0d88211a0ca44ace202127e6dc603fdba3a175a1f314771fe10e28608e06242f
     user: "1000:1000"
     restart: on-failure
     volumes:
@@ -15,7 +15,6 @@ services:
       CONTAINER_MODE: "http"
       AUTO_DB_MIGRATE: "true"
       APP_NAME: "solidtime"
-      VITE_APP_NAME: "solidtime"
       APP_ENV: "production"
       APP_DEBUG: "false"
       APP_URL: "http://${DEVICE_DOMAIN_NAME}:8770"
@@ -43,7 +42,6 @@ services:
       MAIL_MAILER: "smtp"
       MAIL_HOST: ""
       MAIL_PORT: ""
-      MAIL_ENCRYPTION: "tls"
       MAIL_FROM_ADDRESS: "no-reply@your-domain.com"
       MAIL_FROM_NAME: "solidtime"
       MAIL_USERNAME: ""
@@ -67,7 +65,7 @@ services:
         condition: service_healthy
 
   scheduler:
-    image: solidtime/solidtime:0.24.0@sha256:ed5404cc859edccbb58addd115125df6b51b80506d8713b8033aaff267b33381
+    image: solidtime/solidtime:0.25.0@sha256:0d88211a0ca44ace202127e6dc603fdba3a175a1f314771fe10e28608e06242f
     user: "1000:1000"
     restart: on-failure
     volumes:
@@ -75,7 +73,6 @@ services:
     environment:
       CONTAINER_MODE: scheduler
       APP_NAME: "solidtime"
-      VITE_APP_NAME: "solidtime"
       APP_ENV: "production"
       APP_DEBUG: "false"
       APP_URL: "http://${DEVICE_DOMAIN_NAME}:8770"
@@ -103,7 +100,6 @@ services:
       MAIL_MAILER: "smtp"
       MAIL_HOST: ""
       MAIL_PORT: ""
-      MAIL_ENCRYPTION: "tls"
       MAIL_FROM_ADDRESS: "no-reply@your-domain.com"
       MAIL_FROM_NAME: "solidtime"
       MAIL_USERNAME: ""
@@ -127,7 +123,7 @@ services:
         condition: service_healthy
 
   queue:
-    image: solidtime/solidtime:0.24.0@sha256:ed5404cc859edccbb58addd115125df6b51b80506d8713b8033aaff267b33381
+    image: solidtime/solidtime:0.25.0@sha256:0d88211a0ca44ace202127e6dc603fdba3a175a1f314771fe10e28608e06242f
     user: "1000:1000"
     restart: on-failure
     volumes:
@@ -136,7 +132,6 @@ services:
       CONTAINER_MODE: worker
       WORKER_COMMAND: "php /var/www/html/artisan queue:work"
       APP_NAME: "solidtime"
-      VITE_APP_NAME: "solidtime"
       APP_ENV: "production"
       APP_DEBUG: "false"
       APP_URL: "http://${DEVICE_DOMAIN_NAME}:8770"
@@ -164,7 +159,6 @@ services:
       MAIL_MAILER: "smtp"
       MAIL_HOST: ""
       MAIL_PORT: ""
-      MAIL_ENCRYPTION: "tls"
       MAIL_FROM_ADDRESS: "no-reply@your-domain.com"
       MAIL_FROM_NAME: "solidtime"
       MAIL_USERNAME: ""
