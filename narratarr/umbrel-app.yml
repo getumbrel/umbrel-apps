@@ -1,0 +1,56 @@
+manifestVersion: "2.0"
+id: narratarr
+storage:
+  dataRoot: data
+folderAccess:
+  - id: umbrel-downloads:audiobooks
+    name: Audiobook library
+    note: Narratarr files books here. Defaults to Downloads/audiobooks, the same library used by Audiobookshelf. Available at /audiobooks.
+    mounts:
+      - service: web
+        targetPath: /audiobooks
+        readOnly: false
+  - id: umbrel-downloads:narratarr-incoming
+    name: Import and download folder
+    note: Choose the folder containing completed downloads or books to copy into the library. Defaults to Downloads/narratarr-incoming. Available at /downloads.
+    mounts:
+      - service: web
+        targetPath: /downloads
+        readOnly: true
+environment:
+  - name: NARRATARR_HOSTS
+    services: [web]
+    note: Additional hostnames for your own reverse proxy, separated by commas. Enter bare hostnames. Include your app’s onion hostname if you also use Tor.
+category: media
+name: Narratarr
+version: "0.9.8"
+tagline: An audiobook library and player with built-in discovery
+description: >-
+  Browse free LibriVox recordings and old-time radio, or bring in audiobooks you already own. Jump between chapters, change the playback speed or set a sleep timer. Each listener has their own account and keeps their place in every book.
+
+
+  Sign in as admin with the password in Umbrel’s app settings. To add your collection, put one folder per book in Files → Downloads → audiobooks. In Narratarr, open Library → Import books, select Your library folder and scan it. Choose Leave where they are to keep your files in place.
+
+
+  Narratarr can also read EPUBs, follow authors and series, and connect to Audiobookshelf, Prowlarr or a download client. You can download from LibriVox without connecting another service.
+releaseNotes: ""
+
+developer: The Narratarr contributors
+website: https://narratarr.com
+dependencies: []
+permissions:
+  - STORAGE_DOWNLOADS
+repo: https://github.com/narratarr/narratarr
+support: https://github.com/narratarr/narratarr/issues
+
+port: 8485
+requiresHttps: true
+gallery: []
+path: ""
+
+defaultUsername: admin
+defaultPassword: ""
+deterministicPassword: true
+
+submitter: dennysubke
+submission: https://github.com/getumbrel/umbrel-apps/pull/6499
