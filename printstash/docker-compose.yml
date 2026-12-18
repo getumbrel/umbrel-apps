@@ -1,0 +1,22 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: printstash_web_1
+      APP_PORT: 3000
+      # Slicer uploads, Open in slicer and the browser extension use PrintStash's
+      # own tokens and can't pass the Umbrel login.
+      PROXY_AUTH_WHITELIST: "/api/*"
+
+  web:
+    image: ghcr.io/xiao-villamor/printstash:0.17.1@sha256:b2bf167b83a54ef454a1131be5fa27a734a3d62845ed5c428ceee2f1ac381682
+    restart: on-failure
+    stop_grace_period: 60s
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      VAULT_SETUP_MODE: environment
+      VAULT_RESTART_ENABLED: "true"
+      VAULT_SETUP_ADMIN_USERNAME: admin
+      VAULT_SETUP_ADMIN_PASSWORD: ${APP_PASSWORD}
+      PUID: "1000"
+      PGID: "1000"
