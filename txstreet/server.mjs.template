@@ -1,0 +1,121 @@
+import http from 'node:http'
+import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { createHash } from 'node:crypto'
+import { makeRPC, Street } from './core.mjs'
+
+const street = new Street(makeRPC(process.env))
+const type = {
+  html: 'text/html; charset=utf-8',
+  css: 'text/css',
+  mjs: 'text/javascript',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  json: 'application/json',
+  LICENSE: 'text/plain',
+}
+const files = new Map()
+const tag = (data) => '"' + createHash('sha256').update(data).digest('hex') + '"'
+for (const name of [
+  'index.html',
+  'styles.css',
+  'app.mjs',
+  'street.mjs',
+  'assets/sheet.png',
+  'assets/sheet.json',
+  'assets/characters.png',
+  'assets/characters.json',
+  'assets/icons-192.png',
+  'assets/logo_darkmode.svg',
+  'assets/LICENSE',
+]) {
+  const data = readFileSync(new URL(name, import.meta.url))
+  const mime = type[name.split(/[./]/).pop()]
+  files.set('/' + name, { mime, data, etag: tag(data) })
+}
+files.set('/', files.get('/index.html'))
+
+function widget(s) {
+  const live = s.status === 'live'
+  function item(title, value, subtext = '') {
+    return { title, text: live ? String(value) : '—', subtext: live ? subtext : '' }
+  }
+  return {
+    type: 'four-stats',
+    refresh: '10s',
+    link: '',
+    items: [
+      item('In line', s.size, 'txs'),
+      item('Mempool', (s.bytes / 1e6).toFixed(2), 'MvB'),
+      item('Latest block', s.height),
+      item('Last block', s.blocks?.[0].count, 'txs'),
+    ],
+  }
+}
+
+let prev, cache
+let lookups = 0
+const server = http.createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+  )
+  res.setHeader('Cache-Control', 'no-store')
+  const json = (obj, code = 200) => res.writeHead(code, { 'Content-Type': type.json }).end(JSON.stringify(obj))
+  if (!['GET', 'HEAD'].includes(req.method)) return json({}, 405)
+  // Exact allowlist, including assets. No directory listing, file server or RPC proxy.
+  const path = req.url.split('?')[0]
+  if (files.has(path)) {
+    const { mime, data, etag } = files.get(path)
+    res.setHeader('Cache-Control', 'private, no-cache')
+    if (req.headers['if-none-match'] === etag) return res.writeHead(304).end()
+    return res.writeHead(200, { 'Content-Type': mime, ETag: etag }).end(data)
+  }
+  if (path === '/health') return json({ status: street.state.status })
+  if (path === '/api/widget') return json(widget(street.state))
+  if (path === '/api/street') {
+    if (prev !== street.state) {
+      prev = street.state
+      const data = Buffer.from(JSON.stringify(prev))
+      cache = { data, zip: gzipSync(data, { level: 2 }), etag: tag(data) }
+    }
+    res.setHeader('ETag', cache.etag)
+    if (req.headers['if-none-match'] === cache.etag) return res.writeHead(304).end()
+    res.setHeader('Content-Type', type.json)
+    res.setHeader('Vary', 'Accept-Encoding')
+    if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+      res.setHeader('Content-Encoding', 'gzip')
+      return res.end(cache.zip)
+    }
+    return res.end(cache.data)
+  }
+  const match = /^\/api\/tx\/([a-f0-9]{64})$/.exec(path)
+  if (match) {
+    if (lookups >= 3) return json({}, 429)
+    if (street.state.status !== 'live') return json({}, 503)
+    lookups++
+    try {
+      const result = await street.lookup(match[1])
+      return result ? json(result) : json({}, 404)
+    } catch {
+      return json({}, 503)
+    } finally {
+      lookups--
+    }
+  }
+  json({}, 404)
+})
+server.maxConnections = 100
+server.listen(Number(process.env.PORT || 8080), process.env.HOST || '0.0.0.0', () => {
+  console.log('TxStreet is ready. Connecting to Bitcoin Core.')
+  street.start(process.env)
+})
+function stop() {
+  street.stop()
+  server.close(() => process.exit(0))
+  setTimeout(() => process.exit(0), 4000).unref()
+}
+process.on('SIGTERM', stop)
+process.on('SIGINT', stop)
