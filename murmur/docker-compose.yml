@@ -10,13 +10,15 @@ services:
       PROXY_AUTH_WHITELIST: "/manifest.webmanifest,/favicon.svg,/icon.svg,/icon-192.png,/icon-512.png,/icon-maskable-512.png,/apple-touch-icon.png"
 
   web:
-    image: ghcr.io/getumbrel/murmur:v0.22.0@sha256:cc7e2000fddaf0b69d9fb5420cecbb76019d9923d348c9ac43ff74059ff97388
+    image: ghcr.io/getumbrel/murmur:v0.22.1@sha256:07b94a2f013332f6f0f7bee95430ce5f693e0ca194fdb941fd880bf5521a66a4
     user: "1000:1000"
     init: true
     restart: on-failure
     volumes:
       - ${APP_DATA_DIR}/data/murmur:/data
     environment:
+      # The version the App Store installed, including updates to the package alone.
+      MURMUR_UMBREL_VERSION: ${APP_VERSION}
       # The Hermes that comes with Murmur (below), and how Murmur signs in to it.
       MURMUR_BUILTIN_HERMES_URL: "http://murmur_hermes_1:9119"
       MURMUR_BUILTIN_HERMES_USERNAME: "murmur"
