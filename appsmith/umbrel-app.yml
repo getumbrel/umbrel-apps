@@ -3,7 +3,7 @@ id: appsmith
 name: Appsmith
 tagline: Platform to build admin panels, internal tools, and dashboards
 category: developer
-version: "v2.8.1"
+version: "v2.8.2"
 port: 8654
 description: >-
   Appsmith is an open-source, low-code development platform designed to help developers and teams build internal tools and business applications quickly and efficiently. Whether you need dashboards, admin panels, database GUIs, or approval workflows, Appsmith provides a powerful yet flexible environment to create robust applications without the overhead of traditional software development.
@@ -33,42 +33,26 @@ gallery:
 defaultUsername: ""
 defaultPassword: ""
 dependencies: []
-releaseNotes: >-
-  ⚠️ If you have manually customized docker.env, replace shell expressions with resolved literal values before updating and move JVM options to your container environment. Preserve your encryption password and salt. Generated defaults and Admin Settings values need no changes.
+releaseNotes: |-
+  Before updating:
 
+  - Firestore: replace any other credentials with a Google service account JSON key that uses Google's standard endpoints.
+  - Amazon Redshift: enter only the plain database name in the Database name field. Remove connection options and URL encoding.
 
-  ⚠️ MongoDB connections now block all hosts and addresses used by Appsmith's own MongoDB, regardless of database name or port. Move affected queries to a separate database host. REST API and GraphQL connections with credentials, headers, query parameters, or signatures must use a fixed scheme, host, and port; set the final destination URL in the connection and keep action and pagination URLs on that origin.
+  If you're skipping earlier versions, check these before updating:
 
+  - Before 2.8: move queries off Appsmith's own MongoDB host. For REST and GraphQL connections with credentials, headers, parameters or signatures, set the final URL and keep requests and pagination on the same scheme, host and port. Treat old logs as sensitive because they may contain password reset links.
+  - Before 2.7.3: avoid writing Firestore bytes back as base64 text. Review custom database connections and Git page names against the intervening release notes.
+  - Before 2.5.1: if you edited docker.env by hand, replace shell expressions with literal values, keep the encryption password and salt unchanged, and move JVM options to the container environment. Generated settings need no changes.
+  - Before 2.5: back up Git-connected apps before opening the editor. It may commit a format change that older versions cannot read. Before 2.0, allow extra time for automatic migration and leave Appsmith running.
 
-  This update includes security updates for MongoDB connections and updates the Send support info tool while keeping automatic session replays out of submitted reports.
+  What's new:
 
+  - Fixed a security issue in real-time MongoDB connections and made loading stored data safer.
+  - Added clearer explanations for invalid data sources and failed queries. If AWS Lambda reports an invalid authentication type, select it again, fill in the required fields and save the connection.
+  - Fixed support chat so it reconnects automatically after its verification key changes.
 
-  If you previously retrieved password reset links from logs, use Admin Settings account recovery or the appsmithctl recover-account command instead. Treat logs from before this update as sensitive. Navigation, Document Viewer, and table links now restrict URL schemes; replace unsupported custom schemes with supported URLs.
+  Privacy: when a signed-in user opens the home page, Appsmith sends their email address and role to Appsmith's servers, even with telemetry turned off.
 
-
-  For users skipping earlier releases: Firestore bytes are returned as base64 text; saving those values back stores text rather than bytes. Snowflake no longer permits PUT/GET file transfers and requires valid account names. Databricks rejects StagingAllowedLocalPaths in JDBC URLs and invalid host characters. Review affected connections before updating.
-
-
-  If you customized the embedding allowlist, use valid CSP frame-ancestors sources. Invalid saved values now restrict embedding to the same origin. Git-connected apps must use page names that are single path segments; rename incompatible pages before committing.
-
-
-  Navigation to a missing page name now fails instead of treating it as a web address. Use a full URL for single-word hosts such as intranet. S3-compatible and DynamoDB endpoints now follow the restricted host policy; blocked hosts cannot be saved, tested, or queried.
-
-
-  When upgrading from before 2.6, Redis queries must use a static command name; dynamic bindings are supported only in argument values. DynamoDB regions must contain only letters, digits, and hyphens and be no longer than 63 characters. Review the full release notes if you use these connections.
-
-
-  When upgrading from before 2.5, Elasticsearch queries with dynamic values or paths may need changes. Review the full release notes before updating.
-
-
-  Other changes to be aware of:
-    - Saved data connections keep their credentials unless you change the connection settings. After a change, re-enter the connection's credentials or reconnect its OAuth account.
-    - Opening a Git-connected app in the editor may create a one-time automatic commit. Updated Git repositories and new exports cannot be used with older Appsmith versions that only support the previous format.
-    - Appsmith AI was discontinued on September 30, 2026. Its queries have stopped working regardless of this update. Switch those queries to a direct connection to OpenAI, Anthropic, or Google AI.
-
-
-  If you are updating from a version older than 2.0, startup may take longer while your data is migrated. Leave Appsmith running until it finishes.
-
-
-  Full release notes can be found at https://github.com/appsmithorg/appsmith/releases/tag/v2.8.1
+  Full release notes can be found at https://github.com/appsmithorg/appsmith/releases/tag/v2.8.2
 path: ""
