@@ -4,7 +4,8 @@ services:
       APP_HOST: lonestrike-cash_ui_1
       APP_PORT: 8080
       # External displays use their own read-only device key (off by default).
-      PROXY_AUTH_WHITELIST: /api/device
+      # Browsers request Home Screen icons and the manifest without cookies.
+      PROXY_AUTH_WHITELIST: /api/device,/manifest.webmanifest,/apple-touch-icon.png,/icon-192.png,/icon-512.png,/favicon-32.png
 
   # The API runs as uid 1000. It replaces settings files atomically in
   # directories previously created by root. Leave SV2 keys alone.
@@ -32,7 +33,7 @@ services:
         fi
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.13@sha256:a5242f54e230a3646d8f3a1085275aca594d3f905575fc172be4edcf86dde095
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.19@sha256:211ff7b1738cd1e483fa919c454125adc127623da9eba48d832558c856ceea2e
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -53,7 +54,7 @@ services:
     environment:
       NODE_ENV: production
       LS_COIN: bch
-      LS_APP_VERSION: "1.5.2"
+      LS_APP_VERSION: "1.5.7"
       APP_PASSWORD: ${APP_PASSWORD}
       CONFIG_DIR: /data/lonestrike
       CASH_POOL_DIR: /data/pool
@@ -72,14 +73,14 @@ services:
       STRATUM_SV2_CHECK_HOST: lonestrike-cash_sv2-pool_1
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.13@sha256:8f4448b16d39d5d9c9b005ba7cc1099ac425240a140ebc8274b7c9527915828d
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.19@sha256:a3dee5aa8b7ca689f6d98581951e30926db8ee85bde2fb13a25fa91e215015b9
     restart: on-failure
     security_opt:
       - no-new-privileges:true
     environment:
       API_HOST: lonestrike-cash_api_1
       LS_COIN: bch
-      LS_APP_VERSION: "1.5.2"
+      LS_APP_VERSION: "1.5.7"
     depends_on:
       - api
 
@@ -102,7 +103,7 @@ services:
       - "3383:3333"
 
   dashboard:
-    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:17ee013b3c3e32070a14a236bb24acded544af58@sha256:933f80aa00529f3cafe19b4f783720191cde8e407359a6f92e85073abb2c2858
+    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:0db46c67c28e35aeeecd26f2ed42981d21a470e9@sha256:a975dc11b7286d8b67336783d4a4d934d23a442c9470426a9a7ee95b391e07b6
     restart: on-failure
     init: true
     environment:
@@ -113,7 +114,7 @@ services:
       RPC_PORT: "${APP_BITCOIN_CASH_NODE_RPC_PORT}"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
-      APP_VERSION: v1.5.2
+      APP_VERSION: v1.5.7
       # SV2 pool monitoring API, by this app's container name
       SV2_MON_URL: http://lonestrike-cash_sv2-pool_1:9090
       # Required to change settings. umbrelOS shows it to the owner
@@ -146,7 +147,7 @@ services:
         max-file: "3"
 
   sv2-pool:
-    image: ghcr.io/danhaus93-ops/lonestrike-sv2-pool:50d3654258790f2e08f8fa696c7c99e62e88cfa2@sha256:8dfdfac5f30d1cf7c82a04eaae912729d06c769e2a2aa451d80b7ac07effd0ef
+    image: ghcr.io/danhaus93-ops/lonestrike-sv2-pool:0db46c67c28e35aeeecd26f2ed42981d21a470e9@sha256:79a95a7d647097248743c9d9331949b726e8ecd3a719d406a657e5661c81f6e1
     restart: on-failure
     init: true
     environment:
