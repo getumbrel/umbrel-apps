@@ -1,0 +1,41 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: aurral_web_1
+      APP_PORT: 3001
+      # Subsonic players authenticate with Aurral. Setup and the web API stay behind Umbrel.
+      PROXY_AUTH_WHITELIST: "/rest/*"
+
+  web:
+    image: ghcr.io/lklynet/aurral:3.4.0@sha256:56e116d4b82d47b938ba0abdcc8af90cf66a9fe1e798d78edf46a4add847aed1
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    networks: [frontend]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      HOME: /config
+      AURRAL_DATA_DIR: /config
+      LIBRARY_FOLDER: /data
+      FILE_BROWSE_ROOTS: /data,/music
+      TZ: Etc/UTC
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
+      - ${UMBREL_ROOT}/data/storage/downloads/AurralLibrary:/data
+      - ${UMBREL_ROOT}/home/Music:/music:ro
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,nosuid,nodev,size=256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health/live').then(r=>r.json()).then(b=>process.exit(b.status==='ok'?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 5
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  frontend: {}
