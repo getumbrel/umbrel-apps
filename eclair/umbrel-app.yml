@@ -1,0 +1,53 @@
+manifestVersion: "2.0"
+id: eclair
+storage:
+  dataRoot: data
+environment:
+  - name: ECLAIR_NETWORK
+    services: [node]
+    default: "check-only"
+    options: ["check-only", "regtest", "signet", "testnet4", "mainnet"]
+    note: Check-only verifies Bitcoin Node without creating a wallet. Match the connected network to start Eclair. Never switch networks with an existing node.
+  - name: JVM_HEAP
+    services: [node]
+    default: "1024m"
+    options: ["768m", "1024m", "1536m", "2048m"]
+    note: Maximum JVM heap. Allow extra memory for native libraries and Bitcoin Core.
+category: bitcoin
+name: Eclair
+version: "0.14.9"
+tagline: A Lightning node for payments and channel management
+description: >-
+  Run ACINQ’s Eclair Lightning node with your own Bitcoin Core backend. Pay Lightning invoices with a fee limit, receive payments by QR code and review your payment history. Connect to peers, open channels, adjust routing fees and request cooperative closes in the browser.
+
+
+  Eclair requires Bitcoin Core 32.x with a fully synchronized, unpruned blockchain, transaction indexing, wallet support and ZeroMQ. The first launch downloads and verifies Eclair from ACINQ. Open Setup to check your Bitcoin Node. To create a node, set ECLAIR_NETWORK in Umbrel settings to match Bitcoin Node. Confirm outgoing payments and channel changes with the Eclair password under Default credentials.
+
+
+  This package creates a new wallet. Before receiving funds, back up the signer, both seeds, the Bitcoin Core wallet and the latest channel state. Keep encrypted copies off the device and update channel backups continuously. An outdated restore or a second copy of the same node can cause permanent loss. Keep Umbrel login enabled.
+releaseNotes: ""
+
+developer: ACINQ
+website: https://acinq.co/
+dependencies:
+  - bitcoin
+repo: https://github.com/ACINQ/eclair
+support: https://github.com/ACINQ/eclair/issues
+
+port: 9744
+requiresHttps: true
+gallery: []
+path: ""
+
+defaultUsername: ""
+defaultPassword: ""
+deterministicPassword: true
+backupIgnore:
+  - data/state/cache
+  - data/state/local-identity
+  - data/state/live/eclair.conf
+  - data/state/live/api.token
+  - data/view
+
+submitter: dennysubke
+submission: https://github.com/getumbrel/umbrel-apps/pull/6571
