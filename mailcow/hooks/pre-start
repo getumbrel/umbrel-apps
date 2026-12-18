@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+revision="${APP_MAILCOW_REVISION:?}"
+[[ "$revision" =~ ^[a-f0-9]{40}$ && "${APP_MAILCOW_SEED:?}" =~ ^[a-f0-9]{64}$ ]]
+mkdir -p "$root"/{releases,volumes}
+exec 9>"$root/.prepare.lock"
+flock 9
+
+# A dangling link keeps Docker's short bind syntax from creating empty source
+# directories if preparation fails. The link resolves after the atomic rename.
+gate="$root/releases/ready-$revision"
+if [[ ! -L "$gate" ]]; then ln -sT "$revision" "$gate"; fi
+[[ "$(readlink "$gate")" == "$revision" ]]
+stage=$(mktemp -d "$root/.prepare.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+
+if [[ ! -e "$root/service-seed" ]]; then
+  (umask 077; printf '%s\n' "$APP_MAILCOW_SEED" > "$stage/seed")
+  mv -T "$stage/seed" "$root/service-seed"
+fi
+
+for volume in vmail vmail-index mysql redis rspamd postfix postfix-tlspol crypt sogo-userdata-backup clamd-db; do
+  mkdir -p "$root/volumes/$volume"
+done
+
+# Upstream uses its fallback when an ACME renewal has to recover. Each install
+# gets its own fallback and live pair. Never serve upstream's example key.
+if [[ ! -d "$root/tls-fallback" ]]; then
+  mkdir "$stage/tls-fallback"
+  host="mail.${APP_MAILCOW_HOST:?}"
+  openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -sha256 \
+    -subj "/O=mailcow/CN=$host" -addext "subjectAltName=DNS:$host" \
+    -keyout "$stage/tls-fallback/key.pem" -out "$stage/tls-fallback/cert.pem" 2>/dev/null
+  mv -T "$stage/tls-fallback" "$root/tls-fallback"
+fi
+if [[ ! -d "$root/tls" ]]; then
+  cp -a "$root/tls-fallback" "$stage/tls"
+  mv -T "$stage/tls" "$root/tls"
+fi
+
+release="$root/releases/$revision"
+if [[ ! -f "$release/.prepared" ]]; then
+  source="$stage/source"
+  mkdir "$source"
+  if [[ -f "$root/active-release" ]]; then
+    read -r previous < "$root/active-release"
+    [[ "$previous" =~ ^[a-f0-9]{40}$ && -f "$root/releases/$previous/.prepared" ]]
+    cp -a --reflink=auto "$root/releases/$previous/." "$source/"
+  else
+    git -C "$source" init --quiet
+  fi
+  upstream=https://github.com/mailcow/mailcow-dockerized.git
+  git -C "$source" -c core.hooksPath=/dev/null fetch --quiet --depth=1 "$upstream" "$revision"
+  [[ "$(git -C "$source" rev-parse FETCH_HEAD)" == "$revision" ]]
+  git -C "$source" -c core.hooksPath=/dev/null -c advice.detachedHead=false checkout --quiet --merge --detach "$revision"
+  if [[ -n "$(git -C "$source" ls-files --unmerged)" ]]; then
+    echo "Locally modified mailcow files conflict with the new release. Previous data is preserved." >&2
+    git -C "$source" diff --name-only --diff-filter=U >&2
+    exit 1
+  fi
+  mkdir -p "$source/data/web/.well-known/acme-challenge"
+  [[ -f "$source/data/conf/rspamd/override.d/worker-controller-password.inc" ]] ||
+    printf '# Placeholder\n' > "$source/data/conf/rspamd/override.d/worker-controller-password.inc"
+
+  # Patch only the database bootstrap INSERT. Existing administrator passwords
+  # are left to mailcow, including after a restart, restore or upgrade.
+  init="$source/data/web/inc/init_db.inc.php"
+  default_hash='{SSHA256}K8eVJ6YsZbQCfuJvSUbaQRLr0HPLz5rC9IAp0PAFl0tmNDBkMDc0NDAyOTAxN2Rk'
+  [[ "$(grep -Fc "'$default_hash'" "$init")" == 1 ]]
+  salt=$(openssl rand -hex 16)
+  hash=$({ printf '%s%s' "${APP_PASSWORD:?}" "$salt" | openssl dgst -sha256 -binary; printf %s "$salt"; } | openssl base64 -A)
+  sed "s|'$default_hash'|'{SSHA256}$hash'|" "$init" > "$source/umbrel-init-db.php"
+  chmod 644 "$source/umbrel-init-db.php"
+  version="$source/data/web/inc/app_info.inc.php"
+  cat > "$version" <<PHP
+<?php
+\$MAILCOW_GIT_VERSION='2026-11b';
+\$MAILCOW_LAST_GIT_VERSION='';
+\$MAILCOW_GIT_OWNER='mailcow';
+\$MAILCOW_GIT_REPO='mailcow-dockerized';
+\$MAILCOW_GIT_URL='https://github.com/mailcow/mailcow-dockerized';
+\$MAILCOW_GIT_COMMIT='$revision';
+\$MAILCOW_GIT_COMMIT_DATE='$(git -C "$source" show -s --format=%ci HEAD)';
+\$MAILCOW_BRANCH='master';
+\$MAILCOW_UPDATEDAT=$(date +%s);
+PHP
+  ln -sfnT ../../tls "$source/umbrel-tls"
+  ln -sfnT ../../tls-fallback "$source/umbrel-tls-fallback"
+  touch "$source/.prepared"
+  mv -T "$source" "$release"
+fi
+
+for tls in "$root/tls" "$root/tls-fallback"; do
+  if [[ ! -s "$tls/dhparams.pem" ]]; then
+    install -m 644 "$release/data/assets/ssl-example/dhparams.pem" "$tls/dhparams.pem"
+  fi
+done
+printf '%s\n' "$revision" > "$stage/active-release"
+mv -T "$stage/active-release" "$root/active-release"
