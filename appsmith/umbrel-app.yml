@@ -3,7 +3,7 @@ id: appsmith
 name: Appsmith
 tagline: Platform to build admin panels, internal tools, and dashboards
 category: developer
-version: "v2.8.2"
+version: "v2.8.3"
 port: 8654
 description: >-
   Appsmith is an open-source, low-code development platform designed to help developers and teams build internal tools and business applications quickly and efficiently. Whether you need dashboards, admin panels, database GUIs, or approval workflows, Appsmith provides a powerful yet flexible environment to create robust applications without the overhead of traditional software development.
@@ -34,25 +34,20 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  Before updating:
+  If you're already on 2.8.2, no setup changes are needed. Before updating from an older version:
 
-  - Firestore: replace any other credentials with a Google service account JSON key that uses Google's standard endpoints.
-  - Amazon Redshift: enter only the plain database name in the Database name field. Remove connection options and URL encoding.
+  - Earlier than 2.8.2: use a Google service account JSON key with Google's standard endpoints for Firestore. For Amazon Redshift, enter only the database name, without connection options or URL encoding.
+  - Earlier than 2.8: move queries off Appsmith's own MongoDB host. For REST and GraphQL connections with credentials, headers, parameters or signatures, use the final URL and keep requests and pagination on the same scheme, host and port. Protect old logs because they may contain password reset links.
+  - Earlier than 2.7.3: check that your apps don't save Firestore bytes back as base64 text. Remove slashes from Git page names before committing.
+  - Earlier than 2.5.1: if you edited docker.env yourself, replace shell expressions with literal values, keep the encryption password and salt unchanged, and move JVM options to the container environment.
+  - Earlier than 2.5: back up Git-connected apps before opening the editor. It may commit a format change that older versions can't read. If you're on 1.x, leave Appsmith running while it migrates your data automatically.
 
-  If you're skipping earlier versions, check these before updating:
+  What's new in 2.8.3:
 
-  - Before 2.8: move queries off Appsmith's own MongoDB host. For REST and GraphQL connections with credentials, headers, parameters or signatures, set the final URL and keep requests and pagination on the same scheme, host and port. Treat old logs as sensitive because they may contain password reset links.
-  - Before 2.7.3: avoid writing Firestore bytes back as base64 text. Review custom database connections and Git page names against the intervening release notes.
-  - Before 2.5.1: if you edited docker.env by hand, replace shell expressions with literal values, keep the encryption password and salt unchanged, and move JVM options to the container environment. Generated settings need no changes.
-  - Before 2.5: back up Git-connected apps before opening the editor. It may commit a format change that older versions cannot read. Before 2.0, allow extra time for automatic migration and leave Appsmith running.
-
-  What's new:
-
-  - Fixed a security issue in real-time MongoDB connections and made loading stored data safer.
-  - Added clearer explanations for invalid data sources and failed queries. If AWS Lambda reports an invalid authentication type, select it again, fill in the required fields and save the connection.
-  - Fixed support chat so it reconnects automatically after its verification key changes.
+  - Appsmith now checks your permission to perform a Git action before loading the app.
+  - Darker text makes labels and values easier to read in disabled Classic widgets.
 
   Privacy: when a signed-in user opens the home page, Appsmith sends their email address and role to Appsmith's servers, even with telemetry turned off.
 
-  Full release notes can be found at https://github.com/appsmithorg/appsmith/releases/tag/v2.8.2
+  Full release notes can be found at https://github.com/appsmithorg/appsmith/releases/tag/v2.8.3
 path: ""
