@@ -1,0 +1,145 @@
+'use strict'
+
+const fs = require('node:fs')
+const {DatabaseSync} = require('node:sqlite')
+const {isIP} = require('node:net')
+
+function validName(name) {
+  return name.length <= 253 && name.includes('.') && !isIP(name) &&
+    name.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+}
+
+// This runs offline, before either the API or the public entry points start.
+function hasAdmin(file) {
+  if (!fs.existsSync(file)) return false
+  const db = new DatabaseSync(file, {readOnly: true})
+  try {
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user'").get()) return false
+    return Boolean(db.prepare('SELECT 1 FROM "user" WHERE serverAdmin = 1 LIMIT 1').get())
+  } finally {
+    db.close()
+  }
+}
+
+function settings(env, initialized) {
+  const local = env.LAN_HOST.toLowerCase()
+  if (!validName(local) || !/^[1-9]\d{0,4}$/.test(env.LAN_PORT) || +env.LAN_PORT > 65535)
+    throw Error('Invalid Umbrel address')
+  if (![env.SERVER_KEY, env.PROVIDER_KEY].every(v => /^[a-f0-9]{64}$/.test(v)) ||
+      env.SERVER_KEY === env.PROVIDER_KEY) throw Error('Missing or invalid app secrets')
+
+  const base = (env.PANGOLIN_DOMAIN || '').trim().toLowerCase()
+  const email = (env.PANGOLIN_ACME_EMAIL || '').trim()
+  const enabled = initialized && validName(base) && validName('pangolin.' + base) &&
+    /^[a-z][a-z0-9-]*$/.test(base.split('.').at(-1)) &&
+    !/\.(local|internal|localhost|arpa|invalid)$/.test(base) &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  if ((base || email) && !enabled) {
+    console.warn('Web ingress remains off. Create an admin, check both domain and ACME email, then restart.')
+  }
+  const host = enabled ? 'pangolin.' + base : local
+  const origin = 'https://' + host + (enabled ? '' : ':' + env.LAN_PORT)
+
+  const pangolin = {
+    gerbil: {start_port: 51981, clients_start_port: 21821, base_endpoint: host},
+    app: {dashboard_url: origin, telemetry: {anonymous_usage: false}},
+    domains: {domain1: {base_domain: enabled ? base : 'pangolin.home.arpa'}},
+    server: {
+      secret: env.SERVER_KEY,
+      // Cookies are shared across ports on the same Umbrel hostname.
+      session_cookie_name: 'pangolin_session',
+      cors: {origins: [origin], methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+        allowed_headers: ['X-CSRF-Token', 'Content-Type'], credentials: false}
+    },
+    traefik: {
+      config_token: env.PROVIDER_KEY, allow_raw_resources: false,
+      certificates_path: 'config/certificates',
+      dynamic_cert_config_path: 'config/traefik/cert_config.yml',
+      dynamic_router_config_path: 'config/traefik/router_config.yml'
+    },
+    acme: {acme_json_path: '/letsencrypt/acme.json'},
+    flags: {
+      require_email_verification: false, disable_signup_without_invite: true,
+      allow_local_site_internal_targets: false, allow_raw_resources: false,
+      enable_acme_cert_sync: enabled
+    }
+  }
+
+  const traefik = {
+    global: {checkNewVersion: false, sendAnonymousUsage: false},
+    entryPoints: {umbrel: {address: ':8090'}, health: {address: '127.0.0.1:8091'}},
+    ping: {entryPoint: 'health'},
+    providers: {file: {filename: '/etc/traefik/dynamic.yml', watch: false}}
+  }
+  const service = port => ({loadBalancer: {servers: [{url: 'http://pangolin:' + port}]}})
+  const http = {
+    services: {ui: service(3002), api: service(3000)},
+    middlewares: {
+      launch: {redirectRegex: {regex: '^https?://.*', replacement: origin + '/', permanent: false}}
+    },
+    routers: {
+      launch: {entryPoints: ['umbrel'], rule: 'PathPrefix(`/`)', priority: 1,
+        service: 'noop@internal', middlewares: ['launch']}
+    }
+  }
+
+  if (enabled) {
+    traefik.experimental = {localPlugins: {badger: {moduleName: 'github.com/fosrl/badger'}}}
+    traefik.providers.http = {
+      endpoint: 'http://pangolin:3001/api/v1/traefik-config',
+      pollInterval: '5s', headers: {Authorization: 'Bearer ' + env.PROVIDER_KEY}
+    }
+    traefik.entryPoints.web = {address: ':80'}
+    traefik.entryPoints.websecure = {
+      address: ':443', transport: {respondingTimeouts: {readTimeout: '30m'}},
+      http: {tls: {certResolver: 'letsencrypt'},
+        encodedCharacters: {allowEncodedSlash: true, allowEncodedQuestionMark: true}}
+    }
+    traefik.certificatesResolvers = {letsencrypt: {acme: {
+      email, storage: '/letsencrypt/acme.json', httpChallenge: {entryPoint: 'web'}
+    }}}
+    http.middlewares.badger = {plugin: {badger: {disableForwardAuth: true}}}
+    http.middlewares.https = {redirectScheme: {scheme: 'https'}}
+    http.routers.redirect = {entryPoints: ['web'], rule: 'Host(`' + host + '`)',
+      service: 'noop@internal', middlewares: ['https']}
+  } else {
+    // Umbrel terminates TLS. Ensure Pangolin marks its session cookies Secure.
+    http.middlewares.lan = {headers: {customRequestHeaders: {'X-Forwarded-Proto': 'https'}}}
+  }
+
+  const dashboard = {
+    entryPoints: [enabled ? 'websecure' : 'umbrel'],
+    middlewares: [enabled ? 'badger' : 'lan'],
+    ...(enabled ? {tls: {certResolver: 'letsencrypt'}} : {})
+  }
+  const match = 'Host(`' + host + '`)'
+  http.routers.ui = {...dashboard, service: 'ui', rule: match}
+  http.routers.api = {...dashboard, service: 'api',
+    rule: match + ' && (PathPrefix(`/api/v1`) || HeaderRegexp(`Upgrade`, `(?i)^websocket$`))'}
+  return {pangolin, traefik, dynamic: {http}}
+}
+
+function writeConfig(path, value) {
+  // JSON is a YAML subset. Never interpolate user input into YAML or shell commands.
+  const tmp = path + '.new'
+  fs.rmSync(tmp, {force: true})
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n', {flag: 'wx', mode: 0o600})
+  fs.chownSync(tmp, 1000, 1000)
+  fs.renameSync(tmp, path)
+}
+
+if (require.main === module) {
+  for (const dir of ['config', 'traefik', 'letsencrypt', 'gerbil']) {
+    const path = '/state/' + dir
+    fs.mkdirSync(path, {recursive: true})
+    const uid = dir === 'gerbil' ? 0 : 1000
+    fs.chownSync(path, uid, uid)
+    fs.chmodSync(path, 0o700)
+  }
+  const {pangolin, traefik, dynamic} = settings(process.env, hasAdmin('/state/config/db/db.sqlite'))
+  writeConfig('/state/config/config.yml', pangolin)
+  writeConfig('/state/traefik/traefik.yml', traefik)
+  writeConfig('/state/traefik/dynamic.yml', dynamic)
+  console.log(traefik.entryPoints.web ? 'Public web ingress enabled' : 'Umbrel dashboard only')
+}
+module.exports = {settings, hasAdmin}
