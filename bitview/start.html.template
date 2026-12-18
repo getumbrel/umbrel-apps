@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitview · Startup</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:grid;place-items:center;min-height:100svh;background:radial-gradient(ellipse at 77% 0%,#362011 0,transparent 57%),#0e0e0e;color:#f8f6f2;font:16px/1.5 system-ui,sans-serif}
+main{width:min(670px,92vw);padding:clamp(24px,5vw,52px);border:1px solid #ffffff20;background:#171615ee;border-radius:22px;box-shadow:0 40px 90px #0005}
+header{display:flex;align-items:center;font-size:21px;font-weight:650;gap:12px}
+svg{width:26px;height:30px}
+#network{margin-left:auto;color:#ff994b;font:13px monospace;border:1px solid #f0924433;border-radius:30px;padding:4px 12px}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.15;letter-spacing:-.04em;margin:40px 0 15px}
+p{margin:0;color:#c4c0ba}
+dl{display:grid;grid-template-columns:repeat(3,1fr);margin:32px 0 20px;gap:10px;font-variant-numeric:tabular-nums}
+dt{color:#aaa39c;font-size:13px}
+dd{font-size:clamp(16px,3vw,23px);font-weight:550;margin:4px 0 0}
+progress{display:block;width:100%;height:7px;accent-color:#ff852f;border:none;border-radius:5px;overflow:hidden;background:#353331}
+progress::-webkit-progress-bar{background:#353331}
+progress::-webkit-progress-value{background:#ff852f}
+progress:indeterminate{background:linear-gradient(90deg,#353331 20%,#ff852f 50%,#353331 80%) 0 0/250% 100%;animation:slide 2.5s linear infinite}
+progress:indeterminate::-webkit-progress-bar{background:transparent}
+@keyframes slide{to{background-position:-170% 0}}
+@media(prefers-reduced-motion:reduce){progress{animation:none!important}}
+footer{color:#a7a29b;font-size:13px;margin-top:24px}
+@media(max-width:480px){dl{grid-template-columns:1fr}dl div{display:flex;justify-content:space-between;align-items:center}}
+</style>
+<main>
+<header><svg viewBox="0 0 26 30" aria-hidden="true"><path fill="#f97316" fill-rule="evenodd" d="M13 0 26 7.5v15L13 30 0 22.5v-15zM13 2.7 3.7 8 13 13.3 22.3 8z"/></svg> Bitview <span id="network">Bitcoin</span></header>
+<section aria-live="polite">
+<h1 id="title">Starting Bitview</h1>
+<p id="detail">Checking the connection to Bitcoin Node.</p>
+</section>
+<dl>
+<div><dt>Node height</dt><dd id="tip">–</dd></div>
+<div><dt>Last indexed block</dt><dd id="height">–</dd></div>
+<div><dt>Free space</dt><dd id="free">–</dd></div>
+</dl>
+<progress aria-label="Block progress"></progress>
+<footer id="note">This page refreshes automatically and opens Bitview when it’s ready.</footer>
+</main>
+<script>
+const titles = {Starting:'Starting Bitview',Waiting:'Waiting for Bitcoin Node',Syncing:'Syncing Bitcoin Node',Storage:'More space needed',Blocks:'Checking block files',Network:'Network changed',Pruning:'Full block history needed',Indexing:'Building your index',Retrying:'Waiting to retry',Verifying:'Verifying Bitview'}
+const put = (id, value) => document.getElementById(id).textContent = value
+const fmt = n => Number.isInteger(n) ? n.toLocaleString('en-US') : '–'
+async function update() {
+  try {
+    const response = await fetch('/_umbrel/status',{cache:'no-store',signal:AbortSignal.timeout(6000)})
+    if (response.redirected) return location.reload()
+    const s = await response.json()
+    if (s.ready) return location.reload()
+    put('title',titles[s.phase] || 'Starting Bitview')
+    put('detail',s.detail)
+    put('network',s.network)
+    put('tip',fmt(s.node))
+    put('height',fmt(s.height))
+    put('free',s.free == null ? '–' : fmt(s.free) + ' GiB')
+    const bar = document.querySelector('progress')
+    const n = s.phase === 'Syncing' ? s.node : s.height
+    if (n != null && s.tip > 0) {bar.max=s.tip;bar.value=n}
+    else bar.removeAttribute('value')
+  } catch {
+    put('title','Reconnecting to Bitview')
+    put('detail','The app is not responding yet. Retrying in a few seconds.')
+  }
+  setTimeout(update,4000)
+}
+update()
+</script>
+</html>

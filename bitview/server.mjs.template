@@ -1,0 +1,183 @@
+import http from 'node:http'
+import {spawn} from 'node:child_process'
+import {access, readFile, statfs, writeFile} from 'node:fs/promises'
+import {constants} from 'node:fs'
+import {createInterface} from 'node:readline'
+import {setTimeout as delay} from 'node:timers/promises'
+import {getBinary, progress, requirement, widget} from './runtime.mjs'
+
+const {BTC_NETWORK: network, BTC_HOST, BTC_PORT, BTC_USER, BTC_PASS, SITE_URL, BITVIEW_CACHE_MIB} = process.env
+const credential = BTC_USER + ':' + BTC_PASS
+delete process.env.BTC_USER
+delete process.env.BTC_PASS
+process.umask(0o077)
+const page = await readFile(new URL('start.html', import.meta.url))
+const run = '/run/bitview'
+const cookie = run + '/rpc.cookie'
+const data = '/data/index/' + network
+const backend = 'http://127.0.0.1:3110'
+const state = {network, phase: 'Starting', detail: 'Connecting to Bitcoin Node.', ready: false}
+let child, stopping = false
+const available = async () => {
+  const {bavail, bsize} = await statfs('/data')
+  return Math.floor(bavail * bsize / 2**30)
+}
+function phase(name, detail) {
+  if (state.phase !== name) console.log('Bitview:', name)
+  Object.assign(state, {phase: name, detail})
+}
+async function chainInfo() {
+  const response = await fetch('http://' + BTC_HOST + ':' + BTC_PORT, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+    headers: {'Content-Type': 'application/json', Authorization: 'Basic ' + Buffer.from(credential).toString('base64')},
+    body: JSON.stringify({jsonrpc:'1.0', id:'bitview', method:'getblockchaininfo', params:[]}),
+  })
+  if (!response.ok) throw new Error('RPC unavailable')
+  const {result} = await response.json()
+  if (!result || !Number.isSafeInteger(result.blocks)) throw new Error('No chain info')
+  return result
+}
+
+async function query(path) {
+  const reply = await fetch(backend + path, {signal: AbortSignal.timeout(4000)})
+  if (!reply.ok) throw new Error('Not ready')
+  return reply.json()
+}
+
+async function monitor(proc) {
+  while (proc === child && !stopping) {
+    state.free = await available()
+    if (state.free < 5) {
+      phase('Storage', 'Less than 5 GiB is free. Pausing Bitview until space is available.')
+      state.ready = false
+      proc.kill('SIGTERM')
+      return
+    }
+    const health = await query('/health').catch(() => null)
+    if (proc !== child || stopping) return
+    if (health?.status === 'healthy') {
+      state.ready = true
+      state.height = health.indexed_height
+      state.tip = health.tip_height
+      phase(health.blocks_behind > 0 ? 'Syncing' : 'Ready', 'Opening Bitview…')
+      const pool = await query('/api/mempool').catch(() => null)
+      state.mempool = pool?.count
+      if (state.series == null) state.series = (await query('/api/series/count').catch(() => null))?.distinct
+    }
+    await delay(state.ready ? 15000 : 4000, undefined, {ref:false})
+  }
+}
+
+async function launch() {
+  const info = await chainInfo().catch(() => null)
+  if (!info) {
+    phase('Waiting', 'Waiting for Bitcoin Node to accept local connections. Check that the app is running.')
+    return
+  }
+  state.tip = info.headers
+  state.node = info.blocks
+  state.free = await available()
+  const fresh = !await access(data + '/plugins').then(() => true, () => false)
+  const problem = requirement(network, info, state.free, fresh)
+  if (problem) return phase(...problem)
+  try {
+    await access('/blocks/blk00000.dat', constants.R_OK)
+  } catch {
+    phase('Blocks', 'Bitcoin Node must have the complete, readable block history. Check its storage and pruning settings, then restart Bitview.')
+    return
+  }
+  phase('Verifying', 'Preparing the server for this device. The first launch downloads Bitview from GitHub and checks its SHA-256 digest.')
+  const binary = await getBinary('/data/cache', run)
+  await writeFile(cookie, credential, {mode:0o600})
+  const cache = ['512','1024','2048'].includes(BITVIEW_CACHE_MIB) ? Number(BITVIEW_CACHE_MIB) : 1024
+  if (stopping) return
+  phase('Indexing', 'Reading local blocks and calculating on-chain metrics. The first sync can take hours. You can close this tab.')
+  const proc = spawn(binary, [
+    '--blocksdir', '/blocks', '--bitviewdir', data, '--rpccookiefile', cookie,
+    '--rpcconnect', BTC_HOST, '--rpcport', BTC_PORT,
+    '--serverbind', '127.0.0.1', '--serverport', '3110', '--siteurl', SITE_URL,
+    '--cachebudget', String(cache * 1024 * 1024),
+  ], {cwd: run, env:{HOME:'/tmp', PATH:'/usr/local/bin:/usr/bin:/bin'}, stdio:['ignore','pipe','inherit']})
+  child = proc
+  const ended = new Promise(resolve => {
+    proc.once('error', e => console.error('Cannot start bitviewd:', e.code))
+    proc.once('close', (code, signal) => resolve(signal ?? code))
+  })
+  createInterface({input: proc.stdout}).on('line', line => {
+    if (!state.ready) progress(state, line)
+    console.log(line)
+  })
+  monitor(proc).catch(() => { if (proc === child) proc.kill('SIGTERM') })
+  const code = await ended
+  child = undefined
+  Object.assign(state, {ready:false, mempool:null, series:null})
+  if (!stopping && state.phase !== 'Storage') {
+    console.error('bitviewd exited:', code)
+    phase('Retrying', 'Bitview stopped. Check the app logs, storage and available memory. Another start will be attempted automatically.')
+  }
+}
+
+function send(res, status, value) {
+  const html = value === page
+  res.writeHead(status, {
+    'content-type': html ? 'text/html; charset=utf-8' : 'application/json',
+    'cache-control':'no-store', 'x-content-type-options':'nosniff',
+    'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'",
+  })
+  res.end(html ? page : JSON.stringify(value))
+}
+
+const gateway = http.createServer((req, res) => {
+  const path = req.url.split('?')[0]
+  if (!path.startsWith('/') || path.startsWith('//')) return send(res,400,{error:'Invalid path'})
+  if (path === '/_umbrel/status') return send(res,200,state)
+  if (path === '/_umbrel/widget') return send(res,200,widget(state))
+  if (!state.ready) {
+    if (req.method === 'GET' && (path === '/' || req.headers.accept?.includes('text/html')))
+      return send(res,200,page)
+    return send(res,503,{status:state.phase})
+  }
+  // Forward only to the loopback server. Do not pass an Umbrel session or RPC secrets.
+  if (!['GET','HEAD','POST','OPTIONS'].includes(req.method)) return send(res,405,{error:'Method not allowed'})
+  if (req.method === 'POST' && req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')
+    return send(res,403,{error:'Use the same origin'})
+  const headers = {}
+  for (const key of ['accept','accept-encoding','accept-language','content-type','content-length','if-none-match','if-modified-since','range','if-range','mcp-protocol-version','last-event-id'])
+    if (req.headers[key] !== undefined) headers[key] = req.headers[key]
+  const upstream = http.request({host:'127.0.0.1',port:3110,method:req.method,path:req.url,headers}, response => {
+    const out = {...response.headers}
+    for (const key of Object.keys(out)) {
+      if (/^(connection|keep-alive|transfer-encoding|set-cookie|access-control-.*)$/.test(key)) delete out[key]
+    }
+    res.writeHead(response.statusCode, out)
+    response.on('error', () => res.destroy())
+    response.pipe(res)
+  })
+  upstream.on('error', () => {
+    if (res.headersSent) res.destroy()
+    else send(res,503,{status:'Reconnecting'})
+  })
+  res.on('close', () => upstream.destroy())
+  req.on('error', () => upstream.destroy())
+  req.pipe(upstream)
+})
+gateway.listen(8080,'0.0.0.0')
+function stop() {
+  if (stopping) return
+  stopping = true
+  gateway.close()
+  gateway.closeAllConnections()
+  if (child) child.kill('SIGTERM')
+  else process.exit(0)
+}
+process.on('SIGTERM',stop)
+process.on('SIGINT',stop)
+while (!stopping) {
+  try {
+    await launch()
+  } catch (e) {
+    console.error('Startup failed:', e.code || e.message)
+    phase('Retrying', 'Check that the data volume is writable and GitHub is reachable. The app will retry automatically.')
+  }
+  if (!stopping) await delay(state.phase === 'Retrying' ? 60000 : 15000)
+}

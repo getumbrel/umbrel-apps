@@ -1,0 +1,47 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: bitview_web_1
+      APP_PORT: 8080
+
+  web:
+    image: node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    stop_grace_period: 30m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["node", "/app/server.mjs"]
+    environment:
+      HOME: /tmp
+      BTC_NETWORK: ${APP_BITCOIN_NETWORK:?Select Bitcoin Node}
+      BTC_HOST: ${APP_BITCOIN_NODE_IP:?Install Bitcoin Node}
+      BTC_PORT: ${APP_BITCOIN_RPC_PORT:?Missing Bitcoin RPC port}
+      BTC_USER: ${APP_BITCOIN_RPC_USER:?Missing Bitcoin RPC user}
+      BTC_PASS: ${APP_BITCOIN_RPC_PASS:?Missing Bitcoin RPC password}
+      SITE_URL: "https://${APP_BITVIEW_HOST:?Missing Umbrel LAN host}:${APP_PROXY_PORT:-3113}"
+      BITVIEW_CACHE_MIB: "1024"
+    volumes:
+      - ${APP_DATA_DIR}/server.mjs:/app/server.mjs:ro
+      - ${APP_DATA_DIR}/runtime.mjs:/app/runtime.mjs:ro
+      - ${APP_DATA_DIR}/start.html:/app/start.html:ro
+      - ${APP_DATA_DIR}/data:/data
+      - ${APP_BITVIEW_BLOCKS:?Missing Bitcoin block directory}:/blocks:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+      - /run/bitview:rw,exec,nosuid,nodev,size=256m,uid=1000,gid=1000,mode=0700
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/_umbrel/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
