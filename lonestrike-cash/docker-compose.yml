@@ -33,7 +33,7 @@ services:
         fi
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.19@sha256:211ff7b1738cd1e483fa919c454125adc127623da9eba48d832558c856ceea2e
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.22@sha256:c0c63fcee32cbc62d3b957c2ae98d567d0f1e05d6091b93e132dc3b2a5fc3abe
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -54,7 +54,7 @@ services:
     environment:
       NODE_ENV: production
       LS_COIN: bch
-      LS_APP_VERSION: "1.5.7"
+      LS_APP_VERSION: "1.5.9"
       APP_PASSWORD: ${APP_PASSWORD}
       CONFIG_DIR: /data/lonestrike
       CASH_POOL_DIR: /data/pool
@@ -73,14 +73,14 @@ services:
       STRATUM_SV2_CHECK_HOST: lonestrike-cash_sv2-pool_1
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.19@sha256:a3dee5aa8b7ca689f6d98581951e30926db8ee85bde2fb13a25fa91e215015b9
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.22@sha256:9e73c73eb434d6cdafb8647029f4892e5e19f92433293364e35f7d1072ea8316
     restart: on-failure
     security_opt:
       - no-new-privileges:true
     environment:
       API_HOST: lonestrike-cash_api_1
       LS_COIN: bch
-      LS_APP_VERSION: "1.5.7"
+      LS_APP_VERSION: "1.5.9"
     depends_on:
       - api
 
@@ -114,7 +114,7 @@ services:
       RPC_PORT: "${APP_BITCOIN_CASH_NODE_RPC_PORT}"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
-      APP_VERSION: v1.5.7
+      APP_VERSION: v1.5.9
       # SV2 pool monitoring API, by this app's container name
       SV2_MON_URL: http://lonestrike-cash_sv2-pool_1:9090
       # Required to change settings. umbrelOS shows it to the owner
