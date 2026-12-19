@@ -9,7 +9,11 @@ services:
       # (a StackChan, an ESP32 screen). It answers only with its own read-only
       # device key (?key=...), which the user makes in Settings > Privacy >
       # Device API, and is off until then.
-      PROXY_AUTH_WHITELIST: "/metrics,/api/device"
+      # The app's icons and web manifest (five public static files, each an
+      # exact path): Safari asks for Home Screen icons without cookies, so
+      # behind the login an iPhone got Umbrel's sign-in page instead of the
+      # icon. Nothing else is exposed.
+      PROXY_AUTH_WHITELIST: "/metrics,/api/device,/manifest.webmanifest,/apple-touch-icon.png,/icon-192.png,/icon-512.png,/favicon-32.png"
 
   init-permissions:
     image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
@@ -146,13 +150,16 @@ services:
       - ${APP_DATA_DIR}/data/ckpool/config:/etc/ckpool
       - ${APP_DATA_DIR}/data/ckpool/logs:/var/log/ckpool
 
-  # Share-log cleanup, hourly. ckpool deletes none of its files: a .workinfo
-  # per block template (~250 KB, a couple a minute, ~1 GB a day, read by
-  # nothing) and a .sharelog per template that gets shares, one folder per
-  # block. This removes .workinfo files older than an hour and block folders
-  # untouched for KEEP_DAYS days (the dashboard reads the last 2 hours), and
-  # empties ckpool.log past LOG_MAX_MB. Only folders named like a block height
-  # (8 hex digits) are touched, never ckpool's pool/ and users/ stats.
+  # Share-log cleanup, every 15 minutes. ckpool deletes none of its files: a
+  # .workinfo per block template (~250 KB, a couple a minute, ~1 GB a day,
+  # read by nothing) and a .sharelog per template that gets shares, one folder
+  # per block. This removes .workinfo files after WORKINFO_MINUTES and share
+  # logs after KEEP_HOURS (the dashboard reads the last 2 hours), each by its
+  # own date; a block folder goes only once it is empty, untouched for 2 hours
+  # and not the newest (ckpool makes a block's folder once, when the block
+  # starts). It empties ckpool.log past LOG_MAX_MB. Only folders named like a
+  # block height (8 hex digits) are touched, never ckpool's pool/ and users/
+  # stats.
   janitor:
     image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
     user: "1000:1000"
@@ -163,7 +170,8 @@ services:
       init-permissions:
         condition: service_completed_successfully
     environment:
-      - KEEP_DAYS=7
+      - KEEP_HOURS=24
+      - WORKINFO_MINUTES=15
       - LOG_MAX_MB=50
     volumes:
       - ${APP_DATA_DIR}/data/ckpool/logs:/var/log/ckpool
@@ -174,24 +182,28 @@ services:
         trap 'exit 0' TERM INT
         L=/var/log/ckpool
         B='[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'
-        echo "[janitor] keeping $$KEEP_DAYS days of share logs, an hour of workinfo files, ckpool.log up to $$LOG_MAX_MB MB"
+        echo "[janitor] keeping $$KEEP_HOURS hours of share logs, $$WORKINFO_MINUTES minutes of workinfo files, ckpool.log up to $$LOG_MAX_MB MB"
         while :; do
-          w=$$(find "$$L" -mindepth 2 -maxdepth 2 -path "$$L/$$B/*" -type f -name '*.workinfo' -mmin +60 -print -exec rm -f {} + | wc -l)
-          [ "$$w" -gt 0 ] && echo "[janitor] removed $$w workinfo files older than an hour"
+          w=$$(find "$$L" -mindepth 2 -maxdepth 2 -path "$$L/$$B/*" -type f -name '*.workinfo' -mmin +"$$WORKINFO_MINUTES" -print -exec rm -f {} + | wc -l)
+          [ "$$w" -gt 0 ] && echo "[janitor] removed $$w workinfo files older than $$WORKINFO_MINUTES minutes"
+          s=$$(find "$$L" -mindepth 2 -maxdepth 2 -path "$$L/$$B/*" -type f -mmin +$$((KEEP_HOURS * 60)) -print -exec rm -f {} + | wc -l)
+          [ "$$s" -gt 0 ] && echo "[janitor] removed $$s share log files older than $$KEEP_HOURS hours"
+          c=$$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" | sort | tail -n 1)
           n=0
-          for d in $$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" -mtime +"$$KEEP_DAYS"); do
-            find "$$d" -type f -exec rm -f {} + && rmdir "$$d" && n=$$((n + 1))
+          for d in $$(find "$$L" -mindepth 1 -maxdepth 1 -type d -name "$$B" -mmin +120); do
+            [ "$$d" = "$$c" ] && continue
+            rmdir "$$d" 2>/dev/null && n=$$((n + 1))
           done
-          [ "$$n" -gt 0 ] && echo "[janitor] removed $$n block folders older than $$KEEP_DAYS days"
+          [ "$$n" -gt 0 ] && echo "[janitor] removed $$n empty block folders"
           if [ -f "$$L/ckpool.log" ] && [ "$$(stat -c %s "$$L/ckpool.log")" -gt $$((LOG_MAX_MB * 1048576)) ]; then
             : > "$$L/ckpool.log"
             echo "[janitor] ckpool.log passed $$LOG_MAX_MB MB, emptied it"
           fi
-          sleep 3600 & wait $$!
+          sleep 900 & wait $$!
         done
 
   stunnel:
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.3@sha256:b5a1e80ffa429b6194efca1dba3ae7232207391efe3cc98ac918ecd85034b125
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.24@sha256:6916a957a2ff19f88d799389c153509c89b1ec2db1c793eb6c34f71dd0200cc1
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -206,7 +218,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.3@sha256:e68fb4aa57c6346cb4b29be14ded5110d46eec3795178da2e9be773e9818dd38
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.24@sha256:90da66053713333bceabe98c69f92b32aceeb51e64e2829ef76d4a3e1fee7fd5
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -251,7 +263,7 @@ services:
       - STRATUM_PORT_SV2=32227
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.3@sha256:2137cb1a10604463697f536193fc35ed86b8cf7c1350bdd7c52e8ef8a4439088
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.24@sha256:572ac969eda61c59c5afcd68e35e946b49ba4698d061b88f3617700d88ea16cc
     restart: on-failure
     security_opt:
       - no-new-privileges:true
