@@ -1,0 +1,40 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # <app-id>_<web-container-name>_1
+      APP_HOST: jam-ng_web_1
+      APP_PORT: 80
+
+  web:
+    # Official jam-standalone-ng image: Jam UI + JoinMarket NG (jmwalletd,
+    # orderbook watcher) + Tor, all supervised inside the container.
+    # Multi-arch (linux/amd64 + linux/arm64); pinned by manifest-list digest.
+    image: ghcr.io/joinmarket-webui/jam-standalone-ng:v2.0.0-beta.4-ng-v0.40.0@sha256:55261280672f34a49387cb76fd3b8a5fd6f6b31e89ce6ac5cb941ce755623856
+    restart: on-failure
+    # Let CoinJoin rounds and wallet scans finish or roll back cleanly.
+    stop_grace_period: 1m
+    # NOTE: do NOT add `init: true` here. The image uses s6-overlay as its
+    # init system, which must run as PID 1; docker-init (tini) would push it
+    # out and s6-overlay-suexec fatally aborts ("can only run as pid 1"),
+    # crash-looping the container. s6 handles signals and reaping itself.
+    volumes:
+      # Wallets, keys, config, and Tor state all live here.
+      - ${APP_DATA_DIR}/data/joinmarket-ng:/root/.joinmarket-ng
+    environment:
+      # JoinMarket NG settings are SECTION__KEY environment variables; see
+      # https://github.com/joinmarket-ng/joinmarket-ng (jmcore config template)
+      # for the full list. Use the umbrel Bitcoin Node app as the backend --
+      # NG creates and manages its own descriptor wallet in Bitcoin Core.
+      BITCOIN__BACKEND_TYPE: descriptor_wallet
+      BITCOIN__RPC_URL: "http://${APP_BITCOIN_NODE_IP}:${APP_BITCOIN_RPC_PORT}"
+      BITCOIN__RPC_USER: "${APP_BITCOIN_RPC_USER}"
+      BITCOIN__RPC_PASSWORD: "${APP_BITCOIN_RPC_PASS}"
+      # mainnet/testnet/signet/regtest -- same values the bitcoin app exports.
+      NETWORK_CONFIG__NETWORK: "${APP_BITCOIN_NETWORK}"
+      # Jam's own login; umbrelOS displays the password (deterministicPassword).
+      APP_USER: umbrel
+      APP_PASSWORD: "${APP_PASSWORD}"
+      # Recover from unclean shutdowns (e.g. power loss) without manual fixes.
+      REMOVE_LOCK_FILES: "true"
