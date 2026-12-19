@@ -31,7 +31,7 @@ environment:
       Only needed for ollama or custom. For the Ollama app on this Umbrel, use http://ollama_ollama_1:11434/v1.
 category: developer
 name: LibreDB Studio
-version: "2.3.0"
+version: "2.4.0"
 tagline: Self-hosted SQL IDE you open in a browser
 description: >-
   LibreDB Studio is a database IDE that runs on your Umbrel and opens in your browser. There's nothing to install on your computer, and your databases never need to be reachable from the internet.
@@ -45,15 +45,14 @@ description: >-
 
   AI features are optional and work with Gemini, OpenAI, the Ollama app on your Umbrel, or any OpenAI-compatible endpoint. To set one up, right-click LibreDB Studio on your home screen and open Settings > Advanced > Environment variables. With a local model, your prompts, schema and data stay on your network.
 releaseNotes: |-
-  ⚠️ Back up LibreDB Studio before updating. Saved database credentials use a new encryption format after saving in this version; downgrading to 1.3.0 requires restoring your pre-update backup.
+  If you're updating from 1.3.0, back up LibreDB Studio first. That version can't read credentials saved in 2.x, so you'll need the backup to downgrade. If a TLS connection stops working, check its settings. When no mode is specified, Studio now verifies the full certificate where supported.
 
-  - Improves centrally managed database connections with engine-specific configuration and credential support.
-  - Reports missing governance engine configuration at startup instead of silently hiding managed connections.
-  - Restores access to private databases from operator seed files when private-host blocking is enabled, while keeping restrictions for user-defined connections.
+  - Includes a security update for the Node.js runtime that powers LibreDB Studio.
+  - Schema Diff now warns you before a migration drops tables or columns or changes column types. You can open the SQL in a new editor tab without running it.
+  - Studio now exits transaction mode when the database ends a transaction despite reporting an error on commit or rollback.
+  - The Test Data dialog stays open and explains why the database rejected a statement.
 
-  Connections with TLS enabled but no explicit mode now use full certificate verification where supported. Check your TLS settings if an existing connection stops working.
-
-  Full release notes can be found at https://github.com/libredb/libredb-studio/releases/tag/2.3.0
+  Full release notes can be found at https://github.com/libredb/libredb-studio/releases/tag/2.4.0
 developer: LibreDB
 website: https://libredb.org
 dependencies: []
