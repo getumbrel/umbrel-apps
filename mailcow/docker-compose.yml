@@ -1,0 +1,88 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: mailcow_engine_1
+      APP_PORT: 8080
+
+  # mailcow manages its own containers. This daemon has a private network
+  # namespace and only listens on a Unix socket in the engine-run volume.
+  engine:
+    # This Docker image bundles fuse-overlayfs. Rootful networking preserves
+    # SMTP client addresses and lets netfilter manage the inner bridge.
+    image: docker:29.10.1-dind-rootless@sha256:5e9c9ba41ba85de700f2b27e8fca05e85c05c68a5412ac7fd790b07fe039262f
+    user: "0:0"
+    privileged: true
+    command:
+      - dockerd
+      - --host=unix:///run/mailcow-engine/api.sock
+      - --feature=containerd-snapshotter=false
+      - --storage-driver=fuse-overlayfs
+      - --bip=10.60.0.1/24
+      - --default-address-pool=base=10.61.0.0/16,size=24
+      - --userland-proxy=false
+      # Match umbrelOS log rotation for the services in the private engine.
+      - --log-driver=json-file
+      - --log-opt=max-size=10m
+      - --log-opt=max-file=10
+    volumes:
+      - engine-run:/run/mailcow-engine
+      - ${APP_DATA_DIR}/data/engine:/var/lib/docker
+      - ${APP_DATA_DIR}/data:/mailcow/data
+      - ${APP_DATA_DIR}/acme-http.conf:/mailcow/acme-http.conf:ro
+    # The image declares this additional volume for rootless mode.
+    tmpfs:
+      - /home/rootless/.local/share/docker
+    ports:
+      - "12025:25/tcp"
+      - "12481:8085/tcp"
+      - "12443:443/tcp"
+      - "12465:465/tcp"
+      - "12587:587/tcp"
+      - "12143:143/tcp"
+      - "12993:993/tcp"
+      - "12110:110/tcp"
+      - "12995:995/tcp"
+      - "16190:4190/tcp"
+    healthcheck:
+      test: ["CMD", "docker", "--host=unix:///run/mailcow-engine/api.sock", "info"]
+      interval: 30s
+      start_interval: 3s
+      start_period: 90s
+      timeout: 10s
+      retries: 5
+    stop_grace_period: 2m
+    restart: on-failure
+
+  # Foreground Compose reconciles all 18 pinned services and stops them on
+  # SIGTERM before Umbrel stops the engine. A restart picks up app settings.
+  stack:
+    image: docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25
+    depends_on:
+      engine:
+        condition: service_healthy
+    environment:
+      DOCKER_HOST: unix:///run/mailcow-engine/api.sock
+      MAILCOW_HOSTNAME: mail.${APP_MAILCOW_HOST}
+      ADDITIONAL_SERVER_NAMES: ${APP_MAILCOW_HOST}
+      SKIP_LETS_ENCRYPT: "y"
+      SKIP_CLAMD: "n"
+      MYSQL_ROOT_PASSWORD: ${APP_MAILCOW_DBROOT}
+      DBROOT: ${APP_MAILCOW_DBROOT}
+      MYSQL_PASSWORD: ${APP_MAILCOW_DBPASS}
+      DBPASS: ${APP_MAILCOW_DBPASS}
+      REDISPASS: ${APP_MAILCOW_REDISPASS}
+      SOGO_URL_ENCRYPTION_KEY: ${APP_MAILCOW_SOGOKEY}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -f /mailcow/data/releases/ready-${APP_MAILCOW_REVISION}/.prepared
+        exec docker compose -p mailcow -f /mailcow/stack.yml up --remove-orphans
+    volumes:
+      - engine-run:/run/mailcow-engine
+      - ${APP_DATA_DIR}/data/releases:/mailcow/data/releases:ro
+      - ${APP_DATA_DIR}/mailcow-stack.yml:/mailcow/stack.yml:ro
+    stop_grace_period: 2m
+    restart: on-failure
+
+volumes:
+  engine-run: {}
