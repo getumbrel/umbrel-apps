@@ -28,7 +28,7 @@ environment:
       The HTTPS address you use to open Dockhand, including the port if there is one, such as https://dockhand.example.com. Required for passkeys, which then work only at this address and need a certificate your browser trusts.
 category: developer
 name: Dockhand
-version: "1.0.61"
+version: "1.0.62"
 tagline: Manage Docker containers and Compose stacks from one place
 description: >-
   Dockhand on Umbrel runs its own separate Docker engine. It does not show or control your Umbrel apps, and containers you create here are independent of them.
@@ -59,7 +59,21 @@ description: >-
 
 
   Dockhand is free for personal and home use. Businesses need a commercial licence from the developer.
-releaseNotes: ""
+releaseNotes: |-
+  ⚠️ Before updating, check your Git stacks:
+
+  - Review any additional environment file outside the Compose or context folder. If you use Hawser, also check the .env file beside the Compose file. Dockhand now applies previously ignored values on the next deployment.
+  - Turn off webhooks or scheduled syncs if changes to the additional environment file alone should not trigger a deployment.
+  - If you narrow the context folder, make sure it still includes every file your containers mount. The next deployment removes unchanged files copied from the old folder that are no longer in scope.
+
+  What's new:
+
+  - Preview Git changes before deploying a stack manually.
+  - Set a static IP address on a container's primary network.
+  - Choose which Docker network to use for backups.
+  - Customize your dashboard without changing other users' layouts.
+
+  Full release notes: https://github.com/Finsys/dockhand/releases/tag/v1.0.62
 
 developer: Finsys
 website: https://dockhand.pro
