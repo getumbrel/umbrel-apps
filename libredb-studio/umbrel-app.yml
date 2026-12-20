@@ -31,7 +31,7 @@ environment:
       Only needed for ollama or custom. For the Ollama app on this Umbrel, use http://ollama_ollama_1:11434/v1.
 category: developer
 name: LibreDB Studio
-version: "2.4.0"
+version: "2.5.0"
 tagline: Self-hosted SQL IDE you open in a browser
 description: >-
   LibreDB Studio is a database IDE that runs on your Umbrel and opens in your browser. There's nothing to install on your computer, and your databases never need to be reachable from the internet.
@@ -45,14 +45,14 @@ description: >-
 
   AI features are optional and work with Gemini, OpenAI, the Ollama app on your Umbrel, or any OpenAI-compatible endpoint. To set one up, right-click LibreDB Studio on your home screen and open Settings > Advanced > Environment variables. With a local model, your prompts, schema and data stay on your network.
 releaseNotes: |-
-  If you're updating from 1.3.0, back up LibreDB Studio first. That version can't read credentials saved in 2.x, so you'll need the backup to downgrade. If a TLS connection stops working, check its settings. When no mode is specified, Studio now verifies the full certificate where supported.
+  Before updating from 1.3.0, back up LibreDB Studio. You'll need that backup to downgrade because 1.3.0 can't read credentials saved in 2.x. If a connection stops working, check its TLS settings. When no mode is set, Studio now verifies the certificate and hostname where supported.
 
-  - Includes a security update for the Node.js runtime that powers LibreDB Studio.
-  - Schema Diff now warns you before a migration drops tables or columns or changes column types. You can open the SQL in a new editor tab without running it.
-  - Studio now exits transaction mode when the database ends a transaction despite reporting an error on commit or rollback.
-  - The Test Data dialog stays open and explains why the database rejected a statement.
+  - PostgreSQL results and exports now preserve large integers and precise decimals in JSON without rounding them.
+  - Studio now reports when PostgreSQL rolls back a transaction after a failed statement instead of saying the commit succeeded.
+  - PostgreSQL query errors once again point to the problem in your SQL.
+  - Redis connections now show the underlying TLS error when decryption fails instead of just saying the connection closed.
 
-  Full release notes can be found at https://github.com/libredb/libredb-studio/releases/tag/2.4.0
+  Full release notes can be found at https://github.com/libredb/libredb-studio/releases/tag/2.5.0
 developer: LibreDB
 website: https://libredb.org
 dependencies: []
