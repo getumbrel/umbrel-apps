@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: automation
 name: Home Assistant
-version: "2026.12.2"
+version: "2026.12.3"
 tagline: Home automation that puts local control & privacy first
 description: >-
   Open source home automation that puts local control and privacy
@@ -41,23 +41,19 @@ defaultPassword: ""
 torOnly: false
 permissions:
   - STORAGE_DOWNLOADS
-releaseNotes: >-
-  ⚠️ If updating from a version before 2026.12, review the backward-incompatible changes at https://www.home-assistant.io/blog/2026/12/02/release-202612/. Z-Wave users need zwave-js-server 3.12.0 or newer. Some device groupings, displayed names, cover controls, and integration events have changed; review affected automations and templates. Fitbit users must migrate to Google Health. Custom database URLs containing percent-encoded database names or file paths may need adjustment; the default database is unaffected.
+releaseNotes: |-
+  ⚠️ Before updating, check your MeteoAlarm region. Partial names will no longer match weather warnings. If you used a partial name, remove the entry and add it again with the full region name from https://meteoalarm.org or its EMMA_ID code.
 
+  If you're upgrading from before 2026.12, update zwave-js-server to 3.12.0 or later if you use Z-Wave. Fitbit users should switch to Google Health. If a custom database name or file path contains a literal percent sign followed by two hex digits, replace that percent sign with %25 in the database URL. The default database is unaffected. Review changes to devices, events and automations at https://www.home-assistant.io/blog/2026/12/02/release-202612/
 
-  If updating from a version before 2026.11, also review https://www.home-assistant.io/blog/2026/11/04/release-202611/. Update custom dashboard cards before upgrading; entity display names may change and deprecated integration actions and entities have been removed.
-
+  If you're upgrading from before 2026.11, update custom dashboard cards first and check for removed actions and entities at https://www.home-assistant.io/blog/2026/11/04/release-202611/
 
   This patch release includes bug fixes and improvements across multiple integrations:
 
-
-  Key fixes and improvements:
-    - Fix MQTT device discovery and preserve devices with disabled entities
-    - Keep pending Google Assistant synchronization when sending notifications
-    - Restore audible ESPHome voice output when its volume multiplier is zero
-    - Save refreshed credentials correctly when reauthenticating laundrify
-    - Correct Fujitsu Infrared climate and Google Assistant water heater handling
-
+  - Other automations now reload even if one fails to unload.
+  - Renaming a tariff selector or changing its icon no longer resets the last utility meter reading.
+  - Saved Roborock maps now load even if the vacuum is offline when Home Assistant starts.
+  - Home Assistant can now decrypt backups containing individual archives larger than 8 GiB.
 
   Full release notes are available at https://github.com/home-assistant/core/releases/
 submitter: Umbrel
