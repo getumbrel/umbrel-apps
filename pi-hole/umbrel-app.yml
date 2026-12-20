@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: pi-hole
 category: networking
 name: Pi-hole
-version: "2026.11.0"
+version: "2026.12.0"
 tagline: Block ads on your entire network
 description: >-
   Instead of browser plugins or other software on each computer,
@@ -31,20 +31,16 @@ path: "/admin/"
 defaultUsername: ""
 deterministicPassword: true
 torOnly: false
-releaseNotes: >-
-  ⚠️ If you have set up your router to use Pi-hole as its only DNS server, umbrelOS may be unable to resolve domain names during the update, preventing it from downloading the update files.
-  To avoid issues, temporarily set a backup DNS server (e.g., 1.1.1.1) on your router before updating— or configure a permanent fallback DNS to prevent future issues.
+releaseNotes: |-
+  ⚠️ Before updating, if Pi-hole is your router's only DNS server, temporarily add a backup DNS server such as 1.1.1.1 so Umbrel can download the update while Pi-hole is offline.
 
+  If you're upgrading from before 2026.11.0, review any custom regex filters and web access rules. Some patterns match differently, and IPv6-only rules no longer allow IPv4 clients.
 
-  This update includes security fixes for the DNS engine, web interface, configuration handling, and debug logs.
+  - Fixes security issues that could interrupt DNS service or expose session details in debug logs.
+  - Restarting Pi-hole now ends a timed pause and turns blocking back on instead of leaving it off indefinitely.
+  - Pi-hole now keeps changes you make to lists while they're refreshing.
+  - Fixes inaccurate blocked query counts and a crash affecting some custom DNS replies.
 
-
-  Improvements include faster regex filtering, lower idle CPU usage, more reliable DNSSEC resolution, and fixes for web interface freezes and concurrent configuration changes.
-
-
-  If you use custom regex filters or web access-control rules, review the upstream behavior changes: some regex expressions match differently, and IPv6-only access rules no longer admit IPv4 clients.
-
-
-  Full release notes can be found at https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.11.0
+  Full release notes can be found at https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.12.0
 submitter: Umbrel
 submission: https://github.com/getumbrel/umbrel/commit/9ca55a25e043dcd50d5cb92c6ec756d368bb4794
