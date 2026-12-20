@@ -13,31 +13,37 @@ environment:
     note: Only set this if n8n is already reachable through a public tunnel or reverse proxy. Enter the complete HTTPS base URL, such as https://n8n.example.com/. This setting does not expose n8n by itself.
 category: automation
 name: n8n
-version: "2.49.9"
+version: "2.50.16"
 releaseNotes: >-
   ⚠️ If you're updating from n8n 2.27.3 or earlier, this update includes the database index migration for workflow executions introduced in 2.27.4. Large n8n instances may take several minutes to finish the migration.
 
 
-  Deprecated Function, Function Item, and LangChain Code nodes can no longer be added or edited. Replace them with supported nodes before importing older workflows. Existing saved workflows can continue running.
+  This update includes important security improvements.
 
 
-  If you use SAML sign-in, check that your identity provider uses the Entity ID and Redirect URL shown in n8n's SAML settings and supplies a signing certificate. Stricter validation can reject outdated settings.
+  Some nodes behave differently after this update, so check workflows that use them:
+
+  - Postgres, CrateDB, QuestDB and TimescaleDB nodes return timestamps without a time zone in a different format.
+
+  - OneDrive, Outlook and S3 nodes read upload and attachment files from the current item.
+
+  - Polling triggers now keep their position between runs by default.
+
+  - Workflows that keep crashing are unpublished sooner.
 
 
-  This update improves workflow reliability and expression performance:
+  Other changes:
 
-  - Prompts you to reconnect when an OAuth2 refresh token is rejected.
+  - Agents support folders, session timelines and per-turn token usage.
 
-  - Correctly associates binary files received before execution with their workflow execution.
+  - Redirects to another domain when fetching a URL now need approval.
 
-  - Stops retrying permanent AI provider errors.
+  - Fixes pagination in the HTTP Request and Contentful nodes, and makes SFTP connections more tolerant of slow servers.
 
-  - Saves evaluation outputs for each test case when using the default Set Outputs operation.
-
-  - Loads less frequently used expression libraries only when needed.
+  - Recovers Postgres connections that get stuck and retries stalled Azure Blob requests.
 
 
-  Full release notes can be found at https://github.com/n8n-io/n8n/releases/tag/n8n%402.49.9
+  Full release notes can be found at https://github.com/n8n-io/n8n/releases/tag/n8n%402.50.16
 tagline: Build complex workflows, really fast
 description: >-
   n8n is an extendable workflow automation tool. With a fair-code distribution model, n8n will always have visible source code, 
