@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: LoneStrike
-version: "3.9.3"
+version: "3.9.28"
 tagline: Zero-fee solo Bitcoin mining pool with a real-time dashboard
 description: >-
   LoneStrike is a solo Bitcoin mining pool that runs on your Umbrel. It uses the ckpool-solo engine with your own Bitcoin node, so if one of your miners finds a block, the whole reward goes to your address. There are no pool fees and no middleman.
@@ -28,40 +28,38 @@ description: >-
 
   **Network connections:** LoneStrike fetches fees, recent blocks and prices from mempool.space. On Umbrel, the Pulse community map and the developer's alias registry start turned off. You can turn them on under Settings > Privacy, which connects to public nostr relays (optionally through Tor) and lets you share your hashrate, worker count, miner models and benchmarks, the height of any block you find, and optionally a rough location, under a random identity. Private Mode stops all of these connections.
 releaseNotes: >-
-  This update warns you if a block you find doesn't make it, saves found
-  blocks with their real details, shows what Pulse is really doing, and adds
-  an optional device API for gadgets such as a StackChan. It also confirms
-  Stratum V2 shares right away, shows Stratum V2 rentals in Strike Force,
-  gives the ZMQ badge clear states, and fixes the Stratum card's port lights
-  and copy buttons. Your ports, settings, miners and data carry over
-  unchanged.
+  This update keeps your history through restarts and updates, shows a block
+  found while the app was restarting, adds the Holidays theme with a Year in
+  Review, brings Node.js's December security fixes, makes Strike Velocity
+  easier to read, and shows big pools in full in Pulse. Share logs also take far less space. Your ports, settings, miners and data carry over unchanged.
 
 
-  - If LoneStrike finds a block that doesn't make it (your node rejects it, it loses the race to another block at the same height, or it never reaches the network because your node isn't answering), a red alert shows at the top of the dashboard, the block stays in Solo Strikes in red, and your webhooks are told. Before, a lost block left no trace. While ckpool is still retrying a block with a node that isn't answering, the dashboard says so right away.
+  - Security: the dashboard's API runs Node.js 24.24.0, the December 9 security release, which fixes 17 vulnerabilities in Node.js, four of them rated high.
 
-  - Found blocks are saved with their real hash, exact height, the miner that found them and the reward the block pays, so their Solo Strikes link works. The blocks CSV adds each block's time, finder and protocol, and the first block you find gets the full-screen celebration.
+  - Pulse shows a pool past 10 PH/s in full, up to 1 EH/s. A pool running a hashrate rental showed as 10 PH/s however much more it had. Pools on older versions still count it, at 10 PH/s.
 
-  - Each miner's details show its average hashrate over 5 minutes, 1 hour, 24 hours and 7 days.
+  - Strike Velocity scales to your usual minutes. A burst of easy shares when miners reconnect (after a restart or an update) no longer flattens every other bar: it reaches the top with a cap, and tapping it shows its real rate. Anomaly bars have their own color in every look; in Matrix they were the same green as normal ones.
 
-  - If you've turned on Pulse: its badge shows what Pulse is really doing (LIVE, CONNECTING, NO RELAYS, CLOCK OFF or OFF) with a line saying what to do, instead of LIVE with 0 pools. If Route via Tor is on but your Umbrel's Tor can't connect, Pulse now connects directly after 90 seconds, as it already did when Tor wasn't running, says so on the Pulse card, and goes back to Tor once a relay answers through it.
+  - Your history now survives restarts and updates: the daily history, Near Strikes, block effort, the best-share trend, the hashrate charts' last 24 hours and 7 days, and the Pulse Best Diff record. Before, each restart (every update included) emptied them.
 
-  - Device API, off until you turn it on in Settings > Privacy > Device API: gadgets that can't log in to Umbrel, such as a StackChan, an ESP32 screen or Home Assistant, can read one small JSON with your pool's hashrate, each miner's status, the last block, alerts and a sentence ready to speak. Its URL carries a read-only key of its own that you can replace or turn off at any time, and your payout address is never in it.
+  - A block found while the app was restarting now shows when it is back, with the celebration, your webhooks and its place in Solo Strikes, dated when it was found.
 
-  - On a phone, the footer shows the whole version number instead of cutting it off.
+  - Saved files are written whole, so a full disk can no longer leave them broken and lose what they held.
 
-  - Stratum V2 miners show their real response time. The engine used to confirm accepted shares in batches about once a second, so a Bitaxe on SV2 showed 1,000–2,000 ms even on a fast home network. Each share is now confirmed right away.
+  - When the mining engine isn't running, the dashboard shows 0 hashrate instead of the engine's last numbers. "Reset share stats" followed by a restart no longer counts the shares from before the reset again.
 
-  - The Strike Force card also shows hashrate rented over Stratum V2, for example from Braiins Hashpower. Give the rental a worker name ending in .braiins, .hashpower or .rental, or rent 1 PH/s or more.
+  - New Holidays theme in Settings > Themes: it changes with the month, from New Year to Christmas, with painted decorations that react to your shares and blocks. At Christmas the Hunt card's pickaxe strikes painted presents, and its lightning takes turns with the holiday's two colours. Choose United States or Worldwide holidays, how much decoration (or none), and preview any holiday. From December 26 to January 15, a Year in Review card sums up your year in mining.
 
-  - The ZMQ badge shows one clear state: ZMQ when Bitcoin Core's latest block came over ZMQ, ZMQ WAITING after a restart until the next block, ZMQ MISSED or ZMQ ERROR when something is actually wrong, and ZMQ OFF when it isn't set up.
+  - New Sapphire theme, deep navy with gold, next to Emerald.
 
-  - The port buttons on the Stratum card show a green dot when a port is working. Before, every port showed a red ✕, even when it worked.
+  - Share logs take far less space: one day is kept instead of a week (about 500 MB on a five-miner rig), tidied every 15 minutes.
 
-  - The Stratum card shows the whole SV2 pool key instead of cutting it off.
+  - Pulse shows whether each pool runs on Umbrel or StartOS, its broadcasts always fit what other pools accept, and a relay that keeps failing is retried less often.
 
-  - COPY buttons work over plain http, which is how most people open Umbrel apps, and say COPIED only when the copy worked. Otherwise the text opens in a box so you can copy it yourself.
+  - When LoneStrike can't read a miner, its details now say why (no answer, refused, API off, or something in between such as an extender). NerdNOS miners are recognized.
 
-  - If you've turned on Pulse (Settings > Privacy): your pool sits in the gold spot of the live mesh, and a pool that has just restarted no longer shows up with 0 miners for a few minutes.
+  - Adding LoneStrike to an iPhone's Home Screen now shows the right icon: the icons and web manifest load without the Umbrel login, as Safari asks for them without it.
+
 developer: danhaus93-ops
 website: https://github.com/danhaus93-ops/solostrike-umbrel
 dependencies:
