@@ -5,11 +5,17 @@ set -euo pipefail
 downloads="${UMBREL_ROOT}/home/Downloads"
 [[ -d "${downloads}" ]] || downloads="${UMBREL_ROOT}/data/storage/downloads"
 
-# Reaparr's setup can't continue until its download, movie and TV show folders exist.
-# Create any that are missing, owned by the Umbrel user so Reaparr can write to them.
-for folder in reaparr movies shows; do
-  if [[ ! -d "${downloads}/${folder}" ]]; then
-    mkdir "${downloads}/${folder}"
-    chown 1000:1000 "${downloads}/${folder}"
+# Reaparr's setup can't continue until its download, movie and TV show folders exist, and
+# Docker would create the music and photos mounts as root. Create any folders that are
+# missing, and give root-owned ones (such as a music folder another app's mount created)
+# to the Umbrel user so Reaparr can write to them.
+for folder in reaparr movies shows music photos videos; do
+  path="${downloads}/${folder}"
+  if [[ -d "${path}" && ! -L "${path}" ]]; then
+    [[ "$(stat -c %u "${path}")" == "0" ]] && chown 1000:1000 "${path}"
+    continue
   fi
+  [[ -e "${path}" || -L "${path}" ]] && continue
+  mkdir "${path}"
+  chown 1000:1000 "${path}"
 done

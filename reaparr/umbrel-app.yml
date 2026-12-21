@@ -1,14 +1,26 @@
-manifestVersion: 1
+manifestVersion: 1.1
 id: reaparr
 storage:
   dataRoot: data
 folderAccess:
   - id: umbrel-downloads
     name: Downloads
-    note: Where Reaparr saves your media. Available inside Reaparr at /downloads.
+    note: Where Reaparr saves movies, TV shows and other videos. Available inside Reaparr at /downloads.
     mounts:
       - service: server
         targetPath: /downloads
+  - id: umbrel-downloads:music
+    name: Music
+    note: Where Reaparr saves music. Available inside Reaparr at /Music.
+    mounts:
+      - service: server
+        targetPath: /Music
+  - id: umbrel-downloads:photos
+    name: Photos
+    note: Where Reaparr saves photos. Available inside Reaparr at /Photos.
+    mounts:
+      - service: server
+        targetPath: /Photos
 environment:
   - name: LOG_LEVEL
     services:
@@ -20,7 +32,7 @@ environment:
       Select Debug for more detailed logs when troubleshooting a problem.
 category: media
 name: Reaparr
-version: "0.40.0"
+version: "1.0.0"
 tagline: Download movies and shows from Plex servers
 description: >-
   Reaparr downloads movies and TV shows from any Plex server you can access with your Plex account, such as one a friend shares with you, so you can keep a copy on your Umbrel. Browse each server's libraries in one place, choose what you want, and Reaparr downloads it in the background and sorts it into folders.
@@ -35,14 +47,24 @@ description: >-
   **Where your media is saved**
 
 
-  Movies are saved to Downloads/movies and TV shows to Downloads/shows on your Umbrel, where apps like Plex and Jellyfin can find them. Downloads that are still in progress are kept in Downloads/reaparr. You can change these folders in Reaparr under Settings > Paths.
+  Movies are saved to Downloads/movies, TV shows to Downloads/shows, music to Downloads/music, photos to Downloads/photos and other videos to Downloads/videos on your Umbrel, where apps like Plex and Jellyfin can find them. Downloads that are still in progress are kept in Downloads/reaparr. You can change these folders in Reaparr under Settings > Paths.
 
 
   **Sonarr and Radarr (optional)**
 
 
   If you use Sonarr or Radarr, they can search for and download media through Reaparr. For Sonarr or Radarr on the same Umbrel, first enter `http://reaparr_server_1:7000` as the Reverse Proxy URL in Reaparr under Settings > Advanced. Then add each one under Settings > Integrations with its address, `http://sonarr_server_1:8989` or `http://radarr_server_1:7878`, and its API key, found in Sonarr or Radarr under Settings > General. Reaparr sets up the rest for you.
-releaseNotes: ""
+releaseNotes: |-
+  Reaparr can now download music, photos and other videos from Plex. By default they're saved to the music, photos and videos folders in your Downloads.
+
+  - Browse Plex photo albums and compare music libraries.
+  - Filter movies and shows by audio or subtitle language.
+  - Schedule download speed limits for different times of day.
+  - Get notifications through Apprise or webhooks when downloads finish or fail.
+
+  Privacy: Reaparr now sends usage analytics to its developers, including the titles of media you preview for download. There's no setting to turn this off.
+
+  Full release notes can be found at https://github.com/Reaparr/Reaparr/releases/tag/v1.0.0
 
 developer: Reaparr
 website: https://www.reaparr.rocks/
