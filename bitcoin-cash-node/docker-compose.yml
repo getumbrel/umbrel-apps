@@ -48,12 +48,31 @@ services:
     # to full deletes the pruned chain (never settings, peers or the onion key)
     # and syncs it again; the .pruned marker goes only after the deletion.
     # Inline because an app update copies no new files into the app folder.
+    # 29.1.47: it also sets the chain-state memory cache (-dbcache) from the
+    # machine's memory, so that is not among the flags below.
     entrypoint:
       - /bin/sh
       - -c
       - |
         set -eu
         d=/data
+        # 29.1.47: the chain-state cache, sized to the machine; a sync's speed
+        # depends on it. 2 GiB with 12 GiB of memory or more, 1 GiB from
+        # 7 GiB, 512 MiB below that or when the memory can't be read.
+        mem=0
+        f=/proc/meminfo
+        if [ -r "$$f" ]; then
+          while read -r k v _; do
+            if [ "$$k" = "MemTotal:" ]; then
+              case "$$v" in ''|*[!0-9]*) ;; *) mem=$$((v / 1024)) ;; esac
+              break
+            fi
+          done < "$$f"
+        fi
+        cache=512
+        if [ "$$mem" -ge 7000 ]; then cache=1024; fi
+        if [ "$$mem" -ge 12000 ]; then cache=2048; fi
+        echo "node-start: memory cache $$cache MiB ($$mem MiB of memory)" >&2
         net=
         for a in "$$@"; do
           case "$$a" in
@@ -76,7 +95,7 @@ services:
             rm -rf "$$chain/indexes/txindex"
             touch "$$d/.pruned"
             echo "node-start: pruned mode, keeping the newest $$mib MiB of blocks" >&2
-            exec bitcoind "$$@" -txindex=0 "-prune=$$mib"
+            exec bitcoind "$$@" -txindex=0 "-prune=$$mib" "-dbcache=$$cache"
             ;;
           *)
             if [ -e "$$d/.pruned" ]; then
@@ -84,7 +103,7 @@ services:
               rm -rf "$$chain/blocks" "$$chain/chainstate" "$$chain/indexes" "$$chain/mempool.dat"
               rm -f "$$d/.pruned"
             fi
-            exec bitcoind "$$@" -txindex=1
+            exec bitcoind "$$@" -txindex=1 "-dbcache=$$cache"
             ;;
         esac
       - node-start
@@ -101,7 +120,6 @@ services:
       - -rpcworkqueue=512
       # Default is 4; plenty of headroom, idle threads are nearly free.
       - -rpcthreads=64
-      - -dbcache=512
       - -maxmempool=300
       # Node wallet unused by this stack.
       - -disablewallet=1
@@ -126,7 +144,7 @@ services:
       - bitcoind
     environment:
       PORT: 3000
-      APP_VERSION: v29.1.46
+      APP_VERSION: v29.1.47
       # bitcoind above starts through the storage-mode script, so the
       # dashboard may offer the Full/Pruned switch.
       STORAGE_MODE_SWITCH: "on"
