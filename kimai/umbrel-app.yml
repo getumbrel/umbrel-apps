@@ -5,7 +5,7 @@ storage:
 name: Kimai
 tagline: Time tracking for project-driven teams
 category: files
-version: "2.76.0"
+version: "2.77.0"
 port: 8734
 description: >-
   🕒 Kimai is a self-hosted, open-source time-tracking application designed to capture and manage all your projects and tasks with minimal effort.
@@ -34,14 +34,15 @@ defaultPassword: "changeme"
 deterministicPassword: false
 dependencies: []
 releaseNotes: |-
-  **Before updating**, back up Kimai. If you're upgrading from before 2.71, switch any integrations that still use API passwords to API access tokens.
+  **Before updating**, back up Kimai. If you're upgrading from before 2.71, switch integrations that use API passwords to API access tokens.
 
-  If you still use the original default admin password, sign in after updating with the password shown in Umbrel (right-click Kimai → Settings → Default credentials). Update any integrations that use the old password. Passwords you set yourself won't change.
+  If you maintain a plugin that writes to the API through a browser session, use Kimai's API helper or send the `X-Requested-With: Kimai` header. This doesn't affect API tokens. If you're also skipping 2.76, rename fields and preferences starting with `_` that your plugin needs to search or edit through the API.
 
-  If you maintain a plugin, rename any fields or user preferences starting with `_` that you need to search or update through the API. Kimai now treats these as internal.
+  If you still use the original default admin password, use the new password shown in Umbrel after updating (right-click Kimai → Settings → Default credentials). Update any integrations that use the old password. Passwords you set yourself won't change.
 
-  - Fixed a permissions issue that could let users delete accounts with higher privileges than their own.
-  - Includes critical security fixes for software Kimai relies on.
+  - Kimai now blocks other websites from making changes through your signed-in browser session.
+  - Sensitive actions such as deleting time entries now require a full sign-in, not just a remembered login.
+  - Kimai limits what custom invoice and export templates can do to better protect your data.
 
-  For full release notes, visit https://github.com/kimai/kimai/releases/tag/2.76.0
+  For full release notes, visit https://github.com/kimai/kimai/releases/tag/2.77.0
 path: ""
