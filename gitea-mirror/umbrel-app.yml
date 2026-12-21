@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.89.0"
+version: "3.92.1"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,21 +44,25 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  **Before updating**, back up Gitea and `data/gitea-mirror.db`. If you're upgrading from before 3.86.0 and allow cleanup to delete mirrors, set a waiting period. Otherwise, the first check can delete even an archived mirror if its source is missing.
+  **Before updating**, back up Gitea and the Gitea Mirror database. If you're coming from before 3.86.0 and let cleanup delete mirrors, set **Wait before acting** first. Cleanup can now delete a mirror even if its missing source was archived.
 
-  If you make a source private, make the mirror private too before pushing sensitive code. Gitea Mirror can remember the old visibility for an hour.
+  If you make a source private, make its mirror private before pushing sensitive code. Gitea Mirror can remember the old visibility for an hour.
 
-  - Choose **Snapshots** in a repository's menu to restore branches and tags to a new private repository on Gitea or Forgejo 1.20 or later. The original mirror stays intact. The new copy has Actions off and doesn't sync. Snapshots don't include LFS files, issues or releases.
-  - Browse all snapshots under Configuration → Automation, including those for removed repositories. Older snapshots may ask you to pick the default branch. The Activity Log links to the restored copy.
-  - Repository rows now line up even with long status messages. To dismiss a pending update, use the arrow next to Approve.
+  **Skipping older updates?** Check retention rules and decimal size limits to avoid deleting releases, assets or image tags. Rotate your source token if you mirrored untrusted Forgejo repositories before the external asset fixes.
 
-  **Skipping older updates?** Review retention rules and decimal size limits to avoid deleting releases, assets or image tags. If you mirrored untrusted Forgejo repositories before the external asset fixes, rotate your source token.
-
-  - Before 3.78.0: If container mirroring is on, the next sync copies GitLab images. Schedules run at most hourly.
-  - Before 3.73.0: Check Repository Selection before importing. Private and archived repositories are included by default.
+  - Before 3.78.0: Turn off container mirroring if you don't want the next sync to copy GitLab images. Schedules run at most hourly.
+  - Before 3.73.0: Review Repository Selection before importing. Private and archived repositories are included by default.
   - Before 3.66.0: Rescan before renaming or transferring repositories and check reused names.
-  - Before 3.57.0: The first account must review and re-save other users’ SSO providers. Affected sessions, OAuth tokens and API keys are revoked.
-  - Before 3.17.0: Rotate registered OAuth client secrets.
+  - Before 3.57.0: The first account must review and re-save other users’ SSO providers. Affected users lose their sessions, OAuth tokens and API keys.
+  - Before 3.17.0: Rotate registered OAuth client secrets after updating and update the connected apps.
 
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.89.0)
+  **What's new**
+
+  - See failed mirrors and the next sync on the dashboard. Ignored repositories no longer count against your progress.
+  - Open a run in the Activity Log to see failures first and retry them. The first account can also view the live server log for all accounts.
+  - Find repositories and organizations even with a typo. **Mirror new** only mirrors items that match your search and filters. Use **Retry** for failed mirrors.
+  - See storage by owner and how much space Git data, releases, images and attachments use.
+  - Sync a Forgejo mirror created with a wiki to repair missing releases, or wait for its next full sync.
+
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.92.1)
 path: ""
