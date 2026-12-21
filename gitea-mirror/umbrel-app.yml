@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: Mirror your GitHub repositories to a Gitea instance automatically
 category: developer
-version: "3.88.0"
+version: "3.89.0"
 port: 4322
 description: >-
   Gitea Mirror automatically mirrors your GitHub repositories to a self-hosted Gitea instance. It supports mirroring public and private repositories, organizations, starred repos, issues, wikis, and pull requests.
@@ -44,13 +44,13 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  **Before updating**, back up your Gitea instance and `data/gitea-mirror.db`. If you're on a version older than 3.86.0, check Repository cleanup. If you allow destination deletion, a missing source can now cause cleanup to delete even an archived mirror on the first check. Set a waiting period to give yourself time to intervene.
+  **Before updating**, back up Gitea and `data/gitea-mirror.db`. If you're upgrading from before 3.86.0 and allow cleanup to delete mirrors, set a waiting period. Otherwise, the first check can delete even an archived mirror if its source is missing.
 
   If you make a source private, make the mirror private too before pushing sensitive code. Gitea Mirror can remember the old visibility for an hour.
 
-  - Gitea Mirror takes up less disk space, starts faster and uses less memory when idle.
-  - Adding a repository no longer shuts down the app if it can't save the Activity Log entry.
-  - This update includes security fixes for system libraries bundled with the app.
+  - Choose **Snapshots** in a repository's menu to restore branches and tags to a new private repository on Gitea or Forgejo 1.20 or later. The original mirror stays intact. The new copy has Actions off and doesn't sync. Snapshots don't include LFS files, issues or releases.
+  - Browse all snapshots under Configuration → Automation, including those for removed repositories. Older snapshots may ask you to pick the default branch. The Activity Log links to the restored copy.
+  - Repository rows now line up even with long status messages. To dismiss a pending update, use the arrow next to Approve.
 
   **Skipping older updates?** Review retention rules and decimal size limits to avoid deleting releases, assets or image tags. If you mirrored untrusted Forgejo repositories before the external asset fixes, rotate your source token.
 
@@ -60,5 +60,5 @@ releaseNotes: |-
   - Before 3.57.0: The first account must review and re-save other users’ SSO providers. Affected sessions, OAuth tokens and API keys are revoked.
   - Before 3.17.0: Rotate registered OAuth client secrets.
 
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.88.0)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.89.0)
 path: ""
