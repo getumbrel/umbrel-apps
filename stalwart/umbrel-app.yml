@@ -3,7 +3,7 @@ id: stalwart
 name: Stalwart
 tagline: All-in-one Mail & Collaboration server
 category: files
-version: "v1.3.1"
+version: "v1.3.2"
 port: 8745
 description: >-
   📧 Stalwart is a fast, secure, and scalable open-source server for email, calendars, contacts, and file sharing, built in Rust for top-tier performance and safety.
@@ -51,26 +51,28 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  ⚠️ Before updating, check that every domain you use is enabled. Disabled domains will stop accepting mail and users will no longer be able to sign in with those addresses. If you use custom Sieve mail filters, replace regular expressions that use look-around, backreferences or atomic groups.
+  ⚠️ Before updating from a version older than v1, back up Stalwart and make room for a second copy of your mail store plus 512 MiB. Mail will be offline during migration. Keep Umbrel powered on even if progress stays at 99%.
 
-  If you moved accounts between tenants, ask the owners to remove any old shares that cross tenant boundaries. Stalwart now removes these shares automatically on future moves only.
+  After updating, open Tasks in the admin panel and update the spam filter rules. This lets Stalwart check the original destination of links rewritten by services such as Microsoft Defender Safe Links.
+
+  If a dynamically registered OAuth app needs full access, sign in through a browser instead of using a device code. If older messages still have blank subjects or previews in the new Outlook for Mac, rebuild its cache.
 
   If you're skipping earlier updates:
 
-  - From before v1: Back up Stalwart before updating and allow free space for a second copy of your mail store plus 512 MiB. Mail will be offline during migration. Keep Umbrel powered on even if progress stays at 99%. Afterwards, sign in to OAuth apps again and re-register them if needed.
-  - From v0.15 or earlier: Review the migration guide for custom routing, listeners, spam rules and administrator roles you may need to recreate or reassign: https://github.com/stalwartlabs/stalwart/blob/v0.16.27/UPGRADING/v0_16.md
-  - From before v1.3: Review any restrictions you placed on standard roles after updating, as the one-time permissions refresh restores defaults. Use WebUI v2.3.0 or newer and grant custom roles the booking, poll and video permissions they need. For OpenID Connect, replace trustedProvider with the issuer host in tenantTrustedDestinations. Move custom apps off the reserved paths book, poll, video and rsvp.
-  - From before v1.2.4: Replace custom calendar email and RSVP templates with branding settings. If you missed the v1.2.2 spam filter update, use Tasks in the admin panel to download the latest spam rules. Check any authenticated SMTP relay and re-enter missing credentials.
-  - From before v1.1.1: If you use Netcup DNS, enter a CloudDNS API key after updating. Only CloudDNS domains are supported.
+  - Before v1.3.1: Check that all domains you use are enabled before updating. Disabled domains reject mail and sign-ins. Replace look-around, backreferences and atomic groups in custom Sieve filters. Ask owners to remove old cross-tenant shares left by account moves.
+  - Before v1.3: Recheck role restrictions after the one-time refresh restores default permissions. Use WebUI v2.3.0 or newer for bookings, polls and video, and grant custom roles the permissions they need. For OpenID Connect, move the issuer host from trustedProvider to tenantTrustedDestinations. Move custom apps off the reserved paths book, poll, video and rsvp.
+  - Before v1.2.4: Replace custom calendar email and RSVP templates with branding settings. Check SMTP relays and re-enter any missing credentials.
+  - Before v1.1.1: Netcup DNS users need a CloudDNS API key after updating. Only CloudDNS domains are supported.
+  - Before v1: Sign in to OAuth apps again after migration and re-register them if needed. For v0.15 or earlier, review the [migration guide](https://github.com/stalwartlabs/stalwart/blob/v0.16.27/UPGRADING/v0_16.md) for routing, listeners, spam rules and admin roles you may need to restore.
 
-  What's new in v1.3.1:
+  What's new in v1.3.2:
 
-  - Restored unexpired RSVP links from invitations sent before v1.3 and fixed replies from Apple Calendar.
-  - Raised the default event limit from 20 to 100 attendees without changing limits you set yourself.
-  - Fixed missing calendar updates in Outlook and missing recipients when sending from Thunderbird over Exchange.
-  - Protected hidden attendee lists, removed credentials from HTTP trace logs and strengthened certificate checks for outgoing mail.
+  - Meeting guests can propose a new time and include a note in their reply. Organizers receive both by email.
+  - Fixed reminders and replies for individual dates in recurring meetings across time zones.
+  - Fixed sync and message previews in Outlook for Mac and improved how Outlook saves contacts and calendar changes.
+  - Stalwart now checks app passwords and API keys against the permissions of the account they belong to.
 
-  Full release notes: https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.1
+  Full release notes: https://github.com/stalwartlabs/stalwart/releases/tag/v1.3.2
 
 dependencies: []
 path: "/admin"
