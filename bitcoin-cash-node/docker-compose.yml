@@ -41,6 +41,14 @@ services:
     stop_grace_period: 1m
     volumes:
       - ${APP_DATA_DIR}/data/bitcoind:/data
+    environment:
+      # 29.1.51: one malloc arena. glibc gives busy threads arenas of their
+      # own, up to 8 per core, and keeps what they freed in each: with Fulcrum
+      # and the Explorer keeping the RPC threads busy, the node reached 48
+      # arenas and 2.3 GB on a 512 MiB cache. Bitcoin Core's
+      # doc/reduce-memory.md recommends this; the node allocates little in
+      # parallel, so it costs next to nothing.
+      MALLOC_ARENA_MAX: "1"
     # Storage mode, Full or Pruned, as set in the dashboard: it writes
     # data/bitcoind/node-mode ("full", the default, or "pruned <MiB>"), and
     # this adds -txindex=1 (full) or -txindex=0 -prune=<MiB> (pruned) to the
