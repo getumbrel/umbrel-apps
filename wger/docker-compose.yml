@@ -22,8 +22,8 @@ services:
       CSRF_TRUSTED_ORIGINS: http://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT},https://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT},http://${DEVICE_HOSTNAME}:${APP_WGER_PORT},https://${DEVICE_HOSTNAME}:${APP_WGER_PORT},${APP_WGER_LOCAL_URLS}
       SITE_URL: http://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT}
       MEDIA_URL: http://${DEVICE_DOMAIN_NAME}:${APP_WGER_PORT}/media/
-      PS_DATABASE_URI: postgres://wger:wger@db:5432/wger
-      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@db:5432/wger
+      PS_DATABASE_URI: postgres://wger:wger@wger_db_1:5432/wger
+      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@wger_db_1:5432/wger
       POWERSYNC_URL_PATH: ps
     env_file:
       - ${APP_DATA_DIR}/config/prod.env
@@ -37,6 +37,10 @@ services:
       start_period: 300s
       retries: 5
     restart: on-failure
+    networks:
+      default:
+        aliases:
+          - wger-web
 
   powersync_setup:
     image: wger/server:2.7@sha256:eb6e30666ae3058f3094b6030ab661fa3062c9e2ab33c72b554031acf37a3104
@@ -47,8 +51,8 @@ services:
         condition: service_healthy
     environment:
       SECRET_KEY: ${APP_SEED}
-      PS_DATABASE_URI: postgres://wger:wger@db:5432/wger
-      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@db:5432/wger
+      PS_DATABASE_URI: postgres://wger:wger@wger_db_1:5432/wger
+      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@wger_db_1:5432/wger
     env_file:
       - ${APP_DATA_DIR}/config/prod.env
     restart: on-failure
@@ -65,9 +69,10 @@ services:
     command: ["start", "-r", "unified"]
     environment:
       POWERSYNC_CONFIG_PATH: /config/powersync.yaml
-      PS_JWKS_URL: http://wger_web_1:8000/api/v2/powersync-keys
-      PS_DATABASE_URI: postgres://wger:wger@db:5432/wger
-      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@db:5432/wger
+      # wger rejects hostnames with underscores, so this uses the alias set on web.
+      PS_JWKS_URL: http://wger-web:8000/api/v2/powersync-keys
+      PS_DATABASE_URI: postgres://wger:wger@wger_db_1:5432/wger
+      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@wger_db_1:5432/wger
       PS_PORT: 8080
     volumes:
       - ${APP_DATA_DIR}/powersync.yaml:/config/powersync.yaml:ro
@@ -143,8 +148,8 @@ services:
     command: /start-worker
     environment:
       SECRET_KEY: ${APP_SEED}
-      PS_DATABASE_URI: postgres://wger:wger@db:5432/wger
-      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@db:5432/wger
+      PS_DATABASE_URI: postgres://wger:wger@wger_db_1:5432/wger
+      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@wger_db_1:5432/wger
     env_file:
       - ${APP_DATA_DIR}/config/prod.env
     volumes:
@@ -166,8 +171,8 @@ services:
     command: /start-beat
     environment:
       SECRET_KEY: ${APP_SEED}
-      PS_DATABASE_URI: postgres://wger:wger@db:5432/wger
-      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@db:5432/wger
+      PS_DATABASE_URI: postgres://wger:wger@wger_db_1:5432/wger
+      PS_STORAGE_PG_URI: postgres://powersync_storage:${APP_SEED}@wger_db_1:5432/wger
     volumes:
       - ${APP_DATA_DIR}/data/celery-beat:${APP_DATA_DIR}/beat/
     env_file:
