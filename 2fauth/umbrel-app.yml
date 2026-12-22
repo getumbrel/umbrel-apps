@@ -3,6 +3,15 @@ id: 2fauth
 storage:
   dataRoot: data
 environment:
+  - name: ENFORCE_EMAIL_VERIFICATION
+    services:
+      - server
+    default: "true"
+    options:
+      - "true"
+      - "false"
+    note: >-
+      New users must confirm their email before they can add accounts. Set up SMTP below, or choose false only for a private, single-user setup without email. Without verification, anyone who can register can claim someone else's address.
   - name: MAIL_MAILER
     services:
       - server
@@ -40,13 +49,16 @@ environment:
       Sender address, such as 2fauth@example.com. Use an address your SMTP provider lets you send from.
 category: files
 name: 2FAuth
-version: "9.1.0"
+version: "10.0.0"
 tagline: Get your two-factor authentication codes in your browser
 description: >-
   2FAuth keeps your two-factor authentication (2FA) accounts in one place and generates the security codes that websites ask for when you sign in. It is a browser-based alternative to one-time passcode apps like Google Authenticator. Your accounts stay on your Umbrel, so you can get a code from the browser on your phone or computer instead of from one phone only. A code is shown only when you tap an account, so you don't face a wall of countdowns.
 
 
   **Getting started**
+
+
+  Before registering, open 2FAuth's settings in Umbrel. Set **MAIL_MAILER** to **smtp** and enter your provider's SMTP details so you can receive a verification link. If you're the only user and don't have email set up, you can set **ENFORCE_EMAIL_VERIFICATION** to **false** instead. In that case, disable registration in 2FAuth as soon as you've created your account.
 
 
   When you open 2FAuth, your browser shows a certificate warning. This is expected and you can continue past it. 2FAuth opens over HTTPS because browsers only allow the camera, used to scan QR codes, and security keys such as a YubiKey on a secure connection. The warning only goes away on a device if you install Umbrel's certificate on it, following the instructions under **Settings → Advanced settings** in umbrelOS, which most people do not need to do.
@@ -82,7 +94,16 @@ description: >-
   - Log out automatically after a period of inactivity or when a code is copied
 
   - Use the official 2FAuth browser extension by entering your 2FAuth address and a personal access token created under **Settings → OAuth**
-releaseNotes: ""
+releaseNotes: |-
+  **Before updating**, check Admin → Users for unfamiliar accounts, unexpected administrator access and email addresses that differ only in capitalization. Duplicate addresses can cause sign-in problems.
+
+  If you accept new users, set up SMTP in 2FAuth's Umbrel settings before updating. New users must verify their email by default. Existing accounts are marked as verified. SMTP now requires a secure connection, so send a test email after updating.
+
+  - If you use a passkey, generate recovery codes under Settings → WebAuthn after updating and store them safely. Email recovery for passkey-only accounts now requires your password and a 24-hour wait.
+  - 2FAuth now asks you to confirm your password when managing passkeys and personal access tokens.
+  - This security update also improves protection for shared codes, sign-ins and password resets.
+
+  Full release notes: https://github.com/Bubka/2FAuth/releases/tag/v10.0.0
 developer: Bubka
 website: https://2fauth.app/
 dependencies: []
