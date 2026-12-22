@@ -6,38 +6,40 @@ category: files
 version: "v1.3.2"
 port: 8745
 description: >-
-  📧 Stalwart is a fast, secure, and scalable open-source server for email, calendars, contacts, and file sharing, built in Rust for top-tier performance and safety.
+  Stalwart is an open-source server for your own email, calendars, contacts and files. Create addresses at your own domain, then use them in the mail app you already like, such as Apple Mail, Outlook, Thunderbird or the one on your phone.
 
 
-  All-in-One Communication Platform
-    - Full Email Protocol Support: JMAP, IMAP4, POP3, and SMTP with advanced authentication, security, and filtering.
-    - Collaboration Tools: CalDAV calendars, CardDAV contacts, WebDAV file storage and sharing.
-    - Spam & Phishing Protection: AI-powered filtering, DNS blocklists, greylisting, sender reputation tracking, and more.
+  Stalwart has no webmail. You manage accounts and settings in the browser and read your mail in a mail app.
 
 
-  Powerful Features for Any Scale
-    - Flexible storage backends: PostgreSQL, MySQL, SQLite, S3, Redis, ElasticSearch, and more.
-    - Built-in encryption, 2FA, and automated TLS certificates.
-    - Fault-tolerant, cluster-ready design with Kubernetes and Docker support.
-    - Rich admin dashboard, real-time monitoring, and user self-service tools.
+  What you get:
+    - Email, calendars, contacts and file storage for everyone you add.
+    - Spam and phishing protection with blocklists, greylisting and sender reputation.
+    - Automatic TLS certificates, DKIM signing keys and a list of the DNS records your domain needs.
+    - A public booking page and group polls for finding a time to meet.
+    - Masked email addresses, passkeys, two-factor sign-in and encryption for stored mail.
+    - Support for IMAP, JMAP, POP3, SMTP, Exchange, CalDAV, CardDAV and WebDAV.
 
 
-  Whether you're running a small private server or a large enterprise deployment, Stalwart delivers modern, secure, and efficient communication you can trust.
+  What you need:
+    - A domain name you can edit DNS records for.
+    - A static public IP address with reverse DNS.
+    - An internet provider that allows port 25. If yours blocks outgoing mail, you can send through a relay.
 
 
-  These are the configured external port mappings:
-    - **10443:443** (HTTPS)
-    - **10025:25** (SMTP)
-    - **10465:465** (SMTPS)
-    - **10587:587** (SMTP Submission)
-    - **10143:143** (IMAP)
-    - **10993:993** (IMAPS)
-    - **14190:4190** (Sieve)
-    - **10110:110**  (POP3)
-    - **10995:995**  (POP3S)
+  Forward these ports on your router to your Umbrel:
+    - **25** to **10025** (receiving mail)
+    - **443** to **10443** (certificates, booking pages and app setup)
+    - **465** to **10465** (sending from mail apps)
+    - **993** to **10993** (reading mail over IMAP)
+    - **995** to **10995** (reading mail over POP3, optional)
+    - **4190** to **14190** (mail filter rules, optional)
 
 
-  You can find more details on how to properly setup your instance here: https://stalw.art/docs/install/platform/docker/
+  Ports 10587 (submission), 10143 (IMAP) and 10110 (POP3) are mapped too, but Stalwart doesn't listen on them until you add a listener in its settings.
+
+
+  Setup guide: https://stalw.art/docs/install/requirements/
 developer: Stalwart Labs
 website: https://stalw.art/
 submitter: al-lac
@@ -50,6 +52,7 @@ gallery:
   - 3.webp
   - 4.webp
   - 5.webp
+  - 6.webp
 releaseNotes: |-
   ⚠️ Before updating from a version older than v1, back up Stalwart and make room for a second copy of your mail store plus 512 MiB. Mail will be offline during migration. Keep Umbrel powered on even if progress stays at 99%.
 
