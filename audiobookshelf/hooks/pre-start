@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# umbrelOS before 1.4 keeps the Downloads folder in data/storage.
+downloads="${UMBREL_ROOT}/home/Downloads"
+[[ -d "${downloads}" ]] || downloads="${UMBREL_ROOT}/data/storage/downloads"
+
+# Docker creates missing bind mount folders as root, but Audiobookshelf runs as
+# 1000:1000 and must write to these folders for uploads and podcasts. Create them
+# if needed and give a root-owned folder (not its contents) to the Umbrel user.
+for folder in audiobooks podcasts; do
+  path="${downloads}/${folder}"
+  [[ -L "${path}" ]] && continue
+  if [[ ! -e "${path}" ]]; then
+    mkdir "${path}"
+    chown 1000:1000 "${path}"
+  elif [[ -d "${path}" && "$(stat -c %u "${path}")" == "0" ]]; then
+    chown 1000:1000 "${path}"
+  fi
+done
