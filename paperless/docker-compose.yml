@@ -47,6 +47,10 @@ services:
       PAPERLESS_ADMIN_USER: admin
       PAPERLESS_ADMIN_PASSWORD: $APP_PASSWORD
       PAPERLESS_SECRET_KEY: $APP_SEED
+      # umbrelOS serves the app port over HTTP and HTTPS and reports the browser's
+      # scheme in X-Forwarded-Proto. Without this, Paperless treats HTTPS requests
+      # as HTTP and rejects their same-origin sign-ins and saves.
+      PAPERLESS_PROXY_SSL_HEADER: '["HTTP_X_FORWARDED_PROTO", "https"]'
 
   gotenberg:
     image: docker.io/gotenberg/gotenberg:8.40.0@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
