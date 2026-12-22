@@ -4,21 +4,30 @@ category: networking
 name: flaresolverr
 version: "3.5.2"
 tagline: Proxy server to bypass Cloudflare and DDoS-GUARD protection
-description: >
-  FlareSolverr is a proxy server designed to bypass anti-bot and DDoS protection from Cloudflare and DDoS-GUARD.
-  It operates by starting a proxy server and waiting for user requests.
+description: >-
+  FlareSolverr helps your apps and scripts get past the browser checks that Cloudflare and DDoS-GUARD put in front of some websites, like the "Just a moment..." page.
 
 
-  When a request is received, it uses Selenium with undetected-chromedriver to launch a headless browser (Chrome).
-  This browser navigates to the requested URL, automatically solving the security challenges. 
-  Once the challenge is cleared, the HTML code and the necessary cookies are sent back to the user. 
-  
-
-  These returned cookies can then be used with other HTTP clients to access the protected content directly.
-  It supports both temporary and permanent user sessions.
+  When an app asks for a page, FlareSolverr opens it in a real browser, waits for the check to clear, and sends back the page's HTML, its cookies, and the browser's user agent.
+  The app can then use those cookies with the same user agent to make its own requests to the site. You can also keep a browser session open and reuse it for several requests.
 
 
-  Note: Use http://flaresolverr_server_1:8191/v1 as the URL for integration with other applications.
+  FlareSolverr doesn't solve CAPTCHAs, and some sites may still block it. Each request without a session opens a new browser, which uses a lot of memory, so avoid sending many at once.
+
+
+  🛠️ SET-UP INSTRUCTIONS
+
+
+  1. Jackett: On the Jackett dashboard, enter http://flaresolverr_server_1:8191 as the "FlareSolverr API URL" and click "Apply server settings". Leave off /v1, because Jackett adds it itself.
+
+
+  2. Prowlarr: Prowlarr from the Umbrel App Store already comes with FlareSolverr, so you don't need to install this app for it. Just add the "flaresolverr" tag to the indexers that need it.
+
+
+  3. Your own scripts: Send requests to http://flaresolverr_server_1:8191/v1 from any app running on your Umbrel. This address doesn't work from other devices on your network. Open FlareSolverr to see a test response and copy an example cURL request.
+
+
+  4. Other apps: If an app has its own FlareSolverr setting, try the address without /v1 first, because many apps add it themselves.
 developer: FlareSolverr
 website: https://github.com/FlareSolverr/FlareSolverr
 dependencies: []
