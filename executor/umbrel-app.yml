@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: ai
 name: Executor
-version: "1.6.11-patch.1"
+version: "1.6.12"
 tagline: Connect any AI agent to every tool
 description: >-
   Executor gives your AI agents one shared set of tools. Add MCP servers, OpenAPI specs, GraphQL APIs and Google APIs once, connect your accounts, and any MCP client, such as Claude Code or Cursor, can use all of them through a single link.
@@ -17,8 +17,17 @@ description: >-
 
 
   Your credentials are stored encrypted on your Umbrel, and agents use the tools without ever seeing your keys. Executor can only reach services on the internet, not other apps or devices on your local network.
-releaseNotes: >-
-  Executor now works with the Storage settings in umbrelOS 2.0, so you can choose which drive keeps its data.
+releaseNotes: |-
+  ⚠️ After updating, open Admin → Members and remove anyone you don't recognize. If a former member may have kept using Executor, replace the credentials for your shared connections.
+
+  If you removed, demoted or no longer trust a Better Auth global admin, reset all sign-ins as described in the security advisory. Keys and sign-ins created while impersonating someone can still work. The owner account you created during setup doesn't have this global role by default.
+  https://github.com/UsefulSoftwareCo/executor/security/advisories/GHSA-wp49-qhxv-mgqv
+
+  - Removed members now lose API and MCP access on their next request, even if you removed them before updating.
+  - Invite links now admit only one person and stop working if the sender loses admin access.
+  - Executor no longer forwards credentials to a different site after a redirect. If an MCP or GraphQL connection reports a redirect error, check that you trust the destination before updating the server URL in Executor.
+
+  Full release notes: https://github.com/UsefulSoftwareCo/executor/releases/tag/v1.6.12
 
 developer: Useful Software Co
 website: https://executor.sh
