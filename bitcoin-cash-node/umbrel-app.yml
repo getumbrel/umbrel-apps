@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: crypto
 name: Bitcoin Cash Node
-version: "29.1.47"
+version: "29.1.51"
 tagline: Run your own Bitcoin Cash full node (BCHN)
 description: >-
   Run your own full node for Bitcoin Cash. It downloads the blockchain and
@@ -50,6 +50,23 @@ description: >-
   contributions help keep development going:
   qpp8hg2n60mhhlsr2apw6l60x5vrdq0vp5pq3j4gyt
 releaseNotes: >-
+  The node uses much less memory. 29.1.47 gave it a 2 GB memory cache on an
+  Umbrel with 12 GB or more, to download the chain faster, but a cache filled
+  during a sync stays full until the node restarts. Now a node that was caught
+  up when it last ran starts with 512 MB, as before 29.1.47, and the bigger
+  cache is only for catching up: 1 GB from 7 GB of memory, 2 GB from 32 GB.
+
+
+  The node also stops creeping up in memory. Fulcrum and the Explorer keep the
+  node's RPC threads busy, and each busy thread got a memory pool of its own
+  that it never handed back: on a 6-core Umbrel the node reached 48 of them and
+  2.3 GB. It now uses one, as Bitcoin Core recommends. Updating restarts the
+  node, which frees the memory right away.
+
+
+  Previous Bitcoin Cash Node 29.1.47 release notes:
+
+
   The node's memory cache now fits your machine: 2 GB on an Umbrel with 12 GB
   of memory or more, 1 GB from 7 GB, and 512 MB as before on smaller ones. A
   node downloading the chain gets through it about twice as fast with the
