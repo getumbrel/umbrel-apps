@@ -22,45 +22,51 @@ environment:
     note: >-
       Sender address, such as ntfy@example.com. Required with an SMTP server. Use an address your SMTP provider lets you send from.
 name: ntfy
-tagline: Send notifications to your phone or desktop via scripts from any computer, and/or using a REST API
+tagline: Let any app or script notify your phone
 category: automation
 version: "2.38.4"
 port: 13119
 description: >-
-  ntfy (pronounced notify) is a simple HTTP-based pub-sub notification service. It allows you to send notifications to
-  your phone or desktop via scripts from any computer, and/or using a REST API.
+  ntfy (pronounced "notify") sends notifications to your phone from almost anything: the apps on your Umbrel, a backup script, a smart home, or any device that can open a web address.
 
 
-  ℹ️ iOS Notifications
-
-  Apple's restrictions require a publicly reachable server for instant notifications on iOS. We use https://ntfy.sh for poll
-  requests by default. This doesn't send your notifications through this service, but instead only prompts your iOS device to
-  download the notification from your local ntfy instance. Advanced users can remove the "NTFY_UPSTREAM_BASE_URL" environment variable from the Docker compose file if desired; however, this will disable instant notifications on iOS devices.
+  Messages go to topics, such as "backups" or "front-door". Follow a topic in the free iPhone or Android app and its messages arrive as notifications. The web app keeps recent messages in one place and lets you send your own.
 
 
-  🔔 Send push notifications from your app or script
+  What you can do:
 
-  Publishing messages can be done via PUT or POST. Topics are created on the fly by subscribing or publishing to them.
-  If you use ntfy without sign-up, the topic is essentially a password, so pick something that's not easily guessable.
+  - Get alerts from apps with ntfy support built in, including Uptime Kuma, Sonarr, Radarr, Prowlarr, Seerr, Home Assistant and Wallos
 
+  - Send a message from any script by adding a single line
 
-  📱 Receive notifications on your phone
+  - Choose from five priority levels, from silent to hard to miss
 
-  Subscribe to a topic and receive notifications, with different priorities, attachments, action buttons, tags & emojis,
-  and even for automation.
+  - Add emojis, pictures from a link, and up to three buttons that open a page or trigger an action
 
-
-  💻 Get notified on your computer
-
-  You can use the web app to subscribe to topics as well. If you do, notifications will pop up as desktop notifications.
-  Simply type in the topic name and click the Subscribe button. The browser will keep a connection open and listen for
-  incoming notifications.
+  - Mute a topic, or schedule a message up to three days ahead
 
 
-  ⚙️ Integrate with your favorite tools
+  Set up your phone:
 
-  Publishing messages is just a HTTP request, so pretty much everything under the sun can integrate with ntfy. Hundreds
-  of integrations, projects or scripts already support ntfy.
+  1. Install ntfy from the App Store, Google Play or F-Droid.
+
+  2. In the app's settings, set the default server to http://umbrel.local:13119 and add your ntfy username and password.
+
+  3. Tap the plus button and enter a topic name. New topics are created the first time you use them.
+
+
+  Set up an app or script:
+
+  Give it the same server address, a topic name, and either your ntfy login or an access token created on the Account page of the web app. Messages sent without a login are refused. If an app on your Umbrel can't find umbrel.local, use your Umbrel's IP address instead.
+
+
+  Good to know:
+
+  - Your phone downloads each message from your Umbrel, so it needs to be able to reach it.
+
+  - iPhones only allow instant notifications through Apple. To make them work, your Umbrel tells ntfy.sh that a new message is waiting, and your iPhone then fetches it from your Umbrel. The message itself is never sent to ntfy.sh.
+
+  - To forward notifications by email, add your email provider's SMTP details in the app's settings on umbrelOS.
 
 developer: ntfy LLC
 website: https://ntfy.sh/
@@ -72,6 +78,8 @@ gallery:
   - 1.webp
   - 2.webp
   - 3.webp
+  - 4.webp
+  - 5.webp
 releaseNotes: >-
   This security update prevents header injection in email notifications. For servers with web push enabled, subscriptions now stop receiving messages when topic read access is revoked, and only the owning browser or user can change or delete them.
 
