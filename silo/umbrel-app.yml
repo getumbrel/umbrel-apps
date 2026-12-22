@@ -5,15 +5,31 @@ storage:
 category: files
 name: Silo
 version: "2026.12.16"
-tagline: Store your files with an S3-compatible object server
+tagline: Your own S3 storage for backups and apps
 description: >-
-  Silo is a community-maintained, open-source object storage server with an S3-compatible API and a full web console. Organize files in buckets, upload and download objects, and manage access keys and policies from your browser.
+  Silo gives your backup tools and apps a private place to save files on your Umbrel. It speaks S3, the storage standard made popular by Amazon, so software that lets you enter your own S3 address can use it instead of a rented cloud bucket. That includes Duplicati, Nextcloud, Memos, restic, Kopia and rclone.
 
 
-  Sign in with the credentials shown by Umbrel, create a bucket, and create a scoped access key for your backup software or S3 client. Connect clients to http://your-umbrel-ip:9131 using path-style addressing and region us-east-1. The console is available by opening Silo in Umbrel; the S3 endpoint uses Silo's own authentication rather than Umbrel login.
+  Everything is managed from a full web console:
+
+  - Create buckets, upload and download files, and preview photos, PDFs and text in your browser
+
+  - Give each app its own access key, and use policies to limit what it can reach
+
+  - Turn on versioning to bring back files that were overwritten or deleted
+
+  - Lock backups so they can't be erased before a date you choose
+
+  - Clean up old files automatically and set size limits for buckets
 
 
-  This installation uses a single local storage directory, not a redundant storage cluster. Keep independent backups. The S3 endpoint uses HTTP: use it only on a trusted network or through an encrypted connection such as Tailscale, and do not expose it directly to the internet.
+  Silo is an open-source, community-maintained fork of MinIO that includes the full management console. It is a separate app and does not move data over from the MinIO app.
+
+
+  To connect an app or backup tool, create a bucket and an access key, then enter http://your-umbrel-ip:9131 as the S3 address, with path-style addressing and the region us-east-1.
+
+
+  Silo keeps a single copy of your data on your Umbrel, not a redundant one.
 releaseNotes: |-
   Back up your data, access policies, configuration, and encryption keys before updating. Pause writes during the update. Stored objects and their child paths are now listed independently: review expiration rules and quota headroom before restarting. If you use mirrors, pause both directions, upgrade both sites and clients, and rebuild inventories before resuming automatic removal.
 
@@ -36,6 +52,7 @@ gallery:
   - 2.webp
   - 3.webp
   - 4.webp
+  - 5.webp
 path: ""
 defaultUsername: umbrel
 deterministicPassword: true
