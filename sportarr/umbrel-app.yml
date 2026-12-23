@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: media
 name: Sportarr
-version: "4.1.16.1126"
+version: "4.1.17.1127"
 tagline: Sports event manager for Usenet and BitTorrent
 description: >-
   Sportarr is an event manager for sports fans. It monitors the leagues and events you follow, grabs broadcasts through your Usenet and BitTorrent download clients, then sorts and renames them into a clean season/episode layout that Plex, Emby, Jellyfin and Kodi understand. Quality profiles, a calendar of upcoming events, automatic upgrades and DVR-style IPTV recording are built in.
@@ -39,18 +39,19 @@ description: >-
 
   Sportarr sends anonymous usage data to sportarr.net by default to improve its shared sports metadata. You can turn this off under Settings > General.
 releaseNotes: |-
-  ⚠️ Change your IPTV password if you used Xtream Codes and Sportarr was accessible outside your home network before version 4.1.15.1125. Older versions could expose your sign-in details.
+  ⚠️ **Before updating, if you use Sportarr's External sign-in**, add your reverse proxy's IP address to Trusted proxies under Settings > General > Security (available in 4.1.16). An empty list will lock you out of the web interface. If you can't access this setting, see the [recovery guide](https://wiki.sportarr.net/troubleshooting/#external-sign-in).
 
-  Before updating from a version older than 4.1.13.1123, turn off Send Anonymous Usage Data in Settings > General if you don't want to share anonymous file matches and release selections.
+  If you used External sign-in, assume all saved credentials were exposed. Someone on your home network could have bypassed sign-in. Regenerate your Sportarr API key, change passwords and API keys for connected apps, indexers and IPTV providers, and check for unexpected settings changes.
 
-  If you use Sportarr's External sign-in, set Trusted proxies under Settings > General > Security after updating.
+  If you used Xtream Codes before 4.1.16, change your IPTV password regardless of how you sign in.
 
-  - Set recording priorities for teams and leagues to decide which games to keep when recordings overlap.
-  - Sportarr now warns you when a monitored event won't be recorded and explains why.
-  - You can set an IPTV channel's quality manually. If a stream switches mid-game, Sportarr now imports the longest recording instead of just the last part.
-  - Sign-in, API requests and stream handling have stronger security checks.
+  Updating from before 4.1.13? To keep file matches and release choices private, turn off Send Anonymous Usage Data in Settings > General before updating.
 
-  Full release notes can be found at https://github.com/Sportarr/Sportarr/releases/tag/v4.1.16.1126
+  - External sign-in now requires a trusted proxy, even on local networks. Media servers using Sportarr as a network tuner can no longer connect directly in this mode.
+  - If Sportarr can't read its configuration, it stops instead of starting with sign-in turned off.
+  - Missing file warnings now clear when a file returns, even if it was renamed or renumbered.
+
+  Full release notes can be found at https://github.com/Sportarr/Sportarr/releases/tag/v4.1.17.1127
 developer: Sportarr
 website: https://sportarr.net
 dependencies: []
