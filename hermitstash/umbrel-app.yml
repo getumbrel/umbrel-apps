@@ -5,18 +5,27 @@ storage:
 category: files
 name: HermitStash
 version: "1.16.2"
-tagline: Post-quantum encrypted self-hosted file sharing
+tagline: Send and collect files with post-quantum encryption
 description: >-
-  HermitStash is a self-hosted file upload server with post-quantum encryption. Every file and database field is sealed with an ML-KEM-1024 + ECDH P-384 hybrid envelope and XChaCha20-Poly1305 before touching disk; passwords use Argon2id. Nothing is stored in plaintext, including database fields the operator never thinks of as sensitive.
+  HermitStash is encrypted file sharing, for sending files and collecting them. Upload files or whole folders, get a share link, and add a password or an expiry date. Every file is encrypted before it is written to disk.
 
 
-  Generate shareable download links with optional expiry, download limits, and per-bundle passwords. Sign in with WebAuthn passkeys, mTLS browser certificates issued by the built-in CA, password + TOTP, or an OpenID Connect provider such as Keycloak, Authentik or Authelia. A separately-installable desktop sync client watches a local folder and mirrors changes back to the server over a post-quantum WebSocket channel.
+  Make an upload page for each client, with your own title, logo, color and message. What they send is grouped by client in your admin panel, ready to download one file at a time or as a ZIP.
 
 
-  The admin panel covers users, uploads with per-user and per-stash size limits, webhooks, API keys, branding, a tamper-evident audit log (CSV/JSON/CADF export, plus syslog or webhook forwarding to a SIEM), mutual-TLS certificate-authority management, and storage backends — local disk by default, or any S3-compatible bucket (MinIO, Cloudflare R2, Backblaze B2) for off-device archives. Retry-safe writes via the standard Idempotency-Key header. RFC 9457 problem-details on every API error response.
+  To let people without your Umbrel password open your share links and upload pages, right-click HermitStash on your umbrelOS home screen, open Settings and turn off "Require Umbrel login". Anyone who can reach the app's address can then also upload files and create an account, unless you turn those off in HermitStash under Admin, Settings.
 
 
-  Files and database fields are sealed with post-quantum encryption at rest no matter how you reach the app. When it is served over HTTPS — a custom domain, or remote access over Tor or Tailscale — the TLS handshake also negotiates a post-quantum key exchange (X25519MLKEM768 or SecP384r1MLKEM1024), so the connection itself is quantum-resistant; over a plain local-network address the at-rest protection still applies.
+  Each file has its own XChaCha20-Poly1305 key, protected by ML-KEM-1024 and ECDH P-384 together, a post-quantum design meant to hold up against future computers. Names, emails and other personal details in the database are encrypted too. The keys are kept on your Umbrel, so this protects stored data and is not end-to-end encryption. The project has not had an independent security audit.
+
+
+  The admin panel covers users, teams, upload limits, branding, webhooks, API keys and a searchable audit log. Files are stored on your Umbrel by default, or in any S3-compatible bucket. Sign in with a password and an authenticator app, or connect an OpenID Connect provider such as Keycloak, Authentik or Authelia.
+
+
+  Passkeys, the end-to-end encrypted Personal Vault and the separate desktop sync client need an HTTPS address.
+
+
+  For your first sign-in, use admin@hermitstash.com and the password in data/db/initial-admin-password.txt in the app's data folder. You then choose your own email and password.
 developer: dotCooCoo
 website: https://hermitstash.com
 repo: https://github.com/dotCooCoo/hermitstash
@@ -27,6 +36,7 @@ gallery:
   - 2.webp
   - 3.webp
   - 4.webp
+  - 5.webp
 path: ""
 defaultUsername: ""
 defaultPassword: ""

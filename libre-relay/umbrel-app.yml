@@ -7,22 +7,21 @@ storage:
 category: bitcoin
 name: Libre Relay
 version: "30.2-patch.3"
-tagline: Run your personal node powered by Libre Relay
+tagline: Run a Bitcoin node that relays more
 description: >-
   > "[Bitcoin] takes advantage of the nature of information being easy to spread but hard to stifle." - Satoshi Nakamoto
 
 
-  While Bitcoin Core's mempool policies have been loosened over the years, there still remains some paternalism in what kinds of transactions Bitcoin Core allows. For example, Bitcoin Core maintains the pointless OP_Return size limit, even though it's just one of many ways to publish data in Bitcoin transactions; Libre Relay doesn't. Additionally, there's been constant pressure on Core to block more types of transactions for various reasons, such as censoring "spam".
+  Libre Relay is a full Bitcoin node by Peter Todd. It's Bitcoin Core with a small set of changes to which transactions it passes on and which nodes it connects to. Your node keeps its own copy of the blockchain and checks every block and transaction against the same consensus rules as Bitcoin Core.
 
 
-  Libre Relay is a fork of Bitcoin Core that does two things:
-    - Removes paternalistic transaction filtering.
-    - Peers with other Libre Relay nodes to ensure transactions that would have been blocked by Core can reach miners such as F2Pool and MARA anyway.
+  Some valid transactions struggle to reach miners because most nodes won't pass them on. Libre Relay helps in three ways:
+    - Like-minded peers: it keeps up to four extra connections for other Libre Relay nodes, so a transaction that other nodes refuse can still find a route to miners.
+    - Replace by fee rate: offer at least 1.25 times the fee rate of a stuck transaction and your node accepts the replacement, even if the total fee is lower. This is designed to counter transaction pinning, an attack on Lightning and similar protocols.
+    - Taproot annex: it relays transactions that carry extra data in the Taproot annex, which Bitcoin Core refuses.
 
-  While this is of course good for people whose transactions are being blocked by Core, it's also good for Core itself: by having an alternative, when people try to pressure Core into blocking more transactions, Core can always point out that censorship doesn't work.
 
-
-  Finally, Libre Relay is also being used to develop Replace-By-Fee-Rate, a transaction pinning solution that mitigates pinning attacks on L2 protocols in a simple and effective way.
+  Connect a wallet over RPC, or use it as the Bitcoin node for apps such as Lightning Node, Fulcrum and Public Pool. Reach peers over clearnet, Tor or I2P, limit daily uploads, set your mempool size, and prune old blocks to save space.
 developer: Peter Todd
 website: https://umbrel.com
 dependencies: []
@@ -33,6 +32,8 @@ gallery:
   - 1.webp
   - 2.webp
   - 3.webp
+  - 4.webp
+  - 5.webp
 path: ""
 defaultPassword: ""
 releaseNotes: >-
