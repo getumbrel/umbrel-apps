@@ -5,34 +5,31 @@ name: Dockge
 version: "1.5.0-2"
 tagline: Easy to use Docker Compose manager
 description: >-
-  ⚠️ Make sure to only use named Docker volumes in your Compose files. Data in bind-mounted volumes
-  will be lost when Dockge is restarted or updated.
+  Dockge runs your own Docker containers from a simple web interface. Every app is a stack with its own compose file. Create one, edit it, then start, stop, restart or update it with a button, and watch the pull progress and logs live.
 
 
-  ⚠️ Watch out for port conflicts between your custom Docker containers and your umbrelOS apps.
+  Fill in the form or write the YAML yourself. The two stay in sync as you type. Already have a docker run command? Paste it in and Dockge turns it into a compose file. When something goes wrong, open a terminal inside any container.
 
 
-  Dockge is a fancy, easy-to-use and reactive self-hosted docker compose.yaml stack-oriented manager to run custom Docker 
-  containers. It has an interactive editor for compose files and can convert docker run commands into docker-compose.yaml.
+  Your stacks are saved as ordinary compose.yaml files, so you can take them elsewhere at any time. You can also add other Dockge servers and manage them all from the same page (beta).
 
 
-  🛠️ Dockge on Umbrel is for power users, follow these best practices to avoid issues:
+  Dockge on Umbrel uses its own separate Docker engine. It does not show or control your Umbrel apps, and the containers you create here are independent of them.
 
 
-  1. Data persistence: Make sure to only used named Docker volumes in your Compose files. Data in bind-mounted
-  volumes will be lost when Dockge is restarted or updated.
+  ⚠️ Only use named Docker volumes in your compose files. Data in bind mounts, including relative paths such as ./data, is lost when Dockge restarts or updates.
 
 
-  2. Port management: Watch out for potential port conflicts between your custom containers and umbrelOS' service containers,
-  apps you have installed from the Umbrel App Store or Community App Stores, and any apps you go to install in the future.
+  A few more things to know when running containers on Umbrel:
 
 
-  3. Container restart policy: Set your containers to "unless-stopped" or "always" restart policies. This will allow your containers
-  to restart automatically when Dockge is restarted or updated.
+  - Choose ports that are not used by umbrelOS or your Umbrel apps, including any you install later.
 
+  - A container that publishes port 4545 is reachable at http://umbrel.local:4545.
 
-  4. Web access to containers: Access your custom containers in your browser at umbrel.local:PORT_NUMBER. For example, for a container
-  with a web UI running on port 4545, navigate to umbrel.local:4545 to access it.
+  - Set a restart policy of "unless-stopped" or "always" so your containers come back after Dockge restarts or updates.
+
+  - If you convert a docker run command that uses a named volume, remove "external: true" from that volume before you deploy.
 website: https://dockge.kuma.pet
 dependencies: []
 repo: https://github.com/louislam/dockge
@@ -42,6 +39,8 @@ gallery:
   - 1.webp
   - 2.webp
   - 3.webp
+  - 4.webp
+  - 5.webp
 path: ""
 defaultUsername: ""
 defaultPassword: ""
