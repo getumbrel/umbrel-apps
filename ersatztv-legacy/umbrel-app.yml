@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: media
 name: ErsatzTV Legacy
-version: "26.16.0"
+version: "26.17.0"
 tagline: Build your own live TV channels
 description: >-
   ErsatzTV Legacy turns your movies, shows and music videos into live TV channels that play around the clock. Turn on the TV, pick a channel and watch whatever is on.
@@ -32,23 +32,18 @@ description: >-
 
 
   If your device has a supported GPU, you can turn on hardware acceleration in the FFmpeg profile your channels use.
-releaseNotes: >-
-  All channels now use the Next streaming engine. Existing legacy channels migrate automatically on startup: MPEG-TS (Legacy) becomes MPEG-TS, and HLS Direct becomes HLS Segmenter. Existing legacy playlist and lineup URLs redirect to the Next engine. Check channel playback after updating.
+releaseNotes: |-
+  If you manually configured JWT__ISSUERSIGNINGKEY, protect remote access with a VPN or reverse proxy before removing the key. Streaming stays disabled until you remove it. Standard Umbrel installs don't use this key.
 
+  If you're upgrading from before 26.12, check playback after updating. Legacy channels switch to the Next streaming engine automatically.
 
-  - Updates FFmpeg to 9.1, fixing HEVC seeking with captions and improving hardware-accelerated processing.
+  - Restores the Allow B-Frames setting and turns it on for new and existing FFmpeg profiles.
+  - Fixes remote live HLS streams freezing on the first frame or showing no video.
+  - Reduces memory use when normalizing audio volume and fixes missing audio on short clips with Intel Quick Sync.
+  - Switches to software encoding when the selected hardware encoder is unavailable in FFmpeg.
+  - Fixes filler playing too early or using the wrong settings during breaks in block schedules.
 
-  - Reduces CPU and memory use when rendering channel graphics.
-
-  - Fixes audio and video falling out of sync after MPEG-TS transitions and channels stopping early on some filesystems.
-
-  - Fixes HDR tone mapping issues affecting SDR output and some VAAPI playback.
-
-
-  Streaming JWT authentication has been removed upstream. Umbrel's standard package does not configure it and already allows IPTV clients to access streaming endpoints without login. If you manually configured JWT__ISSUERSIGNINGKEY, streams remain disabled until you remove it. Protect remote streaming access with a VPN or reverse proxy.
-
-
-  Full release notes can be found at https://github.com/ErsatzTV/legacy/releases/tag/v26.16.0
+  Full release notes can be found at https://github.com/ErsatzTV/legacy/releases/tag/v26.17.0
 developer: ErsatzTV
 website: https://ersatztv.org
 dependencies: []
