@@ -3,7 +3,7 @@ id: twenty
 name: Twenty
 tagline: Keep track of every customer, deal and follow-up
 category: files
-version: "2.74.0"
+version: "2.75.0"
 port: 2020
 description: >-
   Twenty is an open-source CRM. It keeps your customers, deals, notes and tasks together, so nothing and nobody gets forgotten.
@@ -52,24 +52,25 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  ⚠️ **Back up Twenty before updating.** Twenty removes unrecognized fields from saved workflows and past runs. If you use custom workflows, check them after updating. GraphQL clients that edit workflow steps must now request the `step` field.
+  ⚠️ **Back up Twenty before updating.** Check schedules that combine a date with a weekday such as the second Monday. Workflows can now run when either condition matches.
 
-  If you're upgrading from before 2.72.0-patch.1, you may need to sign in again. If an integration stops working, create a new API key for it in Twenty's settings.
+  Custom app developers: move key-value storage and connection token access into logic functions. Check workflows started by agents or restricted apps, as their access limits now apply to every step.
 
   If you're skipping older versions:
-  - Before 2.66: repair or export disabled validation rules first. Duplicate calendar events merge without keeping custom links, shares or favorites from discarded copies.
-  - Before 2.67: review custom roles. Explicit denials on email and calendar links may revert to role defaults.
-  - Before 2.72: review shared chats and automatic workflows, which now run with their creator's permissions.
-
-  This update includes important security improvements. Invitations sent outside an invite link now need a verified email, and API clients that create calls must now set a call direction and participant roles.
+  - Before 2.66: repair or export disabled validation rules first. Merging duplicate calendar events discards custom links, shares and favorites on the removed copies.
+  - Before 2.67: check custom roles for email and calendar links. Explicit denials may revert to role defaults.
+  - Before 2.72.0-patch.1: you may need to sign in again and replace API keys for integrations that stop working. If coming from before 2.72, review shared chats and check automatic workflows, which now run with their creator's permissions.
+  - Before 2.73: check custom workflows for unrecognized fields that Twenty removes from saved steps and past runs. GraphQL clients editing steps must request `step`.
+  - Before 2.74: API clients creating calls must provide the call direction and participant roles.
 
   What's new:
-  - Workflows can assign Inbox items and send Google Chat messages.
-  - The Inbox has an Unassigned view, and edited chat messages are now marked.
-  - Server admins can stop admins from joining other workspaces.
-  - From 2.73: filter dashboards by related records, numbers, text or yes/no values, find teammates by role, and keep pending email and calendar imports across restarts.
+  - Filter dashboards by relative dates or find records with empty text fields.
+  - See calls on the timelines of people, companies and opportunities.
+  - Open saved Inbox views from the sidebar and follow links between related records in split view.
+  - Record exports now download correctly in Safari.
+  - Twenty limits repeated password sign-in attempts and checks apps downloaded from npm for tampering.
 
-  Full release notes: https://github.com/twentyhq/twenty/releases/tag/twenty/v2.74.0
+  Full release notes: https://github.com/twentyhq/twenty/releases/tag/twenty/v2.75.0
 dependencies: []
 path: ""
 defaultUsername: ""
