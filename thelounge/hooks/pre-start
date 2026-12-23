@@ -8,12 +8,31 @@ APP_DATA_DIR="$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")"
 # sentinel file to check if user was already initialised
 USER_SENTINEL="${APP_DATA_DIR}/.user_created"
 
+# sentinel file to check if chat logging was already switched on
+LOGS_SENTINEL="${APP_DATA_DIR}/.save_logs_enabled"
+
 # user name and email
 USER_NAME="umbrel"
 
 # max number of tries and sleep time between them (60 seconds)
 MAX_TRIES=12
 SLEEP_SECS=5
+
+# ──────────────────────────────────────────────────────────────
+# Earlier versions created the user without chat logging, so history
+# was lost on every restart and search was missing.
+# Switch it on once for existing installs. Never block the app from
+# starting if this fails; it is tried again on the next start.
+# ──────────────────────────────────────────────────────────────
+USER_FILE="${APP_DATA_DIR}/data/users/${USER_NAME}.json"
+if [[ -f "$USER_SENTINEL" && ! -f "$LOGS_SENTINEL" && -f "$USER_FILE" ]]; then
+  if sed -i -E 's/^(\t"log": )false(,?)$/\1true\2/' "$USER_FILE"; then
+    touch "$LOGS_SENTINEL"
+    echo "thelounge: chat history is now saved."
+  else
+    echo "thelounge: could not switch on chat history, will retry on next start."
+  fi
+fi
 
 # ──────────────────────────────────────────────────────────────
 # Skip bootstrap entirely if user already initialised
@@ -37,8 +56,8 @@ echo "thelounge: starting full stack to run migrations…"
 # ──────────────────────────────────────────────────────────────
 echo "thelounge: ensuring user exists…"
 for ((try=1; try<=MAX_TRIES; try++)); do
-  if "${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" exec -T web thelounge add "${USER_NAME}" --password "${APP_PASSWORD}" \ ; then
-	touch "$USER_SENTINEL"
+  if "${UMBREL_ROOT}/scripts/app" compose "${APP_ID}" exec -T web thelounge add "${USER_NAME}" --password "${APP_PASSWORD}" --save-logs; then
+    touch "$USER_SENTINEL" "$LOGS_SENTINEL"
     echo "thelounge: user ready."
     break
   fi
