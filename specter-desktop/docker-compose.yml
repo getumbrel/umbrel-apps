@@ -13,6 +13,26 @@ services:
     stop_grace_period: 1m
     volumes:
       - ${APP_DATA_DIR}/data:/data
+    # Specter connects to the Bitcoin node by itself on a first start but does not
+    # save that choice, so its pages fail after a restart. Save it if none is saved.
+    entrypoint:
+      - python3
+      - -c
+      - |
+        import json, os, sys
+        config = "/data/config.json"
+        try:
+            if os.path.exists(config) and os.path.exists("/data/nodes/bitcoin_core.json"):
+                with open(config) as f:
+                    data = json.load(f)
+                if data.get("active_node_alias") is None:
+                    data["active_node_alias"] = "bitcoin_core"
+                    with open(config + ".tmp", "w") as f:
+                        json.dump(data, f, indent=4)
+                    os.replace(config + ".tmp", config)
+        except Exception as error:
+            print("Could not save the active node:", error, flush=True)
+        os.execvp("python3", ["python3", "-m", "cryptoadvance.specter", "server"] + sys.argv[1:])
     command:
       - --host=0.0.0.0
       - --specter-data-folder=/data

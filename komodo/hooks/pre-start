@@ -22,6 +22,13 @@ rm -rf "${DOCKER_DIR}/exec"
 mkdir -p "$KEYS_DIR"
 chown -R 1000:1000 "$KEYS_DIR"
 
+# Komodo Core runs as 1000:1000 and needs these folders to run Actions and to
+# read Git repos. Updates don't create new data folders, so create them here.
+for dir in action-cache repo-cache syncs; do
+    mkdir -p "$APP_DATA_DIR/$dir"
+    chown 1000:1000 "$APP_DATA_DIR/$dir"
+done
+
 # Check if the file exists
 if [ ! -f "$ENV_FILE" ]; then
     echo "Error: Environment file not found at $ENV_FILE"

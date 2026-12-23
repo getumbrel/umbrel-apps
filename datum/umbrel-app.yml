@@ -2,58 +2,44 @@ manifestVersion: 1.1
 id: datum
 category: bitcoin
 name: DATUM
-version: "v0.5.1"
-tagline: Self-sovereign Bitcoin mining
+version: "v0.5.1-1"
+tagline: Bitcoin mining on blocks your own node builds
 description: >-
-  ⚙️ Please read the important setup instructions at the bottom of this page.
+  DATUM connects your mining machines to your own Bitcoin node. Normally a mining pool decides which transactions go into the blocks you work on. With DATUM, your node builds the block, your miners work on it, and a block you find goes out to the network through your own node.
 
 
-  DATUM (Decentralized Alternative Templates for Universal Mining) is a brand new bitcoin mining protocol that allows you to create your own block templates using your own Bitcoin node.
-  
-  
-  With DATUM on Umbrel, you gain full control over your Bitcoin mining setup, allowing you to use your own Bitcoin node to generate custom block templates and directly issue work to your miners.
-  DATUM enables you to either solo mine or participate in pool mining while optimizing block creation without relying on third-party servers.
-  
-  
-  Over the years, mining has drifted toward centralization, with large pools dominating the process and reducing miners to mere sellers of hash power.
-  DATUM seeks to bring back the core principle of Bitcoin: decentralization, giving miners direct control over the block construction process once again.
+  You can still share rewards. Connect to a DATUM pool such as OCEAN, and the pool only coordinates how rewards are split. Or mine solo with no pool: you keep the full reward if you find a block, and earn nothing if you don't.
 
 
-  🛠️ SET-UP INSTRUCTIONS
+  What you get:
 
 
-  ### Bitcoin Node:
-  
-  
-  DATUM connects automatically to the Bitcoin node selected during installation. Bitcoin Knots is recommended for its additional block-template policy controls, but Bitcoin Core and other compatible nodes can also be used. A full archival node is not required for mining, so pruning can be enabled in the selected node's settings.
-  
+  - Works with ordinary Stratum v1 miners, from a Bitaxe to an Antminer
 
-  ### Configuring DATUM:
+  - Every connected miner in one list, with its hashrate and its accepted and rejected shares
 
+  - The block you're working on: its height, value, size and number of transactions
 
-  ⚠️ The DATUM team is aware that Safari currently cannot be used to change configuration settings within the app. Please use a different browser to change settings.
+  - The current payout split, address by address
 
+  - Your own name in every block you find
 
-  In order for DATUM to be fully initialized, you need to add your Bitcoin address in the "Config" tab within the DATUM app.
-  This is the default address that mining rewards will be sent to. Your in-app credentials needed to change settings can be found by
-  right-clicking on the DATUM app icon from your umbrelOS homescreen and selecting "Show default credentials".
+  - Hashrate, connections and shares on your umbrelOS home screen
 
 
-  ### Connecting Your Miner:
-  
-
-  Refer to your miner's documentation for specific setup details. Here's a general guide to connect your miner with Datum:
-
-    - Stratum URL/Host/Pool: Use your umbrelOS device’s IP address (found in Settings on the umbrelOS home screen) and port 23334.
-    e.g., stratum+tcp://192.168.4.56:23334
-
-    - Username/Worker: Enter the Bitcoin address for receiving OCEAN rewards. Optionally, add a worker name after a period to identify your miner.
-    e.g., bc1qabcdefghijklmnopqrstuvwxyz or bc1qabcdefghijklmnopqrstuvwxyz.bitaxe
-
-    - Password: Leave blank or enter any value if your miner requires a password.
+  Set up DATUM
 
 
-  For more information on Datum, please visit https://github.com/OCEAN-xyz/datum_gateway
+  1. Choose Bitcoin Node (Bitcoin Core) when you install DATUM. Let it finish syncing before you mine. A pruned node works too.
+
+
+  2. Open Config in DATUM and enter the Bitcoin address that should receive your rewards. To find the login, right-click the DATUM icon on your home screen and choose Settings, then Default credentials. Use a browser other than Safari, which can't change DATUM's settings.
+
+
+  3. Point each miner at your Umbrel's IP address and port 23334, for example stratum+tcp://192.168.4.56:23334. For the username, enter your Bitcoin address, then a period and a name for the miner if you like, such as bc1qexample.bitaxe. The password can be anything.
+
+
+  ⚠️ Don't use DATUM with Bitcoin Knots versions newer than 29.3.knots20260507. They no longer work with DATUM, and your mining would earn no rewards.
 developer: OCEAN
 website: https://ocean.xyz
 dependencies:
@@ -65,11 +51,31 @@ gallery:
   - 1.webp
   - 2.webp
   - 3.webp
+  - 4.webp
+  - 5.webp
 path: ""
 defaultUsername: "admin"
 deterministicPassword: true
 releaseNotes: >-
-  Update DATUM Gateway to v0.5.1beta - Stability and reliability improvements.
+  ⚠️ If your DATUM uses Bitcoin Knots, check this before you keep mining. DATUM Gateway's developers say Bitcoin Knots versions newer than 29.3.knots20260507 no longer work with DATUM, and mining with them earns no rewards, with or without a pool. DATUM's Status page can still look normal.
+
+
+  They recommend Bitcoin Core. To switch:
+
+
+  1. Install the Bitcoin Node app and let it finish syncing.
+
+
+  2. Right-click the DATUM icon on your home screen, then choose Settings and Connections. Select Bitcoin Node and press Apply and restart.
+
+
+  3. Open DATUM and check that Status shows the latest block height.
+
+
+  This update doesn't change your node. DATUM stays connected to the one it uses now, and your Bitcoin Knots app and its data aren't touched. If DATUM already uses Bitcoin Node, there's nothing to do.
+
+
+  DATUM Gateway itself is still v0.5.1beta.
 widgets:
   - id: "stats"
     type: "four-stats"
