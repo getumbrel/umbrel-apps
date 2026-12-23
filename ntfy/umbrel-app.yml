@@ -24,7 +24,7 @@ environment:
 name: ntfy
 tagline: Let any app or script notify your phone
 category: automation
-version: "2.38.4"
+version: "2.39.0"
 port: 13119
 description: >-
   ntfy (pronounced "notify") sends notifications to your phone from almost anything: the apps on your Umbrel, a backup script, a smart home, or any device that can open a web address.
@@ -80,29 +80,18 @@ gallery:
   - 3.webp
   - 4.webp
   - 5.webp
-releaseNotes: >-
-  This security update prevents header injection in email notifications. For servers with web push enabled, subscriptions now stop receiving messages when topic read access is revoked, and only the owning browser or user can change or delete them.
+releaseNotes: |-
+  Before updating from a version older than 2.38.1, check your custom message templates. Replace `html`, `js` and `urlquery` with supported functions and use only plain `printf` formatting.
 
+  - Changing your account email address now requires your current password. An access token alone is no longer enough.
+  - Fixed a security issue that let certain message templates crash ntfy.
+  - Topics and new messages now load correctly in Firefox 163 and later.
+  - Browser notifications now show the message's custom icon when one is provided.
+  - Messages exactly 4,096 bytes long now arrive as text instead of attachments.
 
-  Reload web app tabs opened before this update before turning off browser notifications.
+  If you need to downgrade to 2.31.0 or earlier, follow the upstream instructions for adjusting the message cache database first.
 
-
-  Custom email-publishing clients must use standard CRLF line endings.
-
-
-  Custom message templates using html, js, urlquery, or advanced printf formatting must be adjusted to use supported functions and plain formatting directives when upgrading from before v2.38.1.
-
-
-  Daily usage counts reset once when upgrading from before v2.36.0. Custom server configurations are checked more strictly at startup.
-
-
-  The message cache is upgraded automatically. Downgrading to v2.31.0 or earlier requires a manual database schema adjustment; see the upstream upgrade notes before rolling back.
-
-
-  Custom scripts upgrading from before v2.31.0 and reconnecting with a message ID may receive duplicate messages from the same second. The ntfy mobile and web apps automatically remove these duplicates.
-
-
-  Full release notes can be found at https://github.com/binwiederhier/ntfy/releases/tag/v2.38.4
+  Full release notes can be found at https://github.com/binwiederhier/ntfy/releases/tag/v2.39.0
 dependencies: []
 path: ""
 defaultUsername: umbrel
