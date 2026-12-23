@@ -3,7 +3,7 @@ id: appsmith
 name: Appsmith
 tagline: Build admin panels, dashboards and internal tools by drag and drop
 category: developer
-version: "v2.8.3"
+version: "v2.8.4"
 port: 8654
 description: >-
   Appsmith is an open-source low-code builder for the tools a team runs on: admin panels, dashboards, database front ends and support desks. Drag tables, forms and charts onto a page, connect them to your data, and you have a working app without coding the interface from scratch.
@@ -38,20 +38,24 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  If you're already on 2.8.2, no setup changes are needed. Before updating from an older version:
+  Before updating from a version older than 2.8.2, check the items that apply to you:
 
-  - Earlier than 2.8.2: use a Google service account JSON key with Google's standard endpoints for Firestore. For Amazon Redshift, enter only the database name, without connection options or URL encoding.
-  - Earlier than 2.8: move queries off Appsmith's own MongoDB host. For REST and GraphQL connections with credentials, headers, parameters or signatures, use the final URL and keep requests and pagination on the same scheme, host and port. Protect old logs because they may contain password reset links.
-  - Earlier than 2.7.3: check that your apps don't save Firestore bytes back as base64 text. Remove slashes from Git page names before committing.
-  - Earlier than 2.5.1: if you edited docker.env yourself, replace shell expressions with literal values, keep the encryption password and salt unchanged, and move JVM options to the container environment.
-  - Earlier than 2.5: back up Git-connected apps before opening the editor. It may commit a format change that older versions can't read. If you're on 1.x, leave Appsmith running while it migrates your data automatically.
+  - For Firestore, use a Google service account JSON key with standard Google endpoints. For Redshift, remove options and URL encoding from the database name.
+  - Before 2.8: move queries off Appsmith's MongoDB host. For REST and GraphQL connections with credentials, headers, parameters or signatures, use the final URL and keep requests and pagination on the same scheme, host and port. Protect old logs that may contain password reset links.
+  - Before 2.7.3: make sure apps don't write Firestore bytes back as base64 text. Remove slashes from Git page names before committing.
+  - Before 2.5.1: if you customized docker.env, replace shell expressions with literal values, preserve the encryption password and salt, and move JVM options to the container environment.
+  - Before 2.5: back up Git-connected apps before opening the editor. It may commit a format older versions can't read. On 1.x, leave Appsmith running until the automatic migration finishes.
 
-  What's new in 2.8.3:
+  If a PostgreSQL connection using the Default SSL mode stops working after the update, select the SSL mode your database and security policy require.
 
-  - Appsmith now checks your permission to perform a Git action before loading the app.
-  - Darker text makes labels and values easier to read in disabled Classic widgets.
+  What's new in 2.8.4:
 
-  Privacy: when a signed-in user opens the home page, Appsmith sends their email address and role to Appsmith's servers, even with telemetry turned off.
+  - Format a whole JavaScript object, just the selected code, or automatically format on save.
+  - Choose an SVG logo for a workspace or app. Appsmith converts it to PNG.
+  - Fixed an import bug that could break links between queries and JavaScript objects.
+  - Blocked accounts can no longer use recovery links or MCP tokens. This release also includes PostgreSQL and other security fixes.
 
-  Full release notes can be found at https://github.com/appsmithorg/appsmith/releases/tag/v2.8.3
+  Privacy: opening the home page while signed in can send your email address and role to Appsmith even with telemetry off.
+
+  Full release notes can be found at https://github.com/appsmithorg/appsmith/releases/tag/v2.8.4
 path: ""
