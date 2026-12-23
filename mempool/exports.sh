@@ -8,10 +8,13 @@ case "${system_memory_mb}" in
   ""|*[!0-9]*) system_memory_mb="0" ;;
 esac
 
-# Mempool runs beside Bitcoin Core, Electrs, and optionally Lightning. On
-# Pi-class devices a 2 GB+ V8 heap can let the backend crowd out those sibling
-# services, so keep sub-10 GB systems on a tighter cap and only step up on
-# machines with clearer RAM headroom.
+# Mempool runs beside Bitcoin Core, Electrs, and optionally Lightning. On 4 GB
+# devices a 2 GB V8 heap can let the backend crowd out those sibling services,
+# so keep them on a 1 GB cap and only step up on machines with more RAM.
+#
+# 8 GB devices need the 2 GB step: under a 1 GB cap the backend sits above 80%
+# of its heap limit in normal operation, then aborts with "JavaScript heap out
+# of memory" and restarts in a loop whenever it has blocks to catch up on.
 #
 # The RBF cache is restored from one JSON file during backend startup. Whole-file
 # read + JSON.parse can use many times the file size, and the cache is
@@ -21,14 +24,16 @@ export APP_MEMPOOL_RBF_CACHE_MAX_BYTES="67108864"
 
 # These cutoffs intentionally sit below exact marketed RAM sizes: /proc/meminfo
 # reports usable memory in MiB after firmware/kernel reservations, so a nominal
-# 16 GB device can report around 15.4 GiB.
+# 16 GB device can report around 15.4 GiB. A nominal 8 GB Raspberry Pi reports
+# around 7,800-8,050 MiB, and 8 GB PCs with shared graphics memory can report
+# less, while 4 GB devices stay under 4,096 MiB.
 if [ "${system_memory_mb}" -ge 30000 ]; then
   export APP_MEMPOOL_NODE_MAX_OLD_SPACE_SIZE="4096"
   export APP_MEMPOOL_RBF_CACHE_MAX_BYTES="268435456"
 elif [ "${system_memory_mb}" -ge 15000 ]; then
   export APP_MEMPOOL_NODE_MAX_OLD_SPACE_SIZE="3072"
   export APP_MEMPOOL_RBF_CACHE_MAX_BYTES="201326592"
-elif [ "${system_memory_mb}" -ge 10000 ]; then
+elif [ "${system_memory_mb}" -ge 7000 ]; then
   export APP_MEMPOOL_NODE_MAX_OLD_SPACE_SIZE="2048"
   export APP_MEMPOOL_RBF_CACHE_MAX_BYTES="134217728"
 fi
