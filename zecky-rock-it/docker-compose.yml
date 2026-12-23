@@ -1,0 +1,211 @@
+version: "3.7"
+
+# The Zcash node release Rock it runs, in one place: the image (its tag, and
+# the digest of its exact multi-platform build) and the block where that
+# release stops itself. A node update changes only these two lines; the
+# services below refer to them.
+x-zakura:
+  image: &zakura-image docker.io/zakuracore/zakura:1.10.2@sha256:e5e128082b2eaadd486fdd76651e3ed18f2b4cafa9a4a5efa7c938eab698215f
+  stop-height: &zakura-stop-height "3728739"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: zecky-rock-it_status_1
+      APP_PORT: 8080
+      # Everything on this port stays behind the Umbrel login. The iPhone app
+      # uses its own HTTPS port (8139) instead.
+
+  # Status and connection page (the app's web UI and home-screen widget).
+  status:
+    # The digest pins the exact build (the Status image workflow reports it).
+    image: ghcr.io/zeckyapp/rockit-status:0.6.0@sha256:a99abfdcc53fb5e171ea88a1780c7fbf653084c4df062356b030a74382e5bbe4
+    # Starts as root only to give its data folder to user 1000 (Docker makes a
+    # missing folder owned by root), then drops to 1000 before serving.
+    user: "0:0"
+    restart: on-failure
+    # Ceilings, so the page can never take room from other apps. It starts as
+    # root only to hand over its folders (chown), then drops to user 1000.
+    mem_limit: 256m
+    pids_limit: 128
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ZAKURA_RPC: "http://${APP_ZECKY_ROCK_IT_ZAKURA_IP}:8232"
+      ZAINO_ADDR: "${APP_ZECKY_ROCK_IT_ZAINO_IP}:${APP_ZECKY_ROCK_IT_WALLET_PORT}"
+      # Zaino's own JSON-RPC, only on Rock it's network: the page compares
+      # Zaino's latest block with the node's ("Wallets paused").
+      # The wallet server's name and version, shown on the page (change with
+      # the Zaino image below).
+      WALLET_SERVER_NAME: "Zaino 0.12.0"
+      ZAINO_RPC: "http://${APP_ZECKY_ROCK_IT_ZAINO_IP}:${APP_ZECKY_ROCK_IT_ZAINO_RPC_PORT}"
+      WALLET_PORT: "${APP_ZECKY_ROCK_IT_WALLET_PORT}"
+      APP_VERSION: "${APP_VERSION}"
+      # The block where this Zakura release stops (x-zakura at the top). The
+      # page reads it from the node itself; this is only the fallback.
+      ZAKURA_STOP_HEIGHT: *zakura-stop-height
+      DATA_DIR: /chain
+      PAIR_DIR: /data
+      TLS_PORT: "${APP_ZECKY_ROCK_IT_PHONE_PORT}"
+      # The node's peer port (8233) is not published: it only connects out.
+      NODE_INBOUND: "false"
+      # Only Umbrel itself may use the page on 8080: the host's address on
+      # Rock it's own network. Anything else gets 403.
+      PAGE_CLIENTS: "10.137.42.1"
+      # Other wallets (Zodl, Vizor, ...): the Tailscale service below, off
+      # until the owner turns it on on the page. The page only gets its
+      # control socket, never its state (the Rock's identity in the tailnet).
+      TS_SOCKET: /tailscale/tailscaled.sock
+      TS_DIR: /tailscale
+    ports:
+      # The Rock it iPhone app, HTTPS with the Rock's own certificate. Only
+      # pairing and the status (with a paired key) answer here.
+      - "${APP_ZECKY_ROCK_IT_PHONE_PORT}:${APP_ZECKY_ROCK_IT_PHONE_PORT}"
+    volumes:
+      # Paired iPhones (key hashes only) and the HTTPS certificate.
+      - ${APP_DATA_DIR}/data/rockit:/data
+      # Read-only, only to show the free space on the drive.
+      - ${APP_DATA_DIR}/data/zakura:/chain:ro
+      # Only Tailscale's control socket (other wallets).
+      - ${APP_DATA_DIR}/data/tailscale-socket:/tailscale
+    networks:
+      # Only Rock it's own network. Umbrel (on the host) still reaches the
+      # page and the widget here; other apps cannot reach it at all. It must
+      # stay on exactly one network: Umbrel finds the widget's address with
+      # docker inspect, which glues the addresses of all networks together.
+      rockit: {}
+
+  # Runs once at every start, before the node, Zaino and Tailscale, then
+  # stops. Docker makes a missing data folder owned by root, but Zakura runs
+  # as 10001 and Zaino and Tailscale as 1000. This gives each its folder,
+  # only when the owner is wrong (so a synced chain is never walked through
+  # again). Same image as the status page, so nothing extra is downloaded; no
+  # network.
+  prepare:
+    image: ghcr.io/zeckyapp/rockit-status:0.6.0@sha256:a99abfdcc53fb5e171ea88a1780c7fbf653084c4df062356b030a74382e5bbe4
+    user: "0:0"
+    restart: "no"
+    network_mode: none
+    # Only what chown needs.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'own() { [ "$$(stat -c %u:%g "$$1")" = "$$2" ] || chown -R "$$2" "$$1"; }; own /zakura 10001:10001 && own /zaino 1000:1000 && own /tailscale 1000:1000 && own /tailscale-socket 1000:1000'
+    volumes:
+      - ${APP_DATA_DIR}/data/zakura:/zakura
+      - ${APP_DATA_DIR}/data/zaino:/zaino
+      - ${APP_DATA_DIR}/data/tailscale:/tailscale
+      - ${APP_DATA_DIR}/data/tailscale-socket:/tailscale-socket
+
+  # The Zcash node (image and stop block: x-zakura at the top).
+  # Zakura releases stop themselves at a set height, so this must be updated
+  # before each one expires (1.10.2: block 3,728,739).
+  # Runs as root at first: its entrypoint gives the data folder to its own
+  # user (10001) and then drops to that user.
+  zakura:
+    image: *zakura-image
+    # At its stop block Zakura exits on purpose. Three tries, then it stays
+    # stopped until the update, instead of reopening the whole database every
+    # minute or two. The page then says "Paused".
+    restart: "on-failure:3"
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    # Time to close the database cleanly on a stop or an update.
+    stop_grace_period: 3m
+    # A ceiling, so Rock it can never push other apps (such as a Bitcoin
+    # node) out of memory. Zakura uses about 350 MB when in sync; the rest is
+    # room for the first sync.
+    mem_limit: 2g
+    pids_limit: 1024
+    environment:
+      # RPC for Zaino and the status page. It has no password, so it is only
+      # on Rock it's own network: other Umbrel apps cannot reach it.
+      ZAKURA_RPC__LISTEN_ADDR: "0.0.0.0:8232"
+      ZAKURA_RPC__ENABLE_COOKIE_AUTH: "false"
+      # Without a password Zakura answers only the normal query and send
+      # methods; its admin methods (invalidateblock and the like) stay off.
+      # Set here on purpose, so a future Zakura default cannot turn them on.
+      ZAKURA_RPC__ALLOW_UNAUTHENTICATED_ADMIN: "false"
+      # Ask for fewer peers (at most 24), so another Zcash node in the same
+      # home, such as Go Max in Zecky Lock it, gets a share: other nodes
+      # accept one connection per home internet address.
+      ZAKURA_NETWORK__PEERSET_INITIAL_TARGET_SIZE: "16"
+    volumes:
+      - ${APP_DATA_DIR}/data/zakura:/home/zebra/.cache/zakura
+    networks:
+      rockit:
+        ipv4_address: $APP_ZECKY_ROCK_IT_ZAKURA_IP
+
+  # Light-wallet server: Zecky Lock it and other wallets connect here.
+  zaino:
+    # Zaino 0.12.0 with NU8 (umbriel-sys/zaino) and two Rock it patches, built for the Pi
+    # by the Zaino image workflow. No index of its own (zainod.toml.template).
+    image: ghcr.io/zeckyapp/zaino-rockit:0.12.0-rockit4@sha256:9710442b8284171076897a36afef43ebbf6c9be0d6476d3a3877d67866773006
+    restart: on-failure
+    # Ceilings like the node's. Zaino 0.12.0 keeps the last ~1,000 blocks in
+    # memory; two of the Pi's four cores at most, so many wallet connections
+    # cannot starve the node or other apps.
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+      zakura:
+        condition: service_started
+    volumes:
+      - ${APP_DATA_DIR}/zainod.toml:/app/config/zainod.toml:ro
+      - ${APP_DATA_DIR}/data/zaino:/app/data
+    ports:
+      # Open to the home network for Lock it and other wallets.
+      - "${APP_ZECKY_ROCK_IT_WALLET_PORT}:${APP_ZECKY_ROCK_IT_WALLET_PORT}"
+    networks:
+      rockit:
+        ipv4_address: $APP_ZECKY_ROCK_IT_ZAINO_IP
+
+  # Other wallets (Zodl, Vizor, ...): the Rock's own Tailscale node. Logged
+  # out and serving nothing until the owner turns it on on the page; then it
+  # serves only HTTPS on 9067 in front of Zaino, inside the owner's tailnet.
+  # tailscaled runs directly (Tailscale's start script stops when nobody logs
+  # in within a minute), as user 1000 so the status page may drive it, in
+  # userspace mode so it needs no root or network device.
+  tailscale:
+    image: docker.io/tailscale/tailscale:v1.104.1@sha256:87c55d6be56ad85b3d8bceca5f87f73de288c609131460dd1be1874c250cc41d
+    user: "1000:1000"
+    restart: on-failure
+    # Userspace networking needs no capabilities.
+    mem_limit: 256m
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+      status:
+        condition: service_started
+    entrypoint:
+      - tailscaled
+      - --tun=userspace-networking
+      - --state=/var/lib/tailscale/tailscaled.state
+      - --socket=/var/run/tailscale/tailscaled.sock
+    volumes:
+      - ${APP_DATA_DIR}/data/tailscale:/var/lib/tailscale
+      - ${APP_DATA_DIR}/data/tailscale-socket:/var/run/tailscale
+    networks:
+      rockit: {}
+
+# Rock it's own network: only its containers are on it, so other Umbrel apps
+# cannot reach the node's RPC or Zaino directly. Zakura still connects out to
+# other Zcash nodes through it.
+networks:
+  rockit:
+    ipam:
+      config:
+        - subnet: 10.137.42.0/24
+          gateway: 10.137.42.1
