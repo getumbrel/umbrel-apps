@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Earlier versions of this package had no storage settings, so photo and file
+# uploads always failed, and no allowed origins, so the iOS and Android apps
+# couldn't sign in. Add each setting only if the config doesn't have it yet,
+# so anything a user has set up themselves stays as it is.
+
+DATA_ROOT="${APP_DATA_ROOT:-${UMBREL_ROOT}/app-data/${APP_ID}/data}"
+CONFIG="${DATA_ROOT}/config/selfhosted.yaml"
+
+# Donetick writes its own config on first start if there is none
+[[ -f "${CONFIG}" ]] || exit 0
+
+if ! grep -qE '^storage:' "${CONFIG}"; then
+  cat >> "${CONFIG}" <<'YAML'
+
+storage:
+  storage_type: "local"
+  base_path: "/donetick-data/uploads"
+  max_file_size: 20971520 # 20 MB
+  max_user_storage: 10737418240 # 10 GB
+YAML
+fi
+
+if grep -qE '^server:[[:space:]]*$' "${CONFIG}" && ! grep -qE '^[[:space:]]+cors_allow_origins:' "${CONFIG}"; then
+  UPDATED="$(awk '
+    { print }
+    /^server:[[:space:]]*$/ {
+      print "  cors_allow_origins:"
+      print "    - \"capacitor://localhost\""
+      print "    - \"https://localhost\""
+      print "    - \"http://localhost\""
+    }
+  ' "${CONFIG}")"
+  # Write in place to keep the file owner and permissions
+  printf '%s\n' "${UPDATED}" > "${CONFIG}"
+fi
