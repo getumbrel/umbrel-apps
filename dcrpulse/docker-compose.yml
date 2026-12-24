@@ -4,19 +4,37 @@ services:
       APP_HOST: dcrpulse_dashboard_1
       APP_PORT: 8735
 
+  init:
+    image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+    user: "0:0"
+    restart: on-failure
+    # Each directory is committed in the app, so umbrelOS seeds it; Docker
+    # still creates it root-owned when an update adds one, which is what this
+    # repairs. Mounted one by one because ${APP_DATA_DIR} itself may not be.
+    command: ["sh", "-c", "chown -R 1000:1000 /host/dashboard /host/dcrlnd /host/brclientd /host/dcrdex /host/tor /host/control"]
+    volumes:
+      - ${APP_DATA_DIR}/data/dashboard:/host/dashboard
+      - ${APP_DATA_DIR}/data/dcrlnd:/host/dcrlnd
+      - ${APP_DATA_DIR}/data/brclientd:/host/brclientd
+      - ${APP_DATA_DIR}/data/dcrdex:/host/dcrdex
+      - ${APP_DATA_DIR}/data/tor:/host/tor
+      - ${APP_DATA_DIR}/data/control:/host/control
+
   dcrd:
-    image: ghcr.io/karamble/dcrpulse-dcrd:2.1.3@sha256:d5c6c04af574d949db5b32181e3d8f223707e019c7745b45424634f3af6714a3
+    image: ghcr.io/karamble/dcrpulse-dcrd:2.1.7@sha256:6e214f85157fa777f14d624ca34ccf1b91136893eefe8bb521a4c4f91e758ce9
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 5m
     volumes:
-      - ${APP_DATA_DIR}/data:/app-data
+      - ${APP_DATA_DIR}/data/dcrd:/app-data/dcrd
+      - ${APP_DATA_DIR}/data/control:/app-data/control:ro
+      - ${APP_DATA_DIR}/data/tor:/app-data/tor:ro
     environment:
       DCRD_RPC_USER: ${APP_SEED}
       DCRD_RPC_PASS: ${APP_SEED}
       DCRD_EXTRA_ARGS: --txindex
-      TOR_PROXY_IP: ${TOR_PROXY_IP}
-      TOR_PROXY_PORT: ${TOR_PROXY_PORT}
+      TOR_PROXY_IP: tor
+      TOR_PROXY_PORT: 9050
     command: >
       --rpcuser=${APP_SEED}
       --rpcpass=${APP_SEED}
@@ -24,48 +42,158 @@ services:
       --rpccert=/app-data/dcrd/rpc.cert
       --rpckey=/app-data/dcrd/rpc.key
     healthcheck:
-      test: ["CMD", "sh", "-c", "curl -k -u ${APP_SEED}:${APP_SEED} -H 'Content-Type: application/json' -d '{\"jsonrpc\":\"1.0\",\"method\":\"getinfo\",\"params\":[],\"id\":1}' https://127.0.0.1:9109 || exit 1"]
-      interval: 30s
+      test: ["CMD", "healthcheck"]
+      interval: 10s
       timeout: 10s
       retries: 5
       start_period: 120s
+    depends_on:
+      init:
+        condition: service_completed_successfully
 
   dcrwallet:
-    image: ghcr.io/karamble/dcrpulse-dcrwallet:2.1.3@sha256:94caf7a6c57d49083dd73003f94e4dec804a85ed18c5413f489e4550ffb2f395
+    image: ghcr.io/karamble/dcrpulse-dcrwallet:2.1.7@sha256:5d2e6abaf492a54858fbc8427151eebcfcc1ff6196650ddc0f79476e86e36b84
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m
     volumes:
-      - ${APP_DATA_DIR}/data:/app-data
+      - ${APP_DATA_DIR}/data/dcrwallet:/app-data/dcrwallet
+      - ${APP_DATA_DIR}/data/dcrd:/app-data/dcrd:ro
+      - ${APP_DATA_DIR}/data/control:/app-data/control:ro
     environment:
       DCRWALLET_RPC_USER: ${APP_SEED}
       DCRWALLET_RPC_PASS: ${APP_SEED}
       DCRD_RPC_USER: ${APP_SEED}
       DCRD_RPC_PASS: ${APP_SEED}
       DCRD_RPC_HOST: dcrd
-      DCRWALLET_GAP_LIMIT: 400
-      TOR_PROXY_IP: ${TOR_PROXY_IP}
-      TOR_PROXY_PORT: ${TOR_PROXY_PORT}
-    command: >
-      --gaplimit=400
+      DCRWALLET_GAP_LIMIT: 20
+      TOR_PROXY_IP: tor
+      TOR_PROXY_PORT: 9050
     depends_on:
       dcrd:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "sh", "-c", "nc -z 127.0.0.1 9110 && nc -z 127.0.0.1 9111 || exit 1"]
+      test: ["CMD", "healthcheck"]
       interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
 
-  dashboard:
-    image: ghcr.io/karamble/dcrpulse-dashboard:1.0.3@sha256:d6d991150e570b3c473873f350a122f2cfc3ffd43e50b87e15821777c28d70dc
+  dcrlnd:
+    image: ghcr.io/karamble/dcrpulse-dcrlnd:0.8.1@sha256:f314f0fd655792f0ba874658be1e7b6f6582b920fbc8cc4a64cf70da27fbd660
     user: "1000:1000"
     restart: on-failure
+    stop_grace_period: 1m
     volumes:
-      - ${APP_DATA_DIR}/data:/app-data:ro
+      - ${APP_DATA_DIR}/data/dcrlnd:/app-data/dcrlnd
+      - ${APP_DATA_DIR}/data/dcrd:/app-data/dcrd:ro
+      - ${APP_DATA_DIR}/data/control:/app-data/control:ro
+      - ${APP_DATA_DIR}/data/tor:/app-data/tor:ro
+    environment:
+      DCRWALLET_HOST: dcrwallet
+      DCRWALLET_GRPC_PORT: 9111
+      LN_TESTNET: "false"
+      TOR_PROXY_IP: tor
+      TOR_PROXY_PORT: 9050
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      dcrwallet:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  brclientd:
+    image: ghcr.io/karamble/dcrpulse-brclientd:0.3.0@sha256:9d398fabdc0caafe84d010611598cb516f3cbebb0a43f8f9e1b19a3b4d3500c8
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    ports:
+      # The Bison Relay MCP bridge. It binds only while the bridge is
+      # enabled in Settings > Bison Relay.
+      - "${APP_DCRPULSE_MCP_BRIDGE_PORT}:${APP_DCRPULSE_MCP_BRIDGE_PORT}"
+    environment:
+      MCP_BRIDGE_PORT: ${APP_DCRPULSE_MCP_BRIDGE_PORT}
+      TOR_PROXY_IP: tor
+      TOR_PROXY_PORT: 9050
+    volumes:
+      - ${APP_DATA_DIR}/data/brclientd:/app-data/brclientd
+      - ${APP_DATA_DIR}/data/dcrlnd:/app-data/dcrlnd:ro
+      - ${APP_DATA_DIR}/data/control:/app-data/control:ro
+    healthcheck:
+      test: ["CMD", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      dcrlnd:
+        condition: service_started
+
+  dcrdex:
+    image: ghcr.io/karamble/dcrpulse-dcrdex:1.0.6@sha256:52956f3039c575d4e50815440264293a12780b4800a8b0b3f7bfc967496cf997
+    hostname: dcrdex
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      DCRDEX_RPC_USER: ${APP_SEED}
+      DCRDEX_RPC_PASS: ${APP_SEED}
+      TOR_PROXY_IP: tor
+      TOR_PROXY_PORT: 9050
+    volumes:
+      - ${APP_DATA_DIR}/data/dcrdex:/dex/.dexc
+      - ${APP_DATA_DIR}/data/dcrd:/app-data/dcrd:ro
+      - ${APP_DATA_DIR}/data/control:/app-data/control:ro
+    healthcheck:
+      test: ["CMD", "healthcheck"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      dcrwallet:
+        condition: service_started
+
+  dashboard:
+    image: ghcr.io/karamble/dcrpulse-dashboard:2.0.1@sha256:72ee79a811bf2ce0403d850d05b5805d772bd377c750c88d3e05a45c831f5cf1
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 90s
+    volumes:
+      - ${APP_DATA_DIR}/data/control:/app-data/control
+      - ${APP_DATA_DIR}/data/dcrwallet:/app-data/dcrwallet
+      - ${APP_DATA_DIR}/data/dcrlnd:/app-data/dcrlnd
+      - ${APP_DATA_DIR}/data/dcrd:/app-data/dcrd:ro
+      - ${APP_DATA_DIR}/data/brclientd:/app-data/brclientd:ro
+      - ${APP_DATA_DIR}/data/dcrdex:/app-data/dcrdex:ro
+      - ${APP_DATA_DIR}/data/tor:/app-data/tor:ro
+      - ${APP_DATA_DIR}/data/dashboard:/dashboard-data
+    ports:
+      # The agents MCP server, beside the app proxy: MCP clients present a
+      # bearer token, not an Umbrel session. No listener binds until the
+      # server is switched on in Settings > MCP.
+      - "${APP_DCRPULSE_MCP_AGENTS_PORT}:${APP_DCRPULSE_MCP_AGENTS_PORT}"
     environment:
       PORT: 8735
+      DCRPULSE_LOG_LEVEL: ${DCRPULSE_LOG_LEVEL:-info}
+      MCP_ENABLE: "false"
+      # Reaches the published port above; the dashboard defaults to loopback.
+      MCP_BIND: 0.0.0.0
+      MCP_PORT: ${APP_DCRPULSE_MCP_AGENTS_PORT}
+      MCP_BRIDGE_PORT: ${APP_DCRPULSE_MCP_BRIDGE_PORT}
+      TOR_PROXY_IP: tor
+      TOR_PROXY_PORT: 9050
+      TOR_CONTROL_PORT: 9051
+      TRUSTED_PROXY: "true"
       DCRD_RPC_HOST: dcrd
       DCRD_RPC_PORT: 9109
       DCRD_RPC_USER: ${APP_SEED}
@@ -77,8 +205,74 @@ services:
       DCRWALLET_RPC_USER: ${APP_SEED}
       DCRWALLET_RPC_PASS: ${APP_SEED}
       DCRWALLET_RPC_CERT: /app-data/dcrd/rpc.cert
+      DCRLND_HOST: dcrlnd
+      DCRLND_GRPC_PORT: 10009
+      BRCLIENTD_HOST: brclientd
+      BRCLIENTD_PORT: 7676
+      BRCLIENTD_STATUS_PORT: 7677
+      BRCLIENTD_DATA_DIR: /app-data/brclientd
+      DCRDEX_RPC_HOST: dcrdex
+      DCRDEX_RPC_PORT: 5757
+      DCRDEX_RPC_USER: ${APP_SEED}
+      DCRDEX_RPC_PASS: ${APP_SEED}
+      DCRDEX_WS_PORT: 5758
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8735/"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
     depends_on:
+      init:
+        condition: service_completed_successfully
       dcrd:
         condition: service_healthy
       dcrwallet:
+        condition: service_healthy
+      # Listed so compose stops the dashboard, and with it the wallet work it
+      # runs, before these daemons.
+      dcrlnd:
+        condition: service_started
+      brclientd:
+        condition: service_started
+      dcrdex:
+        condition: service_started
+
+  tor:
+    image: ghcr.io/karamble/dcrpulse-tor:0.4.9.11@sha256:7210ebbb8ce85db9dc2d2e0e489a66dc17760994148fa6fca8ec8ce161c3ce09
+    user: "1000:1000"
+    restart: on-failure
+    environment:
+      HOME: /tmp
+    volumes:
+      - ${APP_DATA_DIR}/data/tor:/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/9050"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      dcrd:
+        condition: service_started
+      dcrlnd:
+        condition: service_started
+
+  widget:
+    image: ghcr.io/karamble/dcrpulse-widgetumbrel:2.0.1@sha256:b0eeb337a3b0aba36b8d47474879cbbd7c8855534d0d95a9b03493ec17582f61
+    user: "1000:1000"
+    restart: on-failure
+    environment:
+      LISTEN: ":3000"
+      DCRD_RPC_HOST: dcrd
+      DCRD_RPC_PORT: 9109
+      DCRD_RPC_USER: ${APP_SEED}
+      DCRD_RPC_PASS: ${APP_SEED}
+      DCRD_RPC_CERT: /app-data/dcrd/rpc.cert
+    volumes:
+      - ${APP_DATA_DIR}/data/dcrd:/app-data/dcrd:ro
+    depends_on:
+      dcrd:
         condition: service_healthy
