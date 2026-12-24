@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: ai
 name: LocalAI
-version: "v5.3.0"
+version: "v5.3.1"
 tagline: Your own AI, on your own hardware
 description: |-
   LocalAI runs open models on your own hardware. Chat with them, make pictures and video, turn text into speech, transcribe recordings and create sound, all from one web app.
@@ -22,24 +22,28 @@ description: |-
 permissions:
   - GPU
 releaseNotes: |-
-  Before updating:
-  - Replace removed gallery entries such as Llama 2 and 3.x in scripts and preload lists. Installed files stay in place, but models that use retired backends need a replacement. See the full release notes for the list.
-  - Update any tools that still use the old model configuration API.
-  - If you use shared tokens for P2P, remove them or LocalAI may not start. Pair your machines again after updating.
-  - If you use Sandbox, update LocalAI on all your servers before updating the add-on. New Sandbox installs allow access to public websites. Choose Tools → Network → Off to prevent commands from sending files there.
+  To reduce memory use with some large models, open Backends in LocalAI and update llama.cpp on each machine when the new backend is available. Updating LocalAI alone won't apply this fix.
 
-  Coming from v4? Chats now live on the server. Without separate LocalAI accounts, everyone with app access shares the same history. Only import browser chats you want to share, using the original browser and the guide below.
+  If you restrict model access, check each user's permissions for the router and the models they need. Requests for a model they can't use may fail or switch to a fallback.
 
-  What's new:
-  - Tune prompt and reply speed in the model editor. Some GPU optimizations can change replies and use about 1 GiB more memory. Choose “Use plain upstream llama.cpp” to turn them off.
-  - See live generation speed and resource use under This machine.
-  - Preview what storage limits would remove. Automatic cleanup is off by default on a single server. Pin models you want to keep before enabling it.
-  - Retry failed model imports and see timestamps on chat messages.
+  If you're upgrading from before v5.3, check these items before updating:
+  - Replace removed gallery names such as Llama 2 and 3.x in preload lists and scripts. Installed files stay in place, but models that need retired backends may no longer run. Update tools that use the old model configuration API.
+  - Remove old shared P2P tokens or LocalAI may not start. Pair your machines again after updating.
+  - Update all LocalAI servers before updating Sandbox. New Sandbox installs let commands send files to public websites. Choose Tools → Network → Off to block this.
+
+  Coming from v4? Chats now live on the server. Without separate LocalAI accounts, everyone with app access shares the same history. Use the original browser to import only chats you want to share.
+
+  What's fixed in v5.3.1:
+  - Model permissions and quotas now apply to the model that answers each request. The API counts all generated replies, even if you only receive one. For chat, request one reply at a time.
+  - Opening an SVG attachment in a new tab can no longer run scripts as LocalAI.
+  - Ollama now respects your output format and sampling settings. Replies may change.
+  - Subtitle timestamps stay accurate for recordings longer than an hour.
 
   Chat migration: https://localai.io/docs/features/chats-migration/
-  P2P migration: https://github.com/mudler/LocalAI/blob/v5.3.0/docs/content/administration/p2p-migration.md
 
-  Full release notes: https://github.com/mudler/LocalAI/releases/tag/v5.3.0
+  P2P migration: https://github.com/mudler/LocalAI/blob/v5.3.1/docs/content/administration/p2p-migration.md
+
+  Full release notes: https://github.com/mudler/LocalAI/releases/tag/v5.3.1
 backupIgnore:
   - data/models/*
   - data/backends/*
