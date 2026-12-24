@@ -5,7 +5,7 @@ storage:
 name: Stirling PDF
 tagline: Edit, merge, sign and redact PDFs on your own Umbrel
 category: files
-version: "3.6.2"
+version: "3.6.3"
 port: 27829
 description: >-
   Stirling PDF is a complete PDF toolkit that you use in your browser. It has more than 50 tools for editing, organizing, converting, signing and protecting PDFs, and your files are processed on your Umbrel instead of an online service.
@@ -43,19 +43,21 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  Upgrading from before 3.5.0? Update conversion pipelines to use .docx or .odt instead of .doc output and replace .wpd, .wps, .lwp, .abw, .hwp or .xps inputs. Review custom groupsToRemove settings: blocking old tools such as LibreOffice no longer disables those conversions.
+  Before updating, switch scripts from /api/v1/security/redact to /api/v1/security/redact-execute. For whole pages, use wipePages (first page is 1). For areas, imageBoxes (first page is 0) alone can leave readable text under black boxes. Set style.convertToImage=true to turn every page into an image and check the result before sharing. This API change doesn't affect manual redaction in the app.
 
-  Upgrading from before 3.6.0? If you sign with a named certificate, check that its alias exists. For PDF/A conversion, use Prepare for Archive (PDF/A).
+  Upgrading from before 3.5.0? Use .docx or .odt instead of .doc output and replace .wpd, .wps, .lwp, .abw, .hwp or .xps inputs in conversion pipelines. Review custom groupsToRemove settings: blocking old tools such as LibreOffice no longer disables those conversions.
 
-  What's new in 3.6.2:
+  Upgrading from before 3.6.0? Check that any certificate alias you use for signing exists. For PDF/A conversion, use Prepare for Archive (PDF/A).
 
-  - Add a table of contents page when merging PDFs.
-  - Embed missing fonts and adjust the reading order for screen readers in the accessibility editor.
-  - Repair can recover more damaged PDFs.
-  - The text editor keeps your chosen font, bold and italic styles when you save new text.
-  - Excel and CSV exports now include tables with shaded rows or highlighted cells.
+  What's new in 3.6.3:
 
-  Full release notes can be found at https://github.com/Stirling-Tools/Stirling-PDF/releases/tag/v3.6.2
+  - Automatic text redaction now reports an error if the removal fails. Search terms are limited to 4,096 characters.
+  - Large PDFs use less memory in the viewer.
+  - Text and annotation tools remember your last style choices.
+  - Excel exports can put each page or table on a separate sheet.
+  - Merging, cropping and flattening PDFs now preserve custom metadata.
+
+  Full release notes can be found at https://github.com/Stirling-Tools/Stirling-PDF/releases/tag/v3.6.3
 
 dependencies: []
 path: ""
