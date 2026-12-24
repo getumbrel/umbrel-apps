@@ -1,9 +1,9 @@
 <p>
   <a href="https://apps.umbrel.com">
     <picture>
-      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-still-dark.webp">
+      <source media="(prefers-reduced-motion: no-preference) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-dark.webp">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-still-dark.webp">
       <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-still-light.webp">
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-dark.webp">
       <img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-light.webp" width="100%" alt="A wall of app icons. Some light up to draw the Umbrel logo, then a play button, a folder, a robot, a Bitcoin sign, a house, and a Wi-Fi symbol.">
     </picture>
   </a>
