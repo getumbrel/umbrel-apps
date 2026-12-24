@@ -1,8 +1,12 @@
 <p>
-  <a href="https://apps.umbrel.com">
+  <a href="https://apps.umbrel.com/#gh-dark-mode-only">
     <picture>
-      <source media="(prefers-reduced-motion: no-preference) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-dark.webp">
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-still-dark.webp">
+      <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-still-dark.webp">
+      <img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-dark.webp" width="100%" alt="A wall of app icons. Some light up to draw the Umbrel logo, then a play button, a folder, a robot, a Bitcoin sign, a house, and a Wi-Fi symbol.">
+    </picture>
+  </a>
+  <a href="https://apps.umbrel.com/#gh-light-mode-only">
+    <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-still-light.webp">
       <img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/wall-light.webp" width="100%" alt="A wall of app icons. Some light up to draw the Umbrel logo, then a play button, a folder, a robot, a Bitcoin sign, a house, and a Wi-Fi symbol.">
     </picture>
@@ -34,24 +38,28 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="https://github.com/getumbrel/umbrel-apps/issues?q=is%3Aissue+is%3Aopen+%22App+request%22+sort%3Areactions-%2B1-desc"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/request-dark.webp"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/request-light.webp" width="100%" alt="App icons lit up in the shape of a thumbs up"></picture></a>
+      <a href="https://github.com/getumbrel/umbrel-apps/issues?q=is%3Aissue+is%3Aopen+%22App+request%22+sort%3Areactions-%2B1-desc#gh-dark-mode-only"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/request-dark.webp" width="100%" alt="App icons lit up in the shape of a thumbs up"></a>
+      <a href="https://github.com/getumbrel/umbrel-apps/issues?q=is%3Aissue+is%3Aopen+%22App+request%22+sort%3Areactions-%2B1-desc#gh-light-mode-only"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/request-light.webp" width="100%" alt="App icons lit up in the shape of a thumbs up"></a>
       <br><strong>Want an app that isn't here?</strong><br>
       <a href="https://github.com/getumbrel/umbrel-apps/issues?q=is%3Aissue+is%3Aopen+%22App+request%22+sort%3Areactions-%2B1-desc">Find its request</a> and add a 👍, or <a href="https://github.com/getumbrel/umbrel-apps/issues/new?template=app-request.yml">open a new one</a>. We start with the apps people ask for most.
     </td>
     <td width="50%" valign="top">
-      <a href="#package-an-app"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/submit-dark.webp"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/submit-light.webp" width="100%" alt="App icons lit up in the shape of a plus sign"></picture></a>
+      <a href="https://github.com/getumbrel/umbrel-apps/blob/master/.agents/skills/umbrel-package-app/SKILL.md#gh-dark-mode-only"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/submit-dark.webp" width="100%" alt="App icons lit up in the shape of a plus sign"></a>
+      <a href="https://github.com/getumbrel/umbrel-apps/blob/master/.agents/skills/umbrel-package-app/SKILL.md#gh-light-mode-only"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/submit-light.webp" width="100%" alt="App icons lit up in the shape of a plus sign"></a>
       <br><strong>Made an app people already use?</strong><br>
       <a href="#package-an-app">Package it</a> and open a pull request, or <a href="https://github.com/getumbrel/umbrel-apps/issues/new?template=app-request.yml">request it</a> and leave the packaging to us. It doesn't have to be big. Some of the best apps here serve a small community well.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="https://github.com/getumbrel/umbrel-community-app-store"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/community-store-dark.webp"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/community-store-light.webp" width="100%" alt="App icons lit up in the shape of a shop with an awning"></picture></a>
+      <a href="https://github.com/getumbrel/umbrel-community-app-store#gh-dark-mode-only"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/community-store-dark.webp" width="100%" alt="App icons lit up in the shape of a shop with an awning"></a>
+      <a href="https://github.com/getumbrel/umbrel-community-app-store#gh-light-mode-only"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/community-store-light.webp" width="100%" alt="App icons lit up in the shape of a shop with an awning"></a>
       <br><strong>Is your app just getting started?</strong><br>
       Share it today from your own <a href="https://github.com/getumbrel/umbrel-community-app-store">community app store</a>. Anyone can add your store with a link, your apps install and run just like the ones here, and you can ship updates whenever you like.
     </td>
     <td width="50%" valign="top">
-      <a href="https://github.com/getumbrel/umbrel-apps/issues/new?template=package-issue.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/report-dark.webp"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/report-light.webp" width="100%" alt="App icons lit up in the shape of a wrench"></picture></a>
+      <a href="https://github.com/getumbrel/umbrel-apps/issues/new?template=package-issue.yml#gh-dark-mode-only"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/report-dark.webp" width="100%" alt="App icons lit up in the shape of a wrench"></a>
+      <a href="https://github.com/getumbrel/umbrel-apps/issues/new?template=package-issue.yml#gh-light-mode-only"><img src="https://raw.githubusercontent.com/getumbrel/umbrel-apps-gallery/master/.github/readme/report-light.webp" width="100%" alt="App icons lit up in the shape of a wrench"></a>
       <br><strong>Is an app broken or out of date?</strong><br>
       <a href="https://github.com/getumbrel/umbrel-apps/issues/new?template=package-issue.yml">Tell us what happened.</a> If it opens normally and the problem is inside the app itself, the app's own developers are usually the best people to ask.
     </td>
