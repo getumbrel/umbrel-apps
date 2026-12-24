@@ -115,7 +115,7 @@ services:
         exec nginx -g 'daemon off;'
 
   appwrite:
-    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
+    image: appwrite/appwrite:2.8.2@sha256:0c32b15e555539fbd67b14ff46fc562610eda7d617bbe5e41658fc7a5f322c01
     <<: *logging
     restart: on-failure
     depends_on:
@@ -145,11 +145,11 @@ services:
     restart: on-failure
     environment:
       VITE_CONSOLE_PROFILE: self-hosted
-      VITE_APPWRITE_VERSION: 2.8.1
+      VITE_APPWRITE_VERSION: 2.8.2
       APPWRITE_ENDPOINT_SAME_ORIGIN: "true"
 
   appwrite-realtime:
-    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
+    image: appwrite/appwrite:2.8.2@sha256:0c32b15e555539fbd67b14ff46fc562610eda7d617bbe5e41658fc7a5f322c01
     <<: *logging
     entrypoint: realtime
     restart: on-failure
@@ -160,7 +160,7 @@ services:
 
   # Runs the PHP queues; mail and execution logging use separate Rust workers.
   appwrite-worker:
-    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
+    image: appwrite/appwrite:2.8.2@sha256:0c32b15e555539fbd67b14ff46fc562610eda7d617bbe5e41658fc7a5f322c01
     <<: *logging
     entrypoint: worker
     restart: on-failure
@@ -179,14 +179,14 @@ services:
     environment: *appwrite-env
 
   appwrite-worker-mails:
-    image: appwrite/appwrite:2.8.1-worker-mails@sha256:9f62ac4c215b3fbd416258e5cda290a0dbfbca5447acab66c1d2c457ff839853
+    image: appwrite/appwrite:2.8.2-worker-mails@sha256:504bb7d86245ed2244f4a5d932a4bdb3b0fb5f17e7e8946ee84b52c1f4b33194
     <<: *logging
     restart: on-failure
     depends_on:
       - redis
     environment:
       _APP_ENV: production
-      _APP_VERSION: 2.8.1
+      _APP_VERSION: 2.8.2
       _APP_CONSOLE_DOMAIN: ${DEVICE_DOMAIN_NAME}
       _APP_OPTIONS_FORCE_HTTPS: disabled
       _APP_REDIS_HOST: appwrite_redis_1
@@ -194,7 +194,7 @@ services:
       _APP_WORKER_MAX_COROUTINES: "6"
 
   appwrite-worker-executions:
-    image: appwrite/appwrite:2.8.1-worker-executions@sha256:467542b928ecbef0826374e5adf3f6cc2bd2f903d9c657964cc92c8212970685
+    image: appwrite/appwrite:2.8.2-worker-executions@sha256:e6f7d7c0429e92e1386a9615da2fdcfd5f4ad54ff293dceffbd52c4d967491e4
     <<: *logging
     restart: on-failure
     depends_on:
@@ -202,14 +202,14 @@ services:
       - clickhouse
     environment:
       _APP_ENV: production
-      _APP_VERSION: 2.8.1
+      _APP_VERSION: 2.8.2
       _APP_REDIS_HOST: appwrite_redis_1
       _APP_REDIS_PORT: "6379"
       _APP_CONNECTIONS_DB_USAGE: http://appwrite:${APP_APPWRITE_CLICKHOUSE_PASSWORD}@appwrite_clickhouse_1:8123/appwrite
       _APP_CONNECTIONS_DB_EXECUTIONS: http://appwrite:${APP_APPWRITE_CLICKHOUSE_PASSWORD}@appwrite_clickhouse_1:8123/appwrite
 
   appwrite-task-scheduler:
-    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
+    image: appwrite/appwrite:2.8.2@sha256:0c32b15e555539fbd67b14ff46fc562610eda7d617bbe5e41658fc7a5f322c01
     <<: *logging
     entrypoint: schedule
     restart: on-failure
@@ -219,7 +219,7 @@ services:
     environment: *appwrite-env
 
   appwrite-task-maintenance:
-    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
+    image: appwrite/appwrite:2.8.2@sha256:0c32b15e555539fbd67b14ff46fc562610eda7d617bbe5e41658fc7a5f322c01
     <<: *logging
     entrypoint: maintenance
     restart: on-failure
@@ -229,7 +229,7 @@ services:
     environment: *appwrite-env
 
   appwrite-task-interval:
-    image: appwrite/appwrite:2.8.1@sha256:714c4b9cbd0b5d5566f66b563bb85ede027b6c4b82ad5f4e3830ca70479d37de
+    image: appwrite/appwrite:2.8.2@sha256:0c32b15e555539fbd67b14ff46fc562610eda7d617bbe5e41658fc7a5f322c01
     <<: *logging
     entrypoint: interval
     restart: on-failure
