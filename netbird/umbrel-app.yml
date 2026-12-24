@@ -3,7 +3,7 @@ id: netbird
 name: NetBird
 tagline: Reach your Umbrel from anywhere on a private network
 category: networking
-version: "0.85.2"
+version: "0.86.0"
 port: 8479
 description: >-
   NetBird puts your Umbrel, phone, laptop and other devices on one private network, so you can open umbrelOS and your apps from anywhere as if you were at home. There are no ports to open on your router, and nothing is put on the public internet.
@@ -46,11 +46,13 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  If you're upgrading from before 0.84 and use custom NetBird scripts, check them before updating. Pass setup keys and hostnames to `up` or `login`, and daemon settings to `run`, `install`, or `reconfigure`. Use the Unix socket instead of TCP to connect to the daemon.
+  If you use custom scripts with NetBird versions older than 0.84, check them before updating. Pass setup keys and hostnames to `up` or `login`, and daemon settings to `run`, `install`, or `reconfigure`. Connect to the daemon through its Unix socket instead of TCP.
 
-  This maintenance update brings the NetBird client to 0.85.2. Your existing connection settings stay the same, and NetBird still leaves your Umbrel's DNS settings alone.
+  - Fixes a problem that could cut off traffic to a device when NetBird closed an unused relay connection.
+  - Connections that start on demand now get the full idle timeout after they wake up, so they don't disconnect too soon.
+  - NetBird now retries lost authentication and device status messages on QUIC connections to relays running 0.86.0 or later.
 
-  Full release notes can be found at https://github.com/netbirdio/netbird/releases/tag/v0.85.2
+  Full release notes can be found at https://github.com/netbirdio/netbird/releases/tag/v0.86.0
 dependencies: []
 path: ""
 defaultUsername: ""
