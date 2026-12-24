@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: developer
 name: Forgejo
-version: "17.0.4"
+version: "17.0.5"
 tagline: A self-hosted lightweight software forge
 description: >-
   Forgejo is a lightweight, self-hosted home for your code. It gives you the tools you know from GitHub, GitLab and Bitbucket, on hardware you own: repositories, code review, issues, project boards, wikis, releases and packages.
@@ -60,17 +60,17 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  Before updating, check any automation that adds SSH keys through the API. Forgejo now requires a username and password for this action instead of an access token.
+  After updating, sign in as a Forgejo administrator and run “Rebuild issue indexer” under Site administration → Monitoring → Cron tasks. Until you rebuild the index, signed-out visitors may still find issues from public repositories owned by private accounts.
 
-  If you're skipping earlier updates:
-  - From before 17.0.3, replace any legacy ssh-dss keys before updating. If you enabled reverse proxy authentication, check that REVERSE_PROXY_TRUSTED_PROXIES lists your proxy's IP address or CIDR. Invalid entries prevent startup.
-  - From before 17.0, back up Forgejo first and check that custom durations include units such as 30s or 5m. Links starting with / now point to the repository root. Use ./ for links relative to the current document.
+  If you're skipping releases, check these steps before updating:
+  - From versions earlier than 17.0.4, switch scripts that add SSH keys through the API to use a username and password instead of an access token.
+  - From versions earlier than 17.0.3, replace any ssh-dss keys. If you enabled reverse proxy authentication, check that `REVERSE_PROXY_TRUSTED_PROXIES` lists your proxy's IP address or CIDR. Invalid entries prevent startup.
+  - From versions earlier than 17.0, back up Forgejo and check that custom durations include units such as 30s or 5m. Links starting with `/` now point to the repository root. Use `./` for links relative to the current document.
 
   This security update also:
-  - Prevents new repositories from writing files outside their temporary folder during setup
-  - Stops wiki changes from altering pull requests and fixes a way to bypass branch protection with certain filenames
-  - Limits commit status links to HTTP and HTTPS to prevent unsafe scripts from running
+  - Requires pull requests to target an existing branch to protect repository secrets in Forgejo Actions
+  - Prevents unexpected file writes through symbolic links when creating repositories
 
-  Full release notes are available at https://codeberg.org/forgejo/forgejo/releases/tag/v17.0.4
+  Full release notes are available at https://codeberg.org/forgejo/forgejo/releases/tag/v17.0.5
 submitter: John Wilddip
 submission: https://github.com/getumbrel/umbrel-apps/pull/2221
