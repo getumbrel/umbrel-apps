@@ -1,0 +1,74 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: mashina_server_1
+      APP_PORT: 8000
+
+  # Only this one-shot service receives Umbrel's initial password. Use the
+  # built-in create-admin command only on a fresh garage. Never reset a restored account.
+  init:
+    image: ghcr.io/kosavan/mashina:1.23.0@sha256:d583f5e309a3cae16fcd926846d5b368c20efffd2337667e01d282ef207e25d6
+    user: "1000:1000"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      disable: true
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Missing Umbrel app password}
+    volumes:
+      - ${APP_DATA_DIR}/data/garage:/app/data
+    command:
+      - /app/.venv/bin/python
+      - -c
+      - |
+        import os
+        import subprocess
+        import sys
+        from backend.storage import Store
+
+        store = Store(os.environ["MASHINA_DATA"])
+        try:
+            initialized = bool(store.query("SELECT id FROM users LIMIT 1"))
+        finally:
+            store.close()
+        if not initialized:
+            password = os.environ.pop("APP_PASSWORD")
+            subprocess.run(
+                [sys.executable, "-m", "backend.cli", "create-admin"],
+                input=f"admin\n{password}\n{password}\n",
+                text=True,
+                capture_output=True,
+                check=True,
+                start_new_session=True,
+            )
+
+  server:
+    image: ghcr.io/kosavan/mashina:1.23.0@sha256:d583f5e309a3cae16fcd926846d5b368c20efffd2337667e01d282ef207e25d6
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=0700,uid=1000,gid=1000
+    environment:
+      MASHINA_SECURE_COOKIES: "1"
+    # Preserve the browser origin across Umbrel's HTTP upstream connection.
+    # Only the Umbrel gateway may supply the client address and HTTPS scheme.
+    command:
+      - /app/.venv/bin/uvicorn
+      - backend.app:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --proxy-headers
+      - --forwarded-allow-ips=${GATEWAY_IP:?Missing Umbrel gateway}
+    volumes:
+      - ${APP_DATA_DIR}/data/garage:/app/data
