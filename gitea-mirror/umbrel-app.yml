@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: GitHub backup that mirrors your repos to Gitea
 category: developer
-version: "3.98.1"
+version: "3.99.0"
 port: 4322
 description: >-
   Gitea Mirror copies your GitHub repositories to Gitea or Forgejo on your Umbrel and keeps them in sync, so you still have them if a project disappears or you lose access to your account. It can also mirror from GitLab, Gitea, Forgejo and Codeberg.
@@ -41,25 +41,25 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  **Before updating**, back up Gitea and the Gitea Mirror database. Check custom sync schedules: `0 2/6 * * *` now runs every six hours starting at 2 a.m. instead of once a day. Weekday ranges ending on Sunday now work as written.
+  **Before updating**, back up Gitea and the Gitea Mirror database. If you're skipping updates, check your sync schedule and retention limits first. Schedules like `0 2/6 * * *` can run more often than before, and syncing can remove older releases, assets or image tags that exceed your limits.
 
-  If you make a source private, make its mirror private before pushing sensitive code. Gitea Mirror can remember the old visibility for an hour.
+  **Private repositories:** If you make a source private, make the mirror private before pushing sensitive code. Gitea Mirror can remember the old visibility for an hour. For private GitHub project boards, set the Gitea owner to **Private** too.
 
-  **Skipping older updates?** Check retention and size limits before syncing to avoid losing releases, assets or image tags. For GitHub or GitLab destinations, both servers must offer HTTP or HTTPS clone URLs. Rotate your source token if you mirrored untrusted Forgejo repositories before the external asset fixes.
+  **Skipping updates?** Rotate your source token if you mirrored untrusted Forgejo repositories before the external asset fixes. For GitHub or GitLab destinations, check that both servers offer HTTP or HTTPS clone URLs.
 
-  - Before 3.86.0: If cleanup can delete mirrors, set **Wait before acting** before updating. Archived mirrors can be deleted if the source disappears.
-  - Before 3.78.0: Turn off container mirroring if you don't want the next sync to copy GitLab images. Schedules run at most hourly.
-  - Before 3.73.0: Review Repository Selection before importing. Private and archived repositories are included by default.
+  - Before 3.86.0: If cleanup can delete mirrors, set **Wait before acting** before updating. Archived mirrors are at risk if the source disappears.
+  - Before 3.78.0: Disable container mirroring to avoid copying GitLab images on the next sync. Schedules run at most hourly.
+  - Before 3.73.0: Review **Repository Selection** before importing. Private and archived repositories are included by default.
   - Before 3.66.0: Rescan before renaming or transferring repositories and check reused names.
-  - Before 3.57.0: The first account must review and re-save other users’ SSO providers. Affected users lose their sessions, OAuth tokens and API keys.
-  - Before 3.17.0: Rotate registered OAuth client secrets after updating and update the connected apps.
+  - Before 3.57.0: The first account must review and re-save other users’ SSO providers after updating. Affected users lose sessions, OAuth tokens and API keys.
+  - Before 3.17.0: Rotate OAuth client secrets after updating and update connected apps.
 
   **What's new**
 
-  - Turn on **Project boards** under **Metadata to mirror** to copy GitHub Projects to Gitea 28 or later. Mirrored issues and pull requests appear as cards in their original order.
-  - For private boards, use a classic GitHub token with `read:project` and set the Gitea owner to **Private**. Closing a board won't hide it from people who can see its owner.
-  - Force-Push Protection now checks every branch, and Reconcile with destination finds every mirror, even when Gitea returns short pages of results.
-  - The server log now names the repository when a sync finishes, fails or hits a rate limit. The menu tells you when you’re copying or downloading only filtered entries.
+  - Sort repositories by **Status** to see which one will sync next. This replaces the separate **Queue order** option.
+  - Open links in the server log in a new tab. Copied and downloaded logs stay in plain text.
+  - Mirroring from Gitea, Forgejo or Gitee no longer skips older releases when **Keep latest** spans multiple pages.
+  - Adding a repository by SSH address now works with custom ports.
 
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.98.1)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.99.0)
 path: ""
