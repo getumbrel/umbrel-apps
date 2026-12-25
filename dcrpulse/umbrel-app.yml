@@ -3,30 +3,42 @@ id: dcrpulse
 storage:
   dataRoot: data
 name: Decred Pulse
-tagline: Full Decred node with watch-only wallet and database-free block explorer
+tagline: Full Decred node and wallet with Lightning, DCRDEX, Bison Relay, and a block explorer
 category: crypto
-version: "1.0.3-patch.1"
+version: "2.0.1"
 port: 8735
 description: |-
-  Decred Pulse is a comprehensive dashboard for running a full Decred node.
+  Decred Pulse is your whole Decred node, in one place.
 
+  Run the chain, hold the coins, stake them, trade them, and talk to people, all from one dashboard on hardware you own. No custodians. No accounts. Your keys, your node.
 
-  It includes:
-    - Full dcrd blockchain node with transaction indexing
-    - dcrwallet with watch-only wallet support
-    - Block explorer with mempool and tspends monitoring
-    - Watch-Only Wallet management with xpub import support
+  The node syncs the full chain with transaction indexing. The wallet is a real wallet: multiple wallets, accounts, and a privacy mixer that shuffles your coins in with everyone else's. Buy tickets and stake through a VSP in a few clicks, or let the autobuyer handle it. Open Lightning channels and pay invoices. Trade peer to peer on DCRDEX without handing custody to anyone. Message, post, tip and call over Bison Relay. And watch blocks, mempool and the treasury in an explorer that is genuinely nice to read.
 
-
-  Perfect for Decred node and wallet monitoring, exploring the blockchain, or monitoring Decred network activity.
-
+  Everything beyond the node is optional. Start as a node and an explorer, and switch the rest on when you want it.
 
   Features:
-    - Full Decred node
-    - Wallet support
-    - Modern block explorer
-    - Mempool monitoring
-    - Watch-only wallet with xpub import
+
+  - Full dcrd node with transaction indexing
+
+  - Multi-wallet dcrwallet with accounts, xpub import and watch-only
+
+  - Shared wallets: m-of-n multisig, set up and signed over Bison Relay
+
+  - Staking with VSP support and an automatic ticket buyer
+
+  - CoinShuffle++ privacy mixer
+
+  - Lightning Network through dcrlnd
+
+  - DCRDEX for non-custodial trading and market making
+
+  - Bison Relay for encrypted messaging, posts, tips, and voice and video calls
+
+  - Block explorer with mempool and treasury monitoring
+
+  - Optional Tor routing for the whole stack
+
+  - Optional MCP interfaces for AI agents, off by default
 developer: Decred
 website: https://decred.org
 submitter: karamble
@@ -39,9 +51,159 @@ gallery:
   - 4.webp
   - 5.webp
 dependencies: []
-releaseNotes: >-
-  This update adds support for new storage management and configuration options being introduced with umbrelOS 2.0.
+backupIgnore:
+  - data/dcrd/data
+  - data/dcrd/logs
+releaseNotes: |-
+  v2.0.1 upgrades Decred Pulse from a node and block explorer to the full Decred stack, running dcrd and dcrwallet 2.1.7.
+
+  Your existing node and wallet data are preserved and adopted automatically - no resync and no re-import. The wallet you set up in v1 is a full seed wallet: with its private passphrase you can now send, stake and mix from it. Accounts you imported from an xpub stay watch-only.
+
+  New in this release: multi-wallet management, shared m-of-n wallets, staking, the privacy mixer, Lightning, DCRDEX, Bison Relay with messaging and voice and video calls, and an optional Tor proxy that routes the whole stack through Tor. These features are idle until you set each one up, so your node and wallet keep working exactly as before until then.
+
+  Resource use increases with the new services.
+
+  It also brings optional MCP interfaces for AI agents, off by default.
 path: ""
 defaultUsername: ""
 defaultPassword: ""
 submission: https://github.com/getumbrel/umbrel-apps/pull/4121
+widgets:
+  - id: sync
+    type: text-with-progress
+    refresh: "10s"
+    endpoint: "widget:3000/widgets/sync"
+    link: ""
+    example:
+      type: text-with-progress
+      title: Blockchain
+      text: "1,091,139"
+      progressLabel: Synced
+      progress: 1
+  - id: node-stats
+    type: four-stats
+    refresh: "10s"
+    endpoint: "widget:3000/widgets/node-stats"
+    link: ""
+    example:
+      type: four-stats
+      items:
+        - { title: Peers, text: "8" }
+        - { title: Mempool, text: "25", subtext: txs }
+        - { title: Hashrate, text: "24.68 TH/s" }
+        - { title: Difficulty, text: "1.81M" }
+  - id: ticket-price
+    type: text-with-progress
+    refresh: "30s"
+    endpoint: "widget:3000/widgets/ticket-price"
+    link: ""
+    example:
+      type: text-with-progress
+      title: Ticket price
+      text: "280.76 DCR"
+      subtext: "Next ~280.76 DCR"
+      progressLabel: "93 blocks to next"
+      progress: 0.35
+  - id: ticket-pool
+    type: four-stats
+    refresh: "30s"
+    endpoint: "widget:3000/widgets/ticket-pool"
+    link: ""
+    example:
+      type: four-stats
+      items:
+        - { title: Pool size, text: "41,398", subtext: tickets }
+        - { title: Pool value, text: "11.16M", subtext: DCR }
+        - { title: Participation, text: "101.1%" }
+        - { title: In mempool, text: "10", subtext: tickets }
+  - id: staking
+    type: three-stats
+    refresh: "30s"
+    endpoint: "widget:3000/widgets/staking"
+    link: ""
+    example:
+      type: three-stats
+      items:
+        - { icon: ticket, text: "280.76", subtext: DCR price }
+        - { icon: stack-2, text: "41,398", subtext: pool }
+        - { icon: chart-pie, text: "101.1%", subtext: participation }
+  - id: price-gauges
+    type: two-stats-with-guage
+    refresh: "30s"
+    endpoint: "widget:3000/widgets/price-gauges"
+    link: ""
+    example:
+      type: two-stats-with-guage
+      items:
+        - { title: Ticket price, text: "280.76 DCR", progress: 0.35 }
+        - { title: Participation, text: "101.1%", progress: 1 }
+  - id: supply
+    type: four-stats
+    refresh: "60s"
+    endpoint: "widget:3000/widgets/supply"
+    link: ""
+    example:
+      type: four-stats
+      items:
+        - { title: Supply, text: "17.49M", subtext: DCR }
+        - { title: Block reward, text: "5.36", subtext: DCR }
+        - { title: Stake reward, text: "4.77", subtext: DCR }
+        - { title: Next reduction, text: "2,493", subtext: blocks }
+  - id: subsidy-countdown
+    type: text-with-progress
+    refresh: "60s"
+    endpoint: "widget:3000/widgets/subsidy-countdown"
+    link: ""
+    example:
+      type: text-with-progress
+      title: Next subsidy reduction
+      text: "2,493 blocks"
+      progressLabel: "59.4%"
+      progress: 0.594
+  - id: network
+    type: four-stats
+    refresh: "60s"
+    endpoint: "widget:3000/widgets/network"
+    link: ""
+    example:
+      type: four-stats
+      items:
+        - { title: Supply, text: "17.49M", subtext: DCR }
+        - { title: Treasury, text: "873.05k", subtext: DCR }
+        - { title: Hashrate, text: "24.68 TH/s" }
+        - { title: Difficulty, text: "1.81M" }
+  - id: votes
+    type: list
+    refresh: "5m"
+    endpoint: "widget:3000/widgets/votes"
+    link: ""
+    example:
+      type: list
+      noItemsText: No active consensus votes
+      items: []
+  - id: status
+    type: list-emoji
+    refresh: "30s"
+    endpoint: "widget:3000/widgets/status"
+    link: ""
+    example:
+      type: list-emoji
+      items:
+        - { emoji: "🧱", text: "Height 1,091,139" }
+        - { emoji: "🎫", text: "Pool 41,398" }
+        - { emoji: "💰", text: "280.76 DCR ticket" }
+        - { emoji: "🏦", text: "873.05k DCR treasury" }
+  - id: launch
+    type: text-with-buttons
+    refresh: "30s"
+    endpoint: "widget:3000/widgets/launch"
+    link: ""
+    example:
+      type: text-with-buttons
+      title: Decred Pulse
+      text: "Block 1,091,139"
+      subtext: Synced
+      buttons:
+        - { text: Explorer, link: /explorer }
+        - { text: Staking, link: /wallet/staking }
+        - { text: DEX, link: /dex }
