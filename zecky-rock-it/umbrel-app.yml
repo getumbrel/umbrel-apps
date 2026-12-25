@@ -1,0 +1,89 @@
+manifestVersion: 1
+id: zecky-rock-it
+storage:
+  dataRoot: data
+category: finance
+name: Zecky Rock it
+version: "0.6.1"
+tagline: Zcash node with a light-wallet server for your own wallets
+description: >-
+  Zcash node for your Umbrel, with a light-wallet server in front of it.
+  Point Zecky Lock it, Zecky Flip it or another Zcash wallet at it, and your
+  wallets ask your own node about the chain instead of someone else's server.
+
+
+  Needs about 300 GB of free disk space. The first sync downloads and checks
+  the whole Zcash chain, which takes several days on a Raspberry Pi 5.
+
+
+  The app opens to a status page that shows how far the sync is, the address
+  to enter in Zecky, and a code to pair the Rock it iPhone app. The node only
+  connects out: no one can connect in to it from the internet, though the
+  Zcash nodes it connects to see your internet address, as with any node. The
+  wallet port (8137) is meant for your own home network and is not encrypted
+  there. With Tailscale on, one encrypted address works for every wallet, at
+  home and away; it is the safer choice whenever you can use it.
+
+
+  Rock it keeps the full chain, so it can serve every wallet. For a small,
+  pruned Zcash node on a Mac or Windows PC, use Go Max in Zecky Lock it.
+
+
+  Powered by Zakura (a Zcash node based on Zebra) and Zaino (a light-wallet
+  server first built by Zingo Labs).
+releaseNotes: ""
+
+developer: Zecky
+website: https://zecky.app
+dependencies: []
+repo: https://github.com/zeckyapp/rock-it
+support: https://github.com/zeckyapp/rock-it/issues
+
+port: 8138
+gallery: []
+path: ""
+
+defaultUsername: ""
+defaultPassword: ""
+
+widgets:
+  - id: "sync"
+    type: "text-with-progress"
+    refresh: "30s"
+    endpoint: "status:8080/api/widget"
+    link: ""
+    example:
+      type: "text-with-progress"
+      link: ""
+      title: "Zcash node"
+      text: "42.0%"
+      progressLabel: "Syncing · block 1,480,000 of 3,520,000"
+      progress: 0.42
+  - id: "stats"
+    type: "four-stats"
+    refresh: "30s"
+    endpoint: "status:8080/api/widget/stats"
+    link: ""
+    example:
+      type: "four-stats"
+      link: ""
+      items:
+        - title: "Shielded"
+          text: "29%"
+          subtext: "of ZEC"
+        - title: "Network"
+          text: "52"
+          subtext: "peers"
+        - title: "Wallets"
+          text: "Ready"
+          subtext: ""
+        - title: "Mode"
+          text: "Private"
+          subtext: "node"
+
+backupIgnore:
+  - data/zakura/*
+  - data/zaino/*
+
+submitter: Zecky
+submission: https://github.com/getumbrel/umbrel-apps/pull/6915
