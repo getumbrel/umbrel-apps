@@ -1,0 +1,28 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: tubehaus_web_1
+      APP_PORT: 8080
+
+  # the web app and its router (Caddy); the server is reached by its Umbrel name
+  web:
+    image: ghcr.io/biolend83/tubehaus-web:2.10.0@sha256:7c535999d7391dbab90e8516a3bf847d44c64bf3c7bfb601fcbbd49bf16ab4e4
+    restart: on-failure
+    environment:
+      TUBEHAUS_SITE: ":8080"
+      TUBEHAUS_AUTH: none
+      TUBEHAUS_SERVER: tubehaus_server_1:3010
+    depends_on:
+      - server
+
+  # the TubeHaus server: its own YouTube engine, the shared library, live streams and captions, offline saves.
+  # HT_WARP=0: on a home connection YouTube needs no detour, so no extra capabilities.
+  server:
+    image: ghcr.io/biolend83/tubehaus:2.10.0@sha256:49668bd2e873251b250235ff301bd543591e205a4e6b87da457872211d8bdea6
+    restart: on-failure
+    init: true
+    stop_grace_period: 30s
+    environment:
+      HT_WARP: "0"
+    volumes:
+      - ${APP_DATA_DIR}/data/tubehaus:/data
