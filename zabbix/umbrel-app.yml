@@ -5,7 +5,7 @@ storage:
 category: networking
 name: Zabbix
 tagline: Monitor your servers, network and websites in one place
-version: "8.0.0"
+version: "8.0.1"
 description: >-
   Zabbix is network and server monitoring software. It watches your servers, network devices, apps and websites, shows their health on one dashboard and lets you know when something needs attention.
 
@@ -43,21 +43,19 @@ path: ""
 defaultUsername: "Admin"
 defaultPassword: "zabbix"
 torOnly: false
-releaseNotes: >-
-  This major update automatically upgrades the monitoring database. Back up your Zabbix data before updating, and leave the app running until the upgrade finishes. Returning to an older version requires restoring your backup.
+releaseNotes: |-
+  If you're upgrading from Zabbix 7.x, back up your data before updating. Leave Zabbix running until the automatic database upgrade finishes. Going back to 7.x requires restoring your backup. Review API permissions afterward, as new roles no longer have API access by default.
 
+  Before updating, review custom Super admin roles. Anyone with Administration > General will also have access to APM settings, even if Data source was turned off. To keep APM settings restricted, turn off General for those roles. This also removes access to other General settings.
 
-  Zabbix 8.0 includes:
-    - New event-processing options and manual suppression of trigger events
-    - Improved proxy and proxy-group permissions and stricter API access controls
-    - New JSONPath, XPath, and string functions for monitoring expressions
-    - A dark blue theme and improved form validation
-    - Updated monitoring templates and improvements to agent reliability
+  If you monitor PostgreSQL replication with Agent 2, make sure the monitoring user has the pg_monitor or pg_read_all_stats role. Without it, replication checks now report an error instead of showing zero lag.
 
+  Other fixes in Zabbix 8.0.1:
+  - Fixed crashes when the server loses its database connection during startup.
+  - Fixed missing triggers in the Host navigator widget and clipped labels in graphs.
+  - Fixed an error that prevented Latest data from showing large uptime values.
+  - Fixed incomplete results from SNMP walks when requests time out.
 
-  Review your user roles and API permissions after upgrading. API access is disabled by default for new roles.
-
-
-  Full release notes are available at https://www.zabbix.com/rn/rn8.0.0
+  Full release notes are available at https://www.zabbix.com/rn/rn8.0.1
 submitter: DavidGarciaCat
 submission: https://github.com/getumbrel/umbrel-apps/pull/1376
