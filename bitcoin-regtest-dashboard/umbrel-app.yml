@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: Bitcoin Regtest Dashboard
-version: "1.1.0"
+version: "1.2.0"
 tagline: Development toolkit for Bitcoin regtest
 description: >-
   Bitcoin Regtest Dashboard gives you a private Bitcoin network for building and testing wallets, apps and integrations. Blocks are mined the moment you ask, and the coins have no real value, so you can try anything without waiting or risking money.
@@ -19,27 +19,30 @@ description: >-
     - Connect a wallet that supports regtest, such as Electrum, through the built-in Electrs server
     - Bump the fee of a stuck transaction or cancel it before it confirms
     - Trigger a reorg to see how your app copes, or reset the chain and start again
+    - Move the clock forward to test timelocks, or fill the mempool to test high fees
     - Look up any block, transaction or address, and watch the mempool
     - Decode, test and broadcast raw transactions
     - Run any Bitcoin Core command from the RPC console
-    - Follow live logs from Bitcoin Core and the dashboard
+    - Follow live events and logs from Bitcoin Core and the dashboard
 
 
   You can also control the network from your own test suites, scripts and AI agents through a local HTTP API. A single call can fund an address, trigger a reorg, or wait for a transaction to confirm. The API tab lists every endpoint with commands ready to copy, and an OpenAPI spec is included. The API doesn't ask for your Umbrel password, so other devices on your network can use it.
 releaseNotes: >-
-  - Added a documented local HTTP API so test suites, scripts and AI agents can drive the regtest network from other apps
+  - Upgraded Bitcoin Core from v31.1 to v32.1
 
-  - Added a Logs tab that tails Bitcoin Core and dashboard logs live, with filtering and debug category control
+  - Added time travel: move the node's clock forward to test timelocks and expiries
 
-  - Added an API tab with connection details, copyable commands and a searchable endpoint reference
+  - Added fee pressure: fill the mempool at a chosen fee rate to see how a wallet copes with congestion
 
-  - Added a faucet endpoint that funds an address and confirms it in one call
+  - Added package submission, for testing child-pays-for-parent
 
-  - Added reorg and wait endpoints for testing how wallets handle chain changes
+  - Added a live event stream of blocks, reorgs and mempool transactions, in the Logs tab and at /api/events
 
-  - Added optional API token authentication, off by default
+  - Fixed recent blocks being lost when the app is restarted
 
-  - Upgraded Bitcoin Core to v31.1
+  - Fixed the API's wait for transaction endpoint so that confirmations=0 returns as soon as the transaction is in the mempool
+
+  - PSBTs are now created as version 2 by default, following the new Bitcoin Core default
 developer: Corey Phillips
 website: https://github.com/coreyphillips/bitcoin-regtest-dashboard
 dependencies: []
