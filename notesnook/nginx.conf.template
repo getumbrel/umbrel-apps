@@ -1,0 +1,75 @@
+worker_processes auto;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+
+events { worker_connections 1024; }
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    access_log off;
+    sendfile on;
+    gzip on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/wasm application/json image/svg+xml;
+    client_body_temp_path /tmp/client;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    client_max_body_size 0;
+    map $http_upgrade $connection_upgrade { default upgrade; '' ''; }
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 1h;
+
+    server {
+        listen 8080 default_server;
+        server_name _;
+        root /usr/share/nginx/html;
+        add_header Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        location = /umbrel-servers.txt {
+            default_type text/plain;
+            charset utf-8;
+            return 200 'Notesnook server addresses\n\nSync: ${WEB_URL}/sync\nAuthentication: ${WEB_URL}/auth\nEvents (SSE): ${WEB_URL}/events\nMonograph: ${PUBLISH_URL}\n';
+        }
+        location = /config.js {
+            default_type application/javascript;
+            add_header Cache-Control 'no-store';
+            return 200 'window.__notesnook_hosts__={NN_API_HOST:"${WEB_URL}/sync",NN_AUTH_HOST:"${WEB_URL}/auth",NN_SSE_HOST:"${WEB_URL}/events",NN_MONOGRAPH_HOST:"${PUBLISH_URL}"};';
+        }
+        # File-style and /_ routes bypass the editor's offline navigation cache.
+        location = /_account/confirm { proxy_pass http://identity:8264/account/confirm; }
+        location /auth/ { proxy_pass http://identity:8264/; }
+        location /sync/ { proxy_pass http://sync:5264/; proxy_buffering off; proxy_request_buffering off; }
+        location /events/ { proxy_pass http://events:7264/; proxy_buffering off; }
+        # S3 signs the unmodified host, bucket path and query string.
+        location /attachments/ { proxy_pass http://objects:9000; proxy_request_buffering off; }
+        location /assets/ { try_files $uri =404; expires 1y; }
+        location / { try_files $uri /index.html; }
+    }
+
+    server {
+        listen 8080;
+        server_name ${PUBLISH_NAME};
+        # Opening the dashboard via IP should still launch the private editor.
+        location = / { return 302 ${WEB_URL}/; }
+        location /monographs-public/ {
+            limit_except GET { deny all; }
+            proxy_pass http://sync:5264/monographs/;
+        }
+        location / {
+            proxy_pass http://monograph:3000;
+            # Monograph also embeds its server-side API address in the browser's view counter.
+            proxy_set_header Accept-Encoding '';
+            proxy_set_header Host $http_host;
+            sub_filter_once off;
+            sub_filter_types application/json;
+            sub_filter 'http://sync:5264/monographs/' '/monographs-public/';
+        }
+    }
+}
