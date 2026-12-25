@@ -31,7 +31,7 @@ environment:
       Only needed for ollama or custom. For the Ollama app on this Umbrel, use http://ollama_ollama_1:11434/v1.
 category: developer
 name: LibreDB Studio
-version: "2.6.0"
+version: "2.7.0"
 tagline: Query and explore PostgreSQL, MySQL, MongoDB and many more databases
 description: >-
   LibreDB Studio is a database IDE that runs on your Umbrel and opens in your browser. There's nothing to install on your computer, and your databases never need to be reachable from the internet.
@@ -45,18 +45,19 @@ description: >-
 
   AI features are optional and work with Gemini, OpenAI, the Ollama app on your Umbrel, or any OpenAI-compatible endpoint. To set one up, right-click LibreDB Studio on your home screen and open Settings > Advanced > Environment variables. With a local model, your prompts, schema and data stay on your network.
 releaseNotes: |-
-  Before updating from 1.3.0, back up LibreDB Studio. You'll need the backup to downgrade because 1.3.0 can't read credentials saved in 2.x. If a connection fails after updating, check its TLS settings.
+  If your AI server redirects requests, set LLM_API_URL to its final address before updating. Studio no longer forwards your API key when a redirect changes the protocol, host or port.
 
-  If you use the AI agent with a local model, set its context window to at least 16,384 tokens. Follow-up questions now send rows from earlier results to your model. Start a new conversation to leave those results out.
+  Before updating from 1.3.0, back up LibreDB Studio. You'll need that backup to downgrade because 1.3.0 can't read credentials saved in 2.x. If a connection fails after updating, check its TLS settings.
 
-  If you call the agent or storage APIs from scripts, check the release notes below for changed and removed endpoints before updating.
+  If you're upgrading from before 2.6 and use a local model with the AI agent, set its context window to at least 16,384 tokens. Follow-up questions send earlier results to the model. Start a new conversation to leave them out.
 
-  - Review and apply migrations directly from Schema Diff. For SQLite and libSQL, take a new snapshot first so unchanged indexes don't appear as changes.
-  - Upload and download files on S3 and etcd connections. To upload to S3, set Writes to Allowed on the connection.
-  - Undo now restores your SQL after you clear or format it, open a saved query, or load an entry from your history.
-  - Studio now loads your saved work from the server before syncing changes from another browser.
+  If you use MCP, sign in again after updating before creating a token.
 
-  Full release notes can be found at https://github.com/libredb/libredb-studio/releases/tag/2.6.0
+  - In Admin > Settings, change AI, MCP and file transfer settings without restarting. Fields set through Umbrel's environment variables stay locked in Studio.
+  - Preview and restore earlier settings from History. API keys aren't included in the history.
+  - Test a model before saving it. If you use Ollama, Studio now sends its configured API key for query safety checks and explanations of plans and schemas.
+
+  Full release notes can be found at https://github.com/libredb/libredb-studio/releases/tag/2.7.0
 developer: LibreDB
 website: https://libredb.org
 dependencies: []
