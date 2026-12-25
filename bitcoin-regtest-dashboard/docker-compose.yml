@@ -14,14 +14,26 @@ services:
 
   # Bitcoin Core in regtest mode (self-contained, no dependencies)
   bitcoin:
-    image: ghcr.io/getumbrel/docker-bitcoind:v31.1@sha256:e0a94f8390f4fee796faba306719860a1ba61e8fa841416bca26fd4e1e94cb8c
+    image: ghcr.io/getumbrel/docker-bitcoind:v32.1@sha256:21181ae7f34176f6e9541f821b0b2b2e8cb09a00ae28175098b18e70f832edf7
     user: "1000:1000"
     restart: on-failure
+    stop_grace_period: 1m
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         rm -f /data/.bitcoin/regtest/.ready
-        bitcoind -regtest \
+        # Time travel (POST /api/time) can leave the chain ahead of the real clock, and
+        # bitcoind refuses to start more than 2 hours behind its own chain. The loop
+        # below records the newest block time, so start with the clock moved there.
+        TIP_TIME_FILE=/data/.bitcoin/regtest/.tip_time
+        save_tip_time() {
+          TIP_TIME=$$(bitcoin-cli -regtest -rpcclienttimeout=5 -rpccookiefile=/data/.bitcoin/regtest/.cookie getblockchaininfo 2>/dev/null | sed -n 's/^  "time": \([0-9]*\).*/\1/p')
+          [ -n "$$TIP_TIME" ] && echo "$$TIP_TIME" > $$TIP_TIME_FILE.$$1 && mv $$TIP_TIME_FILE.$$1 $$TIP_TIME_FILE
+        }
+        MOCKTIME_ARG=""
+        TIP_TIME=$$(cat $$TIP_TIME_FILE 2>/dev/null || echo 0)
+        [ "$$TIP_TIME" -gt $$(($$(date +%s) + 3600)) ] 2>/dev/null && MOCKTIME_ARG="-mocktime=$$TIP_TIME"
+        bitcoind -regtest $$MOCKTIME_ARG \
           -server=1 \
           -rpcbind=0.0.0.0 \
           -rpcallowip=0.0.0.0/0 \
@@ -30,8 +42,12 @@ services:
           -fallbackfee=0.00001 \
           -disablewallet=0 \
           -zmqpubrawblock=tcp://0.0.0.0:28332 \
-          -zmqpubrawtx=tcp://0.0.0.0:28333 &
+          -zmqpubrawtx=tcp://0.0.0.0:28333 \
+          -zmqpubsequence=tcp://0.0.0.0:28334 &
         BITCOIND_PID=$$!
+        # Docker signals this shell, not bitcoind. Pass it on, otherwise bitcoind is
+        # killed before it saves the chain and recent blocks are lost on restart.
+        trap 'save_tip_time trap; kill -TERM $$BITCOIND_PID 2>/dev/null' TERM INT
         while [ ! -f /data/.bitcoin/regtest/.cookie ]; do sleep 1; done
         chmod 755 /data/.bitcoin/regtest
         chmod 644 /data/.bitcoin/regtest/.cookie
@@ -45,9 +61,13 @@ services:
           chmod 755 /data/.bitcoin/regtest 2>/dev/null
           chmod 644 /data/.bitcoin/regtest/.cookie 2>/dev/null
           chmod 644 /data/.bitcoin/regtest/debug.log 2>/dev/null
+          save_tip_time loop
           sleep 5
         done &
-        wait $$BITCOIND_PID
+        # A signal interrupts wait, so keep waiting until bitcoind has really exited
+        wait $$BITCOIND_PID; EXIT_CODE=$$?
+        while kill -0 $$BITCOIND_PID 2>/dev/null; do wait $$BITCOIND_PID; EXIT_CODE=$$?; done
+        exit $$EXIT_CODE
     volumes:
       - ${APP_DATA_DIR}/data/bitcoin:/data/.bitcoin
     healthcheck:
@@ -79,7 +99,7 @@ services:
 
   # Bitcoin Regtest Dashboard
   dashboard:
-    image: coreylphillips/bitcoin-regtest-dashboard:v1.1.0@sha256:41835f0f891ecaf7a581f89adac2c6c305669b30618973fab5a7aac251e0d677
+    image: coreylphillips/bitcoin-regtest-dashboard:v1.2.0@sha256:a73bc182a4cec2b163268e3c4afc0c0e487e7a980d12fbb9974557e9ee40b2a4
     user: "1000:1000"
     restart: on-failure
     environment:
