@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: GitHub backup that mirrors your repos to Gitea
 category: developer
-version: "3.99.0"
+version: "3.99.2"
 port: 4322
 description: >-
   Gitea Mirror copies your GitHub repositories to Gitea or Forgejo on your Umbrel and keeps them in sync, so you still have them if a project disappears or you lose access to your account. It can also mirror from GitLab, Gitea, Forgejo and Codeberg.
@@ -41,25 +41,26 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  **Before updating**, back up Gitea and the Gitea Mirror database. If you're skipping updates, check your sync schedule and retention limits first. Schedules like `0 2/6 * * *` can run more often than before, and syncing can remove older releases, assets or image tags that exceed your limits.
+  **Before updating**, back up Gitea and the Gitea Mirror database. If you're skipping versions, review your sync schedule and retention limits. Schedules like `0 2/6 * * *` now run every six hours starting at 2 AM. The next sync may delete older releases, assets or image tags beyond your limits.
 
-  **Private repositories:** If you make a source private, make the mirror private before pushing sensitive code. Gitea Mirror can remember the old visibility for an hour. For private GitHub project boards, set the Gitea owner to **Private** too.
+  **Private repositories:** Make the mirror private before pushing sensitive code. A change to the source's visibility can take an hour to reach the mirror. To copy private GitHub project boards, set the Gitea owner to **Private**.
 
-  **Skipping updates?** Rotate your source token if you mirrored untrusted Forgejo repositories before the external asset fixes. For GitHub or GitLab destinations, check that both servers offer HTTP or HTTPS clone URLs.
+  **Upgrading from an older version?** For GitHub or GitLab destinations, check that both servers offer HTTP or HTTPS clone URLs.
 
-  - Before 3.86.0: If cleanup can delete mirrors, set **Wait before acting** before updating. Archived mirrors are at risk if the source disappears.
-  - Before 3.78.0: Disable container mirroring to avoid copying GitLab images on the next sync. Schedules run at most hourly.
-  - Before 3.73.0: Review **Repository Selection** before importing. Private and archived repositories are included by default.
-  - Before 3.66.0: Rescan before renaming or transferring repositories and check reused names.
-  - Before 3.57.0: The first account must review and re-save other users’ SSO providers after updating. Affected users lose sessions, OAuth tokens and API keys.
+  - Before 3.86.0: Check **Wait before acting** before updating. Cleanup can now delete archived mirrors if their source disappears.
+  - Before 3.78.0: Turn off container mirroring if you don't want GitLab images copied on the next sync. Scheduled syncs run at most once an hour.
+  - Before 3.73.0: Check **Repository Selection** before importing. Private and archived repositories are included by default.
+  - Before 3.66.0: Rescan before renaming or transferring repositories. Check any reused names.
+  - Before 3.57.0: After updating, use the first account to review and re-save other users' SSO providers. Affected users lose sessions, OAuth tokens and API keys.
+  - Before 3.51.2: Rotate your source token if you mirrored releases from untrusted Forgejo or Codeberg repositories.
   - Before 3.17.0: Rotate OAuth client secrets after updating and update connected apps.
 
   **What's new**
 
-  - Sort repositories by **Status** to see which one will sync next. This replaces the separate **Queue order** option.
-  - Open links in the server log in a new tab. Copied and downloaded logs stay in plain text.
-  - Mirroring from Gitea, Forgejo or Gitee no longer skips older releases when **Keep latest** spans multiple pages.
-  - Adding a repository by SSH address now works with custom ports.
+  - Follow progress in the **Activity Log** as Gitea Mirror copies issues, pull requests or multiple repositories.
+  - Long mirror jobs no longer fail just because they've run for two hours. After a restart, interrupted jobs resume, including those mirroring a whole organization.
+  - Large repositories sync faster because unchanged issues and pull requests keep their original update dates instead of being rewritten.
+  - New server log entries show account names instead of internal IDs.
 
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.99.0)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.99.2)
 path: ""
