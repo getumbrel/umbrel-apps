@@ -1,0 +1,147 @@
+version: "3.7"
+
+x-app: &app
+  image: ghcr.io/nezdemkovski/made-and-paid:1.0.5@sha256:279b9d9ea75f0d26dcf1c34ad5f9d67b6922cc8ddfc34c3f8f1b139e52fcfef0
+  restart: on-failure
+  environment: &app-environment
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: ${APP_MADE_AND_PAID_KEY}
+    # The address in links sent to customers and the one AI assistants connect to.
+    # Customers get PDFs instead of links while this address is not public.
+    APP_URL: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+    # umbreld proxies requests from the network gateway, so other apps are not trusted.
+    TRUSTED_PROXIES: ${GATEWAY_IP}
+    # Umbrel can be opened by any hostname, IP address or Tailscale name.
+    TRUSTED_HOSTS: "*"
+    # Turns MCP on when APP_URL uses HTTPS, which MCP requires.
+    MCP_ENABLED: auto
+    LANDING_ENABLED: "false"
+    ALLOW_SIGNUP: "false"
+    DATABASE_URL: postgres://mp:${APP_MADE_AND_PAID_POSTGRES_PASSWORD}@made-and-paid_postgres_1/mp?sslmode=disable
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    BROADCAST_CONNECTION: discard
+    FILESYSTEM_DISK: s3
+    AWS_ENDPOINT: http://made-and-paid_storage_1:9000
+    AWS_DEFAULT_REGION: us-east-1
+    AWS_BUCKET: made-and-paid
+    AWS_USE_PATH_STYLE_ENDPOINT: "true"
+    AWS_ACCESS_KEY_ID: made-and-paid
+    AWS_SECRET_ACCESS_KEY: ${APP_MADE_AND_PAID_STORAGE_SECRET}
+    MAIL_MAILER: smtp
+    MAIL_SMTP_URL: ""
+    MAIL_FROM_ADDRESS: ""
+    PDF_SERVICE_URL: http://made-and-paid_pdf_1:3000
+    PDF_SERVICE_TOKEN: ${APP_MADE_AND_PAID_PDF_PASSWORD}
+  depends_on:
+    bucket:
+      condition: service_completed_successfully
+    migrate:
+      condition: service_completed_successfully
+    pdf:
+      condition: service_healthy
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: made-and-paid_web_1
+      APP_PORT: 8000
+      # These paths check their own tokens and are used without an Umbrel session:
+      # shared documents with their assets, the REST API, and the MCP endpoints.
+      # /oauth/authorize and /mcp/approvals stay behind the Umbrel login.
+      PROXY_AUTH_WHITELIST: "/public/invoices/*,/public/estimates/*,/build/*,/favicon.ico,/favicon.svg,/api/*,/.well-known/oauth-authorization-server,/.well-known/oauth-protected-resource/mcp,/mcp,/mcp/register,/mcp/token,/mcp/revoke"
+
+  web:
+    <<: *app
+
+  worker:
+    <<: *app
+    command: ["queue:work"]
+    # Lets an email that is already being sent finish.
+    stop_grace_period: 5m
+
+  scheduler:
+    <<: *app
+    command: ["schedule:work"]
+
+  migrate:
+    <<: *app
+    command: ["migrate", "--force"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_USER: mp
+      POSTGRES_PASSWORD: ${APP_MADE_AND_PAID_POSTGRES_PASSWORD}
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mp"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  storage:
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      RUSTFS_ACCESS_KEY: made-and-paid
+      RUSTFS_SECRET_KEY: ${APP_MADE_AND_PAID_STORAGE_SECRET}
+      RUSTFS_REGION: us-east-1
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_VOLUMES: /data
+    volumes:
+      - ${APP_DATA_DIR}/data/objects:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  bucket:
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    user: "1000:1000"
+    restart: on-failure
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      STORAGE_SECRET: ${APP_MADE_AND_PAID_STORAGE_SECRET}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        bucket() {
+          curl -sS --aws-sigv4 aws:amz:us-east-1:s3 -u "made-and-paid:$$STORAGE_SECRET" "$$@" http://made-and-paid_storage_1:9000/made-and-paid
+        }
+        case $$(bucket -I -o /dev/null -w '%{http_code}') in
+          200) exit 0 ;;
+          404) bucket -f -X PUT ;;
+          *) echo 'Cannot access the storage bucket.' >&2; exit 1 ;;
+        esac
+
+  pdf:
+    image: gotenberg/gotenberg:9.14.0-chromium@sha256:4d87a96aa26346e9b767239bff1827e01819fb34765e1c5c8ece1ede0d00bdd6
+    restart: on-failure
+    environment:
+      GOTENBERG_API_BASIC_AUTH_USERNAME: made-and-paid
+      GOTENBERG_API_BASIC_AUTH_PASSWORD: ${APP_MADE_AND_PAID_PDF_PASSWORD}
+    command:
+      - gotenberg
+      - --api-enable-basic-auth
+      - --chromium-disable-javascript
+      - --chromium-deny-private-ips
+      - --chromium-deny-public-ips
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
