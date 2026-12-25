@@ -106,6 +106,42 @@ services:
         case "$$tip" in
           *' progress=1.000000 '*|*' progress=0.9999'*) cache=512; why="at the tip when it last ran" ;;
         esac
+        # 29.1.52: no fixed public address in bitcoin.conf. The node reads it
+        # only here, when it starts, so after the internet line got a new one
+        # it went on giving out the old one, and no peer found it there. Left
+        # out, each peer is told the address it sees this node at, and none is
+        # given out while all traffic goes over Tor. The dashboard no longer
+        # writes it; this is for the first start after the update, which comes
+        # before the dashboard's.
+        if grep -qs '^[[:blank:]]*externalip' "$$d/bitcoin.conf"; then
+          sed -i '/^[[:blank:]]*externalip/d' "$$d/bitcoin.conf" 2>/dev/null || true
+          echo "node-start: took the fixed public address out of bitcoin.conf" >&2
+        fi
+        # 29.1.52: a .onion address of its own only while all traffic goes over
+        # Tor (proxy=). Next to the public address it does harm: BCHN puts the
+        # .onion's port, always 8333, behind the address the peers see, and
+        # this node listens on 8335. And it has to lead here: BCHN has Tor pass
+        # its peers on to 127.0.0.1, which is Tor's own container, so listen
+        # for them on this one's address (the one in Tor's network) and name
+        # that. Nobody else gets in then: the port a router may still forward
+        # answers only inside this container.
+        tor=$$(sed -n 's/^[[:blank:]]*proxy=\([0-9]\{1,3\}\.[0-9]\{1,3\}\)\..*/\1/p' "$$d/bitcoin.conf" 2>/dev/null | tail -n 1)
+        if [ -z "$$tor" ]; then
+          set -- "$$@" -listenonion=0
+        else
+          set -- "$$@" -bind=127.0.0.1:8335
+          at=
+          own=
+          if [ -r /proc/net/fib_trie ]; then
+            while read -r a b _; do
+              case "$$a $$b" in
+                "|-- "*) at=$$b ;;
+                "/32 host") case "$$at" in "$$tor".*) own=$$at; break ;; esac ;;
+              esac
+            done < /proc/net/fib_trie
+          fi
+          if [ -n "$$own" ]; then set -- "$$@" "-bind=$$own:8334=onion"; fi
+        fi
         mode=$$( (head -n 1 "$$d/node-mode" 2>/dev/null || true) | tr -d '\r')
         case "$$mode" in
           pruned*)
@@ -161,7 +197,7 @@ services:
         ipv4_address: ${APP_BITCOIN_CASH_NODE_NODE_IP}
 
   web:
-    image: ghcr.io/danhaus93-ops/bchn-dashboard:50d3654258790f2e08f8fa696c7c99e62e88cfa2@sha256:dae6961b4f3e494cce0d800c05d727fe02907137e33423e0f6e2610331950153
+    image: ghcr.io/danhaus93-ops/bchn-dashboard:fc09ca090e7fa1e22111635c85d2218eca396c23@sha256:f7f030e8841ed11dfc2128a58dd975f3668acabab7e1260bc302fe20036281a3
     restart: on-failure
     user: "1000:1000"
     volumes:
@@ -170,7 +206,7 @@ services:
       - bitcoind
     environment:
       PORT: 3000
-      APP_VERSION: v29.1.51
+      APP_VERSION: v29.1.52
       # bitcoind above starts through the storage-mode script, so the
       # dashboard may offer the Full/Pruned switch.
       STORAGE_MODE_SWITCH: "on"
