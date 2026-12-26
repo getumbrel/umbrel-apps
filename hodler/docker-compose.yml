@@ -1,0 +1,49 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: hodler_app_1
+      APP_PORT: 8080
+      # Umbrel's login protects the web app. The API and the live-price hub are
+      # whitelisted so the Android app can reach them with Hodler's own login;
+      # account creation stays behind Umbrel's login.
+      PROXY_AUTH_WHITELIST: "/api/*,/hub/*"
+      PROXY_AUTH_BLACKLIST: "/api/Auth/register"
+
+  app:
+    image: ghcr.io/upliftedrockband/hodler:1.2.2@sha256:99df8bf028e2631d01cbcb8dc292dfea6f8edf2dd95b6c703cc0407831c2a681
+    restart: on-failure
+    stop_grace_period: 30s
+    environment:
+      POSTGRES_HOST: hodler_postgres_1
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: hodler
+      POSTGRES_PASSWORD: ${APP_HODLER_DB_PASSWORD}
+      POSTGRES_DB: hodler
+      JWT_SECRET_KEY: ${APP_HODLER_JWT_SECRET_KEY}
+      API_KEY_ENCRYPTION_KEY: ${APP_HODLER_API_KEY_ENCRYPTION_KEY}
+      REGISTRATION_MODE: FirstUserOnly
+      BITCOIN_ESPLORA_URL: ${BITCOIN_ESPLORA_URL:-https://mempool.space/api}
+      MARKET_FEEDS_ENABLED: ${MARKET_FEEDS_ENABLED:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_USER: hodler
+      POSTGRES_PASSWORD: ${APP_HODLER_DB_PASSWORD}
+      POSTGRES_DB: hodler
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hodler -d hodler"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
