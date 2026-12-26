@@ -1,0 +1,51 @@
+'use strict'
+const fs = require('node:fs')
+const { createRequire } = require('node:module')
+const app = createRequire('/app/package.json')
+const { PrismaClient } = app('@prisma/client')
+const bcrypt = app('bcrypt')
+
+async function start() {
+  const credential = fs.readFileSync('/keys/api', 'utf8').trim()
+  if (!/^[a-f0-9]{64}$/.test(credential)) throw new Error('Invalid Phoenix API credential')
+  process.env.PHOENIXD_PASSWORD = credential
+  const db = new PrismaClient()
+  try {
+    // Configure the existing UI's lock screen before opening a listener.
+    // Keep password changes, preferences and the node identity across restarts.
+    await db.${APP_PHOENIXD_DOLLAR}transaction(async tx => {
+      const where = { id: 'singleton' }
+      const settings = await tx.settings.findUnique({ where })
+      if (!settings) {
+        const passwordHash = await bcrypt.hash(process.env.INITIAL_PASSWORD, 12)
+        await tx.settings.create({ data: {
+          ...where, setupCompleted: true, setupProfile: 'minimal',
+          passwordHash, autoLockMinutes: 5, lockScreenBg: 'electric-storm'
+        } })
+      } else if (!settings.passwordHash || !settings.setupCompleted) {
+        throw new Error('Incomplete Dashboard settings')
+      }
+      const nodes = await tx.phoenixdConnection.findMany()
+      if (!nodes.length) {
+        // PhoenixdService uses PHOENIXD_PASSWORD when the local password is null.
+        await tx.phoenixdConnection.create({ data: {
+          name: 'Phoenix Server', url: process.env.PHOENIXD_URL,
+          isDocker: true, isActive: true
+        } })
+      } else if (nodes.length !== 1 || !nodes[0].isDocker || !nodes[0].isActive ||
+                 nodes[0].url !== process.env.PHOENIXD_URL || nodes[0].password) {
+        throw new Error('Unexpected Dashboard node configuration')
+      }
+      await tx.session.deleteMany()
+    }, { timeout: 30000 })
+  } finally {
+    await db.${APP_PHOENIXD_DOLLAR}disconnect()
+    delete process.env.INITIAL_PASSWORD
+  }
+  app('./dist/index.js')
+}
+
+start().catch(() => {
+  console.error('Cannot initialize the protected Dashboard. Check storage and database settings.')
+  process.exit(1)
+})

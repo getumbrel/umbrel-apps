@@ -1,0 +1,174 @@
+/* Host management belongs to Umbrel. Only the local wallet is managed here.
+   The gateway separately enforces these restrictions on the API. */
+a[href$="/apps"],
+a[href$="/settings#network"],
+.glass-card:has(> button > svg.lucide-shield):has(> button > svg.lucide-wallet)
+  > button:has(> svg:is(.lucide-globe,.lucide-link)),
+.glass-card:has(> div > div > div > svg.text-warning):has(> div > button.text-warning),
+.glass-card:has(> div > button > svg.lucide-terminal):has(> div > button > svg.lucide-scroll-text),
+button:has(> svg:is(.lucide-scroll-text,.lucide-terminal)),
+.glass-card:has(video) button[class*="bg-destructive/10"][class*="flex-1"]:not(:has(svg)) {
+  display: none !important;
+}
+
+/* Phoenix Green. Use the dashboard's existing theme switch and HSL tokens.
+   Keep the same markup, spacing, controls and status semantics. */
+html:root {
+  --background: 120 18.5% 94.7%;
+  --foreground: 147 31% 11.4%;
+  --muted-foreground: 148 8.2% 35.9%;
+  --card: 0 0% 100%;
+  --secondary: 140 16% 91%;
+  --border: 140 15% 88%;
+  --primary: 147.7 67.4% 26.5%;
+  --primary-foreground: 0 0% 100%;
+  --success: 146 70% 28.6%;
+  --sent: 213.4 66.2% 44.1%;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --input: var(--border);
+  --ring: var(--primary);
+  --accent: var(--success);
+  --bitcoin: var(--primary);
+  --lightning: var(--primary);
+  --accent-foreground: var(--primary-foreground);
+  --lightning-foreground: var(--primary-foreground);
+  --bitcoin-foreground: var(--primary-foreground);
+  --success-foreground: var(--primary-foreground);
+  --action: var(--primary);
+  --action-ink: var(--primary-foreground);
+  background-color: hsl(var(--background));
+}
+html:root.dark {
+  --background: 200 17.6% 6.7%;
+  --foreground: 150 22.2% 96.5%;
+  --muted-foreground: 167 8.3% 67.1%;
+  --card: 202.5 13.8% 11.4%;
+  --secondary: 195 12% 16%;
+  --border: 191 11.1% 19.4%;
+  --primary: 105 72.8% 71.2%;
+  --primary-foreground: 129 59% 8.6%;
+  --success: 109.2 67.1% 69%;
+  --sent: 214.1 100% 76.9%;
+  --action: 104.6 78.3% 74.7%;
+  --action-ink: 153 58.5% 10.4%;
+}
+
+:root :is(.premium-bg, .status-bar-fill) {
+  background: hsl(var(--background));
+}
+:root :is(.warm-sidebar, .glass-card, .glass-card-hover, .metric-card, .floating-header) {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+  box-shadow: 0 2px 6px hsl(var(--background) / 0.1);
+}
+:root .warm-sidebar::before { background: transparent; }
+:root .glass-card-hover:hover { border-color: hsl(var(--primary) / 0.4); }
+
+/* Balance and payment controls, including the compact dashboard. */
+:root .hero-card {
+  background: linear-gradient(112deg, #0b3026, #104532 58%, #226139);
+}
+:root .hero-card::before {
+  background: radial-gradient(ellipse 42% 125% at 92% 112%, #86ec6057, transparent 90%);
+}
+.hero-card span[class*="text-white/"] { color: #c3e3d2; }
+.hero-card span.text-white { color: #fcfffd; }
+.hero-card a[href$="/receive"] button,
+.premium-bg:has(main .hero-card) nav.fixed a[href$="/receive"] {
+  background: #a6f18c;
+  color: #0b2a1c;
+}
+.hero-card a[href$="/send"] button { background: #fcfffd1c; color: #fcfffd; }
+.hero-card a[href$="/send"] button:hover { background: #fcfffd30; }
+:root .btn-gradient {
+  background: hsl(var(--action));
+  color: hsl(var(--action-ink));
+  box-shadow: 0 4px 16px hsl(var(--primary) / 0.14);
+}
+:root .btn-gradient:hover { background: hsl(var(--primary)); }
+:root div.from-primary.to-orange-600:has(> .lucide-rocket),
+:root div.from-success.to-emerald-600:has(> svg.text-white) {
+  background: #167140;
+}
+.bg-primary.text-white, .bg-primary :is(.text-white, .text-white\/70),
+:root .glow-button.from-lightning, :root .icon-circle.active svg {
+  color: hsl(var(--primary-foreground));
+}
+:root .value-highlight { color: hsl(var(--foreground)); text-shadow: none; }
+
+/* Neutral amounts, green icons. Leave actual warning and failure badges alone. */
+.grid > .glass-card.group p.truncate.font-bold:is(.text-primary, .text-success, .text-yellow-500) {
+  color: hsl(var(--foreground));
+}
+.grid > .glass-card.group .bg-yellow-500\/10:has(> svg.text-yellow-500) {
+  background-color: hsl(var(--primary) / 0.1);
+}
+.grid > .glass-card.group svg.text-yellow-500 { color: hsl(var(--primary)); }
+
+/* Outgoing payments and outbound channel capacity are blue. */
+main button:has(.lucide-arrow-up-from-line.text-primary) :is(.text-primary, .tabular-nums, .font-bold),
+main .bg-primary\/10 > .lucide-arrow-up-from-line.text-primary,
+main .from-primary\/20.to-orange-600\/20 > .text-primary {
+  color: hsl(var(--sent));
+}
+main .bg-primary\/10:has(> .lucide-arrow-up-from-line),
+main button:has(.lucide-arrow-up-from-line.text-primary) .bg-primary\/10,
+:root .from-primary\/20.to-orange-600\/20 { background: hsl(var(--sent) / 0.12); }
+:root button.from-primary.to-orange-600 {
+  background: hsl(var(--sent));
+  color: hsl(var(--primary-foreground));
+}
+:root button.from-success.to-emerald-600 {
+  background: hsl(var(--success));
+  color: hsl(var(--success-foreground));
+}
+:root button.from-blue-500.to-blue-600:has(.lucide-arrow-down-up) {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.grid > .glass-card.group svg:is(.lucide-arrow-up-from-line, .lucide-trending-down) {
+  color: hsl(var(--sent));
+}
+.grid > .glass-card.group div.rounded-xl:has(> svg:is(.lucide-arrow-up-from-line, .lucide-trending-down)) {
+  background-color: hsl(var(--sent) / 0.12);
+}
+main .glass-card:has(.from-lightning.to-bitcoin.absolute) :is(.bg-lightning, .from-lightning.to-bitcoin) {
+  background: hsl(var(--sent));
+}
+
+/* Recharts supplies literal paint attributes, also used in its legends. */
+.recharts-wrapper [stroke="#22c55e" i] { stroke: hsl(var(--success)); }
+.recharts-wrapper [stroke="#f97316" i] { stroke: hsl(var(--sent)); }
+.recharts-wrapper [fill="#22c55e" i] { fill: hsl(var(--success)); }
+.recharts-wrapper [fill="#f97316" i] { fill: hsl(var(--sent)); }
+.recharts-wrapper stop[stop-color="#22c55e" i] { stop-color: hsl(var(--success)); }
+.recharts-wrapper stop[stop-color="#f97316" i] { stop-color: hsl(var(--sent)); }
+.recharts-wrapper .recharts-cartesian-axis-tick-value { fill: hsl(var(--muted-foreground)); }
+.recharts-wrapper :is(.recharts-cartesian-grid line, .recharts-cartesian-axis-line) {
+  stroke: hsl(var(--border));
+}
+.recharts-wrapper [style*="color: rgb(34, 197, 94)"] { color: hsl(var(--success)) !important; }
+.recharts-wrapper [style*="color: rgb(249, 115, 22)"] { color: hsl(var(--sent)) !important; }
+.glass-card:has(.recharts-wrapper) [style*="background-color: rgb(34, 197, 94)"] { background-color: hsl(var(--success)) !important; }
+.glass-card:has(.recharts-wrapper) [style*="background-color: rgb(249, 115, 22)"] { background-color: hsl(var(--sent)) !important; }
+.dark .recharts-pie-labels text[fill="white"] { fill: hsl(var(--primary-foreground)); text-shadow: none !important; }
+
+/* Preserve the five activity intensity levels, including the key. */
+.react-activity-calendar {
+  --empty-day: hsl(var(--border));
+  --busy-day: hsl(var(--primary));
+}
+.react-activity-calendar [fill="#3d3d3d" i] { fill: var(--empty-day); }
+.react-activity-calendar [fill="#5a3a20" i] { fill: color-mix(in srgb, var(--busy-day) 25%, var(--empty-day)); }
+.react-activity-calendar [fill="#7a4a28" i] { fill: color-mix(in srgb, var(--busy-day) 50%, var(--empty-day)); }
+.react-activity-calendar [fill="#a55a28" i] { fill: color-mix(in srgb, var(--busy-day) 75%, var(--empty-day)); }
+.react-activity-calendar [fill="#f97316" i] { fill: var(--busy-day); }
+
+/* The lock screen always has a dark video backdrop. */
+:root form:has(#search_query) button[type="submit"].bg-orange-500 { background-color: #a6f18c; color: #0b2a1c; }
+:root #search_query:focus { --tw-ring-color: #9beb8059; border-color: #9beb8099; }
+:root div:has(> video) .lucide-zap.text-orange-400 { color: #9beb80; }

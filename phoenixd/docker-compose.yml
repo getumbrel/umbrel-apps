@@ -1,0 +1,146 @@
+x-restricted: &restricted
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=64m,mode=1777
+  logging:
+    driver: json-file
+    options: {max-size: "5m", max-file: "2"}
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: phoenixd_web_1
+      APP_PORT: 8080
+
+  web:
+    <<: *restricted
+    restart: on-failure
+    image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    networks: [entrance, dashboard]
+    entrypoint: [nginx, -c, /etc/phoenix.conf, -g, "daemon off;"]
+    volumes:
+      - ${APP_DATA_DIR}/nginx.conf:/etc/phoenix.conf:ro
+      - ${APP_DATA_DIR}/umbrel.css:/etc/umbrel.css:ro
+      - ${APP_DATA_DIR}/phoenix-wing.svg:/etc/phoenix-wing.svg:ro
+    depends_on:
+      frontend: {condition: service_healthy}
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    <<: *restricted
+    restart: on-failure
+    image: ghcr.io/miguelmedeiros/phoenixd-dashboard/frontend:sha-0b2e84d@sha256:6e3910e97261594dbf6c401187eb9474387541480763b71971ba40279525dd67
+    networks: [dashboard]
+    user: "1001:1001"
+    command: ["sh", "-ec", "node prepare-icons.cjs && exec node server.js"]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m,mode=1777
+      - /app/public/icons:rw,nosuid,nodev,noexec,size=2m,uid=1001,gid=1001,mode=0700
+    volumes:
+      - ${APP_DATA_DIR}/phoenix-wing.svg:/app/phoenix-wing.svg:ro
+      - ${APP_DATA_DIR}/prepare-icons.cjs:/app/prepare-icons.cjs:ro
+    environment:
+      HOSTNAME: 0.0.0.0
+      NEXT_TELEMETRY_DISABLED: "1"
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/manifest.json').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  backend:
+    <<: *restricted
+    restart: on-failure
+    image: ghcr.io/miguelmedeiros/phoenixd-dashboard/backend:sha-0b2e84d@sha256:5d4f09067cb496ff4bdcc713841cd17c69d2644e9ebc9f667045a5d2a7882fc4
+    networks: [dashboard, database, rpc]
+    stop_grace_period: 45s
+    environment:
+      NODE_ENV: production
+      HOME: /tmp
+      PORT: "4000"
+      DESKTOP_MODE: "true"
+      INITIAL_PASSWORD: ${APP_PASSWORD:?Missing Umbrel dashboard password}
+      DATABASE_URL: postgresql://dashboard:${APP_PHOENIXD_DB:?Missing dashboard database password}@db:5432/dashboard?schema=public
+      PHOENIXD_URL: http://phoenixd:9740
+      PHOENIXD_SEED_PATH: /keys/seed.dat
+      CHECKPOINT_DISABLE: "1"
+    depends_on:
+      db: {condition: service_healthy}
+      phoenixd: {condition: service_started}
+    volumes:
+      - ${APP_DATA_DIR}/data/keys:/keys:ro
+      - ${APP_DATA_DIR}/backend.cjs:/run/backend.cjs:ro
+    # Bypass the upstream entrypoint's --accept-data-loss flag.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for attempt in $$(seq 1 60); do
+          if test -s /keys/api && test -s /keys/seed.dat; then break; fi
+          sleep 1
+        done
+        test -s /keys/seed.dat
+        node node_modules/prisma/build/index.js db push --skip-generate
+        exec node /run/backend.cjs
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/auth/status').then(r=>r.json()).then(s=>process.exit(s.hasPassword&&s.setupCompleted?0:1))"]
+      interval: 15s
+      timeout: 8s
+      retries: 12
+      start_period: 45s
+
+  phoenixd:
+    <<: *restricted
+    restart: on-failure
+    image: acinq/phoenixd:0.9.3@sha256:f5cbe046104b430052438668b2383416fe1df3c1d808fea1eb76dc139144a32b
+    networks: [rpc, lightning]
+    stop_grace_period: 2m
+    entrypoint: ["/bin/sh", "/run/wallet.sh"]
+    environment:
+      AUTO_LIQUIDITY: "2m"
+      MAX_MINING_FEE: "20000"
+      MAX_FEE_CREDIT: "50k"
+    volumes:
+      - ${APP_DATA_DIR}/data/wallet:/phoenix/.phoenix
+      - ${APP_DATA_DIR}/data/keys:/keys
+      - ${APP_DATA_DIR}/wallet.sh:/run/wallet.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, "/phoenix/phoenix-cli --http-password-file /keys/api getinfo >/dev/null 2>&1"]
+      interval: 60s
+      timeout: 15s
+      retries: 5
+      start_period: 90s
+
+  db:
+    image: postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    networks: [database]
+    restart: on-failure
+    stop_grace_period: 1m
+    security_opt: [no-new-privileges:true]
+    environment:
+      POSTGRES_PASSWORD: ${APP_PHOENIXD_DB_ADMIN:?Missing database administrator password}
+      DASHBOARD_DB_PASSWORD: ${APP_PHOENIXD_DB:?Missing dashboard database password}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+      - ${APP_DATA_DIR}/init.sql:/docker-entrypoint-initdb.d/10-dashboard.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'PGPASSWORD="$$DASHBOARD_DB_PASSWORD" psql -h 127.0.0.1 -U dashboard -d dashboard -c "SELECT 1" >/dev/null']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+networks:
+  entrance: {}
+  dashboard: {internal: true}
+  database: {internal: true}
+  rpc: {internal: true}
+  lightning: {}

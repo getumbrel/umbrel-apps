@@ -1,0 +1,145 @@
+worker_processes 2;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 512; }
+
+http {
+    access_log off;
+    server_tokens off;
+    client_body_temp_path /tmp/client;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    # No generic session cookie shared with other apps on this hostname.
+    map ${APP_PHOENIXD_DOLLAR}upstream_http_set_cookie ${APP_PHOENIXD_DOLLAR}dashboard_cookie {
+        default "";
+        "~^session=([a-zA-Z0-9_-]+);" "phoenixd_wallet_session=$1; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400";
+        "~^session=;" "phoenixd_wallet_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0";
+    }
+    map ${APP_PHOENIXD_DOLLAR}request_method:${APP_PHOENIXD_DOLLAR}http_origin ${APP_PHOENIXD_DOLLAR}origin {
+        ~^(GET|HEAD):$ "https://${APP_PHOENIXD_DOLLAR}http_host";
+        default ${APP_PHOENIXD_DOLLAR}http_origin;
+    }
+    map ${APP_PHOENIXD_DOLLAR}http_upgrade ${APP_PHOENIXD_DOLLAR}connection_upgrade { default close; websocket upgrade; }
+    limit_req_zone ${APP_PHOENIXD_DOLLAR}server_name zone=unlock:1m rate=10r/m;
+
+    server {
+        listen 8080;
+        client_max_body_size 1m;
+        set ${APP_PHOENIXD_DOLLAR}api backend:4000;
+        set ${APP_PHOENIXD_DOLLAR}ui frontend:3000;
+        proxy_http_version 1.1;
+        proxy_read_timeout 180s;
+        proxy_set_header Host ${APP_PHOENIXD_DOLLAR}http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host ${APP_PHOENIXD_DOLLAR}http_host;
+        proxy_set_header Cookie "session=${APP_PHOENIXD_DOLLAR}cookie_phoenixd_wallet_session";
+        proxy_set_header Authorization "";
+        proxy_set_header Origin "";
+        proxy_set_header Upgrade ${APP_PHOENIXD_DOLLAR}http_upgrade;
+        proxy_set_header Connection ${APP_PHOENIXD_DOLLAR}connection_upgrade;
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Credentials;
+        add_header Set-Cookie ${APP_PHOENIXD_DOLLAR}dashboard_cookie always;
+        add_header Cache-Control "private, no-store" always;
+        add_header Referrer-Policy no-referrer always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; connect-src 'self' wss://${APP_PHOENIXD_DOLLAR}http_host https://mempool.space https://api.coingecko.com" always;
+        if (${APP_PHOENIXD_DOLLAR}origin != "https://${APP_PHOENIXD_DOLLAR}http_host") { return 403; }
+
+        # This upstream websocket does not check the session on its own.
+        location = /check-session {
+            internal;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header Cookie "session=${APP_PHOENIXD_DOLLAR}cookie_phoenixd_wallet_session";
+            proxy_set_header Origin "";
+            proxy_pass http://${APP_PHOENIXD_DOLLAR}api/api/auth/settings;
+        }
+        location = /ws {
+            if (${APP_PHOENIXD_DOLLAR}http_origin = "") { return 403; }
+            auth_request /check-session;
+            proxy_read_timeout 1h;
+            proxy_pass http://${APP_PHOENIXD_DOLLAR}api;
+        }
+        location /ws/ { return 403; }
+
+        location = /health { proxy_pass http://${APP_PHOENIXD_DOLLAR}api; }
+        location ~ ^/api/auth/(login|change-password|seed)$ {
+            limit_req zone=unlock burst=8 nodelay;
+            limit_req_status 429;
+            proxy_pass http://${APP_PHOENIXD_DOLLAR}api;
+        }
+        location ~ ^/api/(auth/(status|settings|logout)|setup/status)$ {
+            proxy_pass http://${APP_PHOENIXD_DOLLAR}api;
+        }
+        location ~ ^/api/(node|payments|contacts|categories|lnurl|recurring-payments)(/|$) {
+            proxy_pass http://${APP_PHOENIXD_DOLLAR}api;
+        }
+        location ~ ^/api/phoenixd/(createinvoice|createoffer|getlnaddress|getswapinaddress|payinvoice|payoffer|paylnaddress|sendtoaddress|bumpfee|decodeinvoice|decodeoffer|export|connection-status|reconnect)$ {
+            proxy_pass http://${APP_PHOENIXD_DOLLAR}api;
+        }
+        location ~ ^/api/(phoenixd-connections(/active)?|phoenixd/config)$ {
+            limit_except GET { deny all; }
+            proxy_pass http://${APP_PHOENIXD_DOLLAR}api;
+        }
+        # The host, network and local wallet are managed by Umbrel.
+        location = /api/apps { default_type application/json; return 200 '[]'; }
+        location ~ ^/api/(tor|cloudflared|tailscale)/status$ {
+            default_type application/json;
+            return 200 '{"enabled":false,"running":false,"healthy":false,"containerExists":false,"ingress":[]}';
+        }
+        location /api/ {
+            default_type application/json;
+            return 403 '{"error":"Unavailable in the single-wallet Umbrel package."}';
+        }
+
+        # Keep browser and home screen icons local, including older links.
+        location ~ ^/(?:phoenix-green/)?(?:favicon|icon|apple-touch-icon)\.svg$ {
+            default_type image/svg+xml;
+            alias /etc/phoenix-wing.svg;
+        }
+        rewrite ^/(?:phoenix-green/)?(apple-touch-icon\.png|favicon-32x32\.png|favicon\.ico)$ /icons/$1 last;
+        rewrite ^/phoenix-green/(icons/icon-[0-9]+x[0-9]+\.png)$ /$1 last;
+        location = /umbrel.css { default_type text/css; alias /etc/umbrel.css; }
+        # Do not let the upstream offline cache store wallet responses.
+        location = /sw.js {
+            default_type application/javascript;
+            return 200 'self.addEventListener("install", () => self.skipWaiting());';
+        }
+        location / {
+            limit_except GET { deny all; }
+            proxy_set_header Host ${APP_PHOENIXD_DOLLAR}http_host;
+            proxy_set_header X-Forwarded-Host ${APP_PHOENIXD_DOLLAR}http_host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Cookie "NEXT_LOCALE=${APP_PHOENIXD_DOLLAR}cookie_NEXT_LOCALE";
+            proxy_set_header Authorization "";
+            proxy_set_header Accept-Encoding "";
+            proxy_set_header Connection "";
+            proxy_pass http://${APP_PHOENIXD_DOLLAR}ui;
+
+            # The pinned production JS embeds localhost:4000. Keep REST and
+            # payment notifications on the current HTTPS origin and port.
+            sub_filter_types application/javascript text/javascript text/x-component application/json application/manifest+json;
+            sub_filter_once off;
+            # New paths invalidate cached icons in HTML, Next.js navigation and the manifest.
+            sub_filter '/favicon.svg' '/phoenix-green/favicon.svg';
+            sub_filter '/apple-touch-icon.png' '/phoenix-green/apple-touch-icon.png';
+            sub_filter '/icons/icon-' '/phoenix-green/icons/icon-';
+            sub_filter '"http://localhost:4000"' 'window.location.origin';
+            sub_filter '"ws://localhost:4000"' '("wss://"+window.location.host)';
+            # The pinned lock screen uses a numeric keypad and a CSS-only
+            # mask. Support Umbrel's alphanumeric password on mobile and
+            # native password masking in browsers without text-security.
+            sub_filter 'ref:q,type:"text",value:v,onChange:e=>j(e.target.value),placeholder:i("password")' 'ref:q,type:k?"text":"password",value:v,onChange:e=>j(e.target.value),placeholder:i("password")';
+            sub_filter '"aria-autocomplete":"none",inputMode:"numeric"' '"aria-autocomplete":"none",inputMode:"text"';
+            sub_filter '</head>' '<link rel="stylesheet" href="/umbrel.css"></head>';
+        }
+    }
+}
