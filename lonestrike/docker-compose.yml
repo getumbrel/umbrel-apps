@@ -16,7 +16,7 @@ services:
       PROXY_AUTH_WHITELIST: "/metrics,/api/device,/manifest.webmanifest,/apple-touch-icon.png,/icon-192.png,/icon-512.png,/favicon-32.png"
 
   init-permissions:
-    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     user: "0:0"
     restart: on-failure
     environment:
@@ -118,7 +118,7 @@ services:
 
   # ckpool built from upstream commit c6650dd (v1.2.0-216) by
   # github.com/danhaus93-ops/lonestrike-ckpool, for any x86-64 or ARM64 CPU,
-  # with LoneStrike's patches for Stratum V2, rentals and stats (r10): SV2 shares reach the share log
+  # with LoneStrike's patches for Stratum V2, rentals and stats (r11): SV2 shares reach the share log
   # like V1 shares; an SV2 share is held to the easier of its job's target and
   # the channel's current one (and the one before it for jobs sent before the
   # last change), as ckpool already does for V1 shares; and each accepted SV2
@@ -126,9 +126,11 @@ services:
   # response time. A Stratum V1 hashrate rental, known by its worker's name
   # (braiins, nicehash, rental) or by NiceHash's software, starts at the
   # high-difficulty port's 500,000 on any port; other miners are unaffected.
-  # The status files give hashrates with five digits instead of three.
+  # The status files give hashrates with five digits instead of three. A Stratum
+  # V2 worker name that is not valid UTF-8 is refused; it used to crash the pool
+  # (ckpool 1.9.1's fix).
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r10@sha256:faf5c01d83bbf8748c7c29ceffa8958c0aa728413601f720f4acd0de68857a88
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r11@sha256:8ceee6dfe139d009da01edb6f67f6a79754340539c16d51c950214e128da9327
     user: "1000:1000"
     depends_on:
       init-permissions:
@@ -164,7 +166,7 @@ services:
   # block height (8 hex digits) are touched, never ckpool's pool/ and users/
   # stats.
   janitor:
-    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     user: "1000:1000"
     restart: on-failure
     security_opt:
@@ -206,7 +208,7 @@ services:
         done
 
   stunnel:
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.47@sha256:3384b5dc28ba069d1ebf6e01955b7f1122913605837e3b3fb5d4a36399a1e95a
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.48@sha256:50d70520bbe46f2d92796a8147a8133fab9a87d567722889573a4b89ebe218bd
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -221,7 +223,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.47@sha256:fa09df9cc090add3c32aa4e42d7fd68585e9192b0d26fdc4b9bac17a80b049c4
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.48@sha256:c347652a51f2f94596e6a0beb8fdeacc25a7a43617610caa07c2ad89d566a1fa
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -266,7 +268,7 @@ services:
       - STRATUM_PORT_SV2=32227
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.47@sha256:147a8c847229999cf5261d4cd5f8ce59da52712a379891f5fda7821c7969af01
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.48@sha256:aedb71e74ad9d4a56645c1200bd8e80dfc674e58b273b7a2115007b997970538
     restart: on-failure
     security_opt:
       - no-new-privileges:true
