@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Local use from the node container only. Keep the token out of argv.
+set -euo pipefail
+# Required-value expansions keep runtime variables local to this container when Umbrel renders the template.
+: "${STATE:=/state}"
+[[ ${1:-} =~ ^[a-z][a-z0-9]*$ ]] || { echo 'Usage: bash /app/cli getinfo   OR   bash /app/cli command name=value ...' >&2; exit 64; }
+op=$1; shift
+options=()
+for pair; do
+  [[ ${pair:?} =~ ^[a-zA-Z][a-zA-Z0-9]*= ]] || { echo 'Expected name=value' >&2; exit 64; }
+  options+=(--data-urlencode "${pair:?}")
+done
+pw=$(cat "${STATE:?}/live/api.token")
+[[ ${pw:?} =~ ^[0-9a-f]{64}$ ]] || exit 1
+printf 'user = ":%s"\n' "${pw:?}" | curl -q --config - --noproxy '*' -sS --fail-with-body --max-time 120 \
+   --request POST -H 'Content-Type: application/x-www-form-urlencoded' "${options[@]}" \
+   "http://127.0.0.1:${ECLAIR_API_PORT:-8080}/${op:?}"
+printf '\n'
