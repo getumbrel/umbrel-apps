@@ -6,6 +6,9 @@ services:
       APP_HOST: hermes-agent_web_1
       # Hermes's Webapp, served by the gateway.
       APP_PORT: 9120
+      # Only what Hermes guards itself. /auth/login, /auth/callback and
+      # /auth/native/authorize must stay behind Umbrel login.
+      PROXY_AUTH_WHITELIST: "/api/*,/auth/native/token,/auth/native/refresh"
 
   # Hermes's Webapp and messaging gateway, supervised by upstream s6.
   web:
@@ -20,6 +23,8 @@ services:
       HERMES_UMBREL_WEBAPP_PORT: "9120"
       # umbrelOS's login is the sign-in: the Webapp signs a browser in by itself.
       HERMES_UMBREL_SIGNIN: "1"
+      # Where the sign-in checks that Umbrel login is on. Without it, nobody can open the app.
+      HERMES_UMBREL_LOGIN_URL: "http://${GATEWAY_IP}:18790/"
       # The key Murmur reaches the Webapp's API with (exports.sh; Murmur's package derives the same).
       HERMES_DASHBOARD_SESSION_TOKEN: ${APP_HERMES_AGENT_WEBAPP_KEY}
       HERMES_GATEWAY_BOOTSTRAP_STATE: "running"
