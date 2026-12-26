@@ -1,76 +1,27 @@
 manifestVersion: 1
 id: teamspeak
 name: TeamSpeak
-tagline: Easy, Secure, and High-Quality Communication for Gaming, Learning, Business, and more
+tagline: A self-hosted voice chat server for your group
 category: social
-version: "3.13.7"
+version: "3.13.9"
 port: 50371
 description: >-
-  ⚠️ This app has been temporarily removed from the Umbrel App Store while we work on a solution for running TeamSpeak on arm64 devices. Existing installs will continue to work as normal. TeamSpeak will be back soon!
+  Host your own TeamSpeak 3 server. Use TS3 Manager in your browser to create channels, assign permissions and manage your server. Join voice chat with the TeamSpeak client.
 
 
-  Use crystal clear sound to communicate with your team mates cross-platform with military-grade security, lag-free performance &
-  unparalleled reliability and uptime.
-  
-
-  🛠️ SET-UP INSTRUCTIONS
-
-  1) Download the TeamSpeak client for your preferred platform: https://www.teamspeak.com/downloads.
-  You will connect your client to the TeamSpeak app on your Umbrel.
+  On first launch, an internet connection is needed to download the verified server files. Open the app and review the TeamSpeak license. If you agree, accept it to start your server. The server runs natively on Intel and AMD devices. ARM64 devices use Box64 emulation, which can increase CPU usage.
 
 
-  2) Log in to the TeamSpeak app on your Umbrel device using the following login details:
-
-  - Server: teamspeak_server_1
-
-  - Port: 10011
-
-  - SSH: off
-
-  - Name: serveradmin (the default username shown here in the app store and when you right-click on the app icon from the homescreen)
-
-  - Password: (the default password shown here in the app store and when you right-click on the app icon from the homescreen)
-
-  3) Claim your server from within the TeamSpeak client by creating a Privilege Key in the TeamSpeak app on your Umbrel and redeeming it in the client.
+  🔑 In TS3 Manager, enter 127.0.0.1 as the server, turn off SSH and use port 10011. Sign in as serveradmin with the password shown by Umbrel. This address is for the web manager only.
 
 
-  🎙️ Unrivaled voice quality
-
-  Get crystal-clear, lag-free communication with our integrated automatic microphone volume adjustment, background noise reduction
-  and echo cancellation. 
+  🎧 In the TeamSpeak client, connect to your Umbrel's LAN address on port 9987. Create a Server Admin privilege key in TS3 Manager and redeem it in your client under Permissions → Use Privilege Key. Keep this key private.
 
 
-  🎭 Privacy Build-in
-
-  Designed with privacy in mind, we do not have access to your voice or text chat data, and there is no sign-up required.
-
-
-  🛡️ SECURITY LIKE NO OTHER
-
-  Integrated Military-Grade Security as standard. With TS3, AES-based encryption can be enabled for the entire server, or even just
-  specific channels.
-
-
-  🎚️ Advanced permissions system
-
-  Be in complete control with our powerful, best-in-market, hierarchical permission system. Decide who can talk, who can join channels
-  and much more.
-
-
-  🔊 Stunning surround sound
-
-  Be at the heart of the game with Positional Audio. Hear your team mates within a 360º soundscape, giving you the edge when executing
-  your next game plan.
-
-
-  🎨 Limitless customization
-
-  Make TeamSpeak your own and customize your client to meet your personal style with the included plugins, sound & icon packs, and
-  themes. Choose from hundreds of add-ons created by the user community, or even create your own.
-
-developer: TeamSpeak Systems, Inc.
+  Set a server password before sharing access. Voice uses UDP 9987 and file transfers use TCP 30033. ServerQuery is only available inside the app. Download the client at https://www.teamspeak.com/en/downloads/.
+developer: TeamSpeak Systems GmbH
 website: https://www.teamspeak.com
-repo: ""
+repo: https://github.com/TeamSpeak-Systems/teamspeak-linux-docker-images
 submitter: Sharknoon
 submission: https://github.com/getumbrel/umbrel-apps/pull/1112
 support: https://support.teamspeak.com
@@ -78,9 +29,20 @@ gallery:
   - 1.webp
   - 2.webp
   - 3.webp
-releaseNotes: ""
+releaseNotes: >-
+  TeamSpeak is available again on Intel, AMD and ARM64 devices. This update includes security fixes in TeamSpeak Server 3.13.9 and TS3 Manager 2.2.6.
+
+
+  Back up your server before updating. The first start downloads the server files. Existing servers keep their database, identity, channels, files and Umbrel credentials.
+
+
+  For TS3 Manager, use 127.0.0.1, port 10011 and SSH off. The manager now connects only to this server. External ServerQuery connections on TCP 10011 are no longer supported. Voice and file transfer ports are unchanged.
+
+
+  Server release notes: https://community.teamspeak.com/t/teamspeak-3-server-3-13-9-security-update/65759
 dependencies: []
 path: ""
 defaultUsername: serveradmin
 deterministicPassword: true
-disabled: true
+backupIgnore:
+  - data/.downloads/*

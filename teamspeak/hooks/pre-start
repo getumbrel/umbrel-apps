@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+app_dir="${APP_DATA_DIR:-$(readlink -f "$(dirname "${BASH_SOURCE[0]}")/..")}"
+data_dir="${APP_DATA_ROOT:-${app_dir}/data}"
+
+# Keep the UID used by the original image, including on fresh installs.
+# Existing databases and file trees already have the correct ownership.
+chown -h 9987:9987 "$data_dir"
