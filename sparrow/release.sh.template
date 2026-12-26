@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+# Required-value expansions survive Umbrel's envsubst. Work only in the
+# private staging directory supplied by bootstrap.sh, never in the profile.
+umask 077
+arch=$(dpkg --print-architecture)
+case "${arch:?}" in
+    amd64) digest=6e85829b1ea24aae758b4a7c2552b2c114d5c7b717483f3fd60e0466254bc708 ;;
+    arm64) digest=cd52e4949076d4f2c8e5e6c3ea68ecc52a6c64a704b5d1765a3f23126fadabe2 ;;
+    *) echo "Unsupported CPU" >&2; exit 1 ;;
+esac
+base="https://github.com/sparrowwallet/sparrow/releases/download/${APP_VERSION:?}"
+manifest="sparrow-${APP_VERSION:?}-manifest.txt"
+package="sparrowwallet_${APP_VERSION:?}-1_${arch:?}.deb"
+
+# Never trust cached downloads. Verify the exact staged bytes on every start.
+fetch() {
+    if [ -f "/downloads/$1" ] && cp "/downloads/$1" "$1" &&
+        printf '%s  %s\n' "$2" "$1" | sha256sum --check --status; then
+        return
+    fi
+    curl -fsSL --retry 4 --connect-timeout 20 --max-time 900 \
+        --proto '=https' --proto-redir '=https' -o "$1" "${base:?}/$1"
+    printf '%s  %s\n' "$2" "$1" | sha256sum --strict -c -
+    cache=$(mktemp /downloads/.part.XXXXXXXX)
+    cp "$1" "${cache:?}"
+    mv -fT "${cache:?}" "/downloads/$1"
+}
+
+fetch "${manifest:?}" 874d1f95ac0fa57ddf8b36997a3506280a3f3ba3ac3163fe93b3ffbb082c4010
+fetch "${manifest:?}.asc" b3f73dc6438a37b15a74af417f5af40a44c0e60b45a01e5d5240c7790e3632f4
+# Craig Raw's public key and fingerprint are linked at https://sparrowwallet.com/download/
+signer=$(sqv --keyring /package/craigraw.asc --signature-file "${manifest:?}.asc" "${manifest:?}")
+test "${signer:?}" = D4D0D3202FC06849A257B38DE94618334C674B40
+grep -Fxq "${digest:?} *${package:?}" "${manifest:?}"
+fetch "${package:?}" "${digest:?}"
+test "$(dpkg-deb -f "${package:?}" Package)" = sparrowwallet
+test "$(dpkg-deb -f "${package:?}" Version)" = "${APP_VERSION:?}-1"
+test "$(dpkg-deb -f "${package:?}" Architecture)" = "${arch:?}"
+echo "Verified Sparrow Wallet ${APP_VERSION:?} on ${arch:?} (OpenPGP and SHA-256)."
+
+# Extract the application without invoking package maintainer scripts.
+dpkg-deb -x "${package:?}" extracted
+test -x extracted/opt/sparrowwallet/bin/Sparrow
+test -s extracted/opt/sparrowwallet/share/doc/copyright
