@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Web page for the HAProxy Umbrel app: status, and a config editor.
+
+Rendered by Umbrel's app template pass into server.py during install and
+update, so this source must not contain shell-style variable markers.
+
+HAProxy runs in master-worker mode in its own container and exposes its
+master CLI on a Unix socket shared with this one. Saving writes haproxy.cfg and asks the master
+to reload: when the new configuration fails, HAProxy keeps serving with the old
+worker, and this page puts the previous file back so a restart cannot pick up
+the broken one.
+"""
+
+import html
+import json
+import os
+import socket
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+CONFIG_DIR = "/config"
+CONFIG = os.path.join(CONFIG_DIR, "haproxy.cfg")
+LAST_GOOD = os.path.join(CONFIG_DIR, "haproxy.cfg.last-good")
+MASTER = "/run/haproxy/master.sock"
+LISTEN_PORT = 8000
+HTTP_PORT = os.environ.get("HAPROXY_HTTP_PORT", "")
+HTTPS_PORT = os.environ.get("HAPROXY_HTTPS_PORT", "")
+DEVICE = os.environ.get("DEVICE_DOMAIN_NAME", "umbrel.local")
+MAX_CONFIG = 512 * 1024
+
+
+def master(command, timeout=30):
+    """Run one master CLI command and return its whole answer."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(timeout)
+        sock.connect(MASTER)
+        sock.sendall(command.encode() + b"\n")
+        sock.shutdown(socket.SHUT_WR)
+        chunks = []
+        while True:
+            chunk = sock.recv(65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    return b"".join(chunks).decode(errors="replace")
+
+
+def reload_haproxy():
+    """Reload, and return (ok, startup log) as HAProxy reports them.
+
+    An empty answer means the master itself exited while reading the file
+    (a few parse errors, such as a missing final newline, do that); its
+    container then restarts with whatever file is on disk.
+    """
+    answer = master("reload")
+    if not answer.strip():
+        return False, ("HAProxy stopped while loading this configuration. "
+                       "The previous configuration was put back and HAProxy is restarting with it.")
+    head, _, log = answer.partition("--")
+    return head.strip() == "Success=1", log.strip()
+
+
+def read_file(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def write_file(path, text):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def status():
+    """Process list and per-proxy counters, or why they are unavailable."""
+    try:
+        procs = master("show proc", timeout=5)
+    except OSError as exc:
+        return {"running": False, "error": "HAProxy is not running (" + exc.__class__.__name__ + ")."}
+    lines = [line.split() for line in procs.splitlines() if line and not line.startswith("#")]
+    master_line = next((line for line in lines if len(line) > 1 and line[1] == "master"), None)
+    rows = []
+    try:
+        stat = master("@1 show stat", timeout=5).splitlines()
+        if stat and stat[0].startswith("# "):
+            header = stat[0][2:].split(",")
+            for line in stat[1:]:
+                if not line:
+                    continue
+                values = dict(zip(header, line.split(",")))
+                rows.append({key: values.get(key, "") for key in
+                             ("pxname", "svname", "status", "scur", "stot", "check_status", "lastchg")})
+    except OSError:
+        pass
+    return {
+        "running": True,
+        "version": master_line[-1] if master_line else "",
+        "uptime": master_line[-2] if master_line else "",
+        "reloads": " ".join(master_line[2:-2]) if master_line else "",
+        "proxies": rows,
+    }
+
+
+def save(text):
+    """Apply a new configuration, or keep the old one and say why."""
+    if len(text.encode()) > MAX_CONFIG:
+        return {"ok": False, "log": "The configuration is larger than 512 KB."}
+    # HAProxy rejects a file whose last line has no newline.
+    if not text.endswith("\n"):
+        text += "\n"
+    previous = read_file(CONFIG)
+    write_file(CONFIG, text)
+    try:
+        ok, log = reload_haproxy()
+    except OSError as exc:
+        write_file(CONFIG, previous)
+        return {"ok": False, "log": "HAProxy did not answer (" + exc.__class__.__name__ + "). Nothing was changed."}
+    if ok:
+        write_file(LAST_GOOD, text)
+        return {"ok": True, "log": log}
+    write_file(CONFIG, previous)
+    return {"ok": False, "log": log}
+
+
+def restore_last_good():
+    """Put back the last configuration HAProxy accepted."""
+    if not os.path.exists(LAST_GOOD):
+        return {"ok": False, "log": "No configuration has been saved from this page yet."}
+    text = read_file(LAST_GOOD)
+    write_file(CONFIG, text)
+    try:
+        ok, log = reload_haproxy()
+    except OSError:
+        # HAProxy is down, typically because the file on disk was broken. Its
+        # container restarts on failure and now finds the restored file.
+        return {"ok": True, "log": "Restored. HAProxy is restarting with it.", "config": text}
+    return {"ok": ok, "log": log, "config": text}
+
+
+PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HAProxy</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#1d1d1f;background:#fafafa;line-height:1.45}
+h1{margin:0 0 .2rem}h2{margin-top:2rem}code{background:#eee;padding:0 .3em;border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{text-align:left;padding:.3rem .5rem;border-bottom:1px solid #ddd}
+.UP,.OPEN{color:#137333;font-weight:600}.DOWN,.STOP{color:#b3261e;font-weight:600}
+textarea{width:100%;min-height:28rem;font:13px/1.4 ui-monospace,monospace;box-sizing:border-box;padding:.6rem}
+button{font-size:1rem;padding:.45rem 1rem;margin:.6rem .5rem 0 0;cursor:pointer}
+pre{background:#fff;border:1px solid #ddd;padding:.6rem;white-space:pre-wrap;font-size:.85rem}
+.ok{border-color:#137333}.err{border-color:#b3261e}.muted{color:#666}
+</style></head><body>
+<h1>HAProxy</h1>
+<div class="muted" id="summary">Loading...</div>
+<p>Incoming ports on this Umbrel: HTTP <code>__HTTP__</code> and HTTPS <code>__HTTPS__</code>
+(inside the configuration they are <code>:8080</code> and <code>:8443</code>).
+To serve the internet, forward your router's ports 80 and 443 to them.
+Other apps' ports on this Umbrel are reachable as <code>host.docker.internal:PORT</code>.</p>
+<h2>Status</h2>
+<table><thead><tr><th>Proxy</th><th>Server</th><th>Status</th><th>Sessions</th><th>Total</th><th>Check</th></tr></thead>
+<tbody id="proxies"></tbody></table>
+<h2>Configuration</h2>
+<p class="muted">Save applies the configuration without dropping connections. If HAProxy rejects it,
+the running configuration stays as it was and the errors are shown below.</p>
+<textarea id="config" spellcheck="false">__CONFIG__</textarea>
+<button id="save">Save and reload</button>
+<button id="restore">Restore last working configuration</button>
+<pre id="result" hidden></pre>
+<script>
+const el = (id) => document.getElementById(id);
+async function call(method, path, body) {
+  const res = await fetch(path, {method: method, headers: {"X-Requested-With": "fetch", "Content-Type": "application/json"},
+                                 body: body === undefined ? undefined : JSON.stringify(body)});
+  return res.json();
+}
+function cell(text, cls) { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; return td; }
+async function refresh() {
+  const s = await call("GET", "api/status");
+  el("summary").textContent = s.running
+    ? "Running HAProxy " + s.version + ", up " + s.uptime + ", reloads " + s.reloads
+    : s.error;
+  const body = el("proxies"); body.replaceChildren();
+  for (const p of (s.proxies || [])) {
+    const tr = document.createElement("tr");
+    const st = (p.status || "").split(" ")[0];
+    tr.append(cell(p.pxname), cell(p.svname), cell(p.status, st), cell(p.scur), cell(p.stot), cell(p.check_status));
+    body.append(tr);
+  }
+}
+function show(r) {
+  const out = el("result"); out.hidden = false;
+  out.className = r.ok ? "ok" : "err";
+  out.textContent = (r.ok ? "Applied.\\n\\n" : "Not applied: HAProxy kept the running configuration.\\n\\n") + (r.log || "");
+}
+el("save").onclick = async () => { el("save").disabled = true;
+  try { show(await call("POST", "api/config", {config: el("config").value})); } finally { el("save").disabled = false; refresh(); } };
+el("restore").onclick = async () => {
+  if (!confirm("Replace the editor content with the last configuration HAProxy accepted?")) return;
+  const r = await call("POST", "api/restore"); if (r.config !== undefined) el("config").value = r.config; show(r); refresh(); };
+refresh(); setInterval(refresh, 5000);
+</script></body></html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "haproxy-umbrel"
+
+    def log_message(self, *args):
+        pass
+
+    def send_json(self, code, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == "/api/status":
+            self.send_json(200, status())
+        elif path == "/":
+            page = (PAGE.replace("__HTTP__", html.escape(DEVICE + ":" + HTTP_PORT))
+                        .replace("__HTTPS__", html.escape(DEVICE + ":" + HTTPS_PORT))
+                        .replace("__CONFIG__", html.escape(read_file(CONFIG))))
+            body = page.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'self'")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        else:
+            self.send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        # Browsers cannot send this header cross-site without a CORS
+        # preflight, which this server never answers.
+        if self.headers.get("X-Requested-With") != "fetch":
+            self.send_json(403, {"error": "forbidden"})
+            return
+        path = self.path.split("?", 1)[0]
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_CONFIG * 2:
+            self.send_json(413, {"ok": False, "log": "Request too large."})
+            return
+        raw = self.rfile.read(length) if length else b"{}"
+        if path == "/api/config":
+            try:
+                text = json.loads(raw).get("config")
+            except ValueError:
+                text = None
+            if not isinstance(text, str):
+                self.send_json(400, {"ok": False, "log": "Missing configuration."})
+                return
+            self.send_json(200, save(text.replace("\r\n", "\n")))
+        elif path == "/api/restore":
+            self.send_json(200, restore_last_good())
+        else:
+            self.send_json(404, {"error": "not found"})
+
+
+if __name__ == "__main__":
+    if not os.path.exists(LAST_GOOD) and os.path.exists(CONFIG):
+        write_file(LAST_GOOD, read_file(CONFIG))
+    ThreadingHTTPServer(("0.0.0.0", LISTEN_PORT), Handler).serve_forever()
