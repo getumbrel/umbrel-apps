@@ -1,0 +1,37 @@
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 512; }
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    server_tokens off;
+    access_log off;
+    client_body_temp_path /tmp/body;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    gzip on;
+    gzip_min_length 1024;
+    gzip_types application/javascript text/css text/plain image/svg+xml;
+    server {
+        listen 8080;
+        root /srv/client;
+        index index.html;
+        add_header Cache-Control "private, no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' https://js.stripe.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https: wss: blob: data:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; frame-src 'self' https:" always;
+        location = /manifest.webmanifest { types { application/manifest+json webmanifest; } }
+        location ^~ /assets/ {}
+        location ^~ /public/ {}
+        location ~* \.(js|mjs|css|map|json|woff2?|svg|png|ico|webp)$ {}
+        location / {
+            limit_except GET { deny all; }
+            error_page 404 = /index.html;
+            log_not_found off;
+        }
+    }
+}

@@ -1,0 +1,75 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: primal_web_1
+      APP_PORT: 8080
+
+  # Only this step needs internet access. npm lifecycle scripts are disabled.
+  fetch:
+    image: &node node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+    user: "1000:1000"
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [downloads]
+    entrypoint: ["node", "/install.mjs", "fetch"]
+    volumes:
+      - ${APP_DATA_DIR}/install.mjs:/install.mjs:ro
+      - ${APP_DATA_DIR}/data/cache:/cache
+      - ${APP_DATA_DIR}/data/www:/srv:ro
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=32m
+
+  compile:
+    image: *node
+    depends_on:
+      fetch:
+        condition: service_completed_successfully
+    user: "1000:1000"
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: none
+    entrypoint: ["node", "/install.mjs", "compile"]
+    environment:
+      NODE_OPTIONS: --max-old-space-size=2048
+    volumes:
+      - ${APP_DATA_DIR}/install.mjs:/install.mjs:ro
+      - ${APP_DATA_DIR}/data/cache:/cache
+      - ${APP_DATA_DIR}/data/www:/srv
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=32m
+
+  web:
+    image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    depends_on:
+      compile:
+        condition: service_completed_successfully
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    user: "101:101"
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [client]
+    volumes:
+      - ${APP_DATA_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${APP_DATA_DIR}/data/www:/srv:ro
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0700,size=16m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/home"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  downloads: {}
+  client:
+    internal: true
