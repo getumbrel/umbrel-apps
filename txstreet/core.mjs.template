@@ -1,0 +1,297 @@
+import http from 'node:http'
+import { subscribeSequence } from './sequence.mjs'
+
+const MAX_TRACKED = 16000
+const BLOCK_VBYTES = 1000000
+const MAX_PENDING = 1024
+const ALLOWED = new Set(['getblockchaininfo', 'getmempoolinfo', 'getrawmempool', 'getmempoolentry', 'getblock'])
+const toSats = (n) => Math.round(n * 1e8)
+export const hashPattern = /^[0-9a-f]{64}$/
+
+// The browser never supplies a method, URL, credentials or arbitrary params.
+export function makeRPC(env) {
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 3 })
+  const options = {
+    host: env.BITCOIN_HOST,
+    port: Number(env.BITCOIN_RPC_PORT),
+    method: 'POST',
+    path: '/',
+    auth: env.BITCOIN_RPC_USER + ':' + env.BITCOIN_RPC_PASS,
+    agent,
+    headers: { 'content-type': 'application/json' },
+  }
+  return async function rpc(method, args = [], batch = false) {
+    if (!ALLOWED.has(method)) throw new Error('Unsupported request')
+    const requests = (batch ? args : [args]).map((params, id) => ({ jsonrpc: '2.0', method, id, params }))
+    const bytes = JSON.stringify(batch ? requests : requests[0])
+    const body = await new Promise((resolve, reject) => {
+      const req = http.request({ ...options, signal: AbortSignal.timeout(15000) }, (res) => {
+        let length = 0
+        const parts = []
+        res.on('error', reject)
+        res.on('data', (chunk) => {
+          length += chunk.length
+          if (length > 64 * 1024 * 1024) return res.destroy(new Error('Large response'))
+          parts.push(chunk)
+        })
+        res.on('end', () => {
+          if (res.statusCode === 401 || res.statusCode === 403) return reject(new Error('auth'))
+          resolve(Buffer.concat(parts).toString('utf8'))
+        })
+      })
+      req.on('error', reject)
+      req.end(bytes)
+    })
+    const payload = JSON.parse(body)
+    const result = []
+    for (const item of batch ? payload : [payload]) {
+      if (item.error && !(method === 'getmempoolentry' && item.error.code === -5)) throw new Error('Node busy')
+      result[item.id] = item.result ?? null
+    }
+    return batch ? result : result[0]
+  }
+}
+
+export function entry(id, tx) {
+  const fee = toSats(tx.fees.base)
+  const size = tx.vsize_bip141 || tx.vsize
+  return {
+    id,
+    size,
+    fee,
+    rate: Math.round((100 * fee) / size) / 100,
+    time: tx.time,
+    parents: tx.depends?.length || 0,
+  }
+}
+
+// Like TxStreet, this visually fills buses by fee rate. It deliberately
+// makes no mining guarantee. Packages and miner policy can change the order.
+export function boarding(pool, sampled, totalBytes) {
+  const sorted = [...pool.values()].sort((a, b) => b.rate - a.rate || a.time - b.time)
+  const buses = []
+  let current
+  for (const tx of sorted) {
+    if (!current || current.bytes + tx.size > BLOCK_VBYTES) {
+      current = { bytes: 0, count: 0, max: tx.rate, min: tx.rate }
+      buses.push(current)
+    }
+    current.count++
+    current.bytes += tx.size
+    current.min = tx.rate
+    tx.bus = sampled ? null : buses.length
+  }
+  // Include some of the highest priority passengers even when all of the
+  // latest arrivals are waiting for later buses. No sampled tx is promised
+  // a place on the next bus.
+  const fastest = sorted.slice(0, 20)
+  if (sampled) {
+    const share = Math.min(1, BLOCK_VBYTES / Math.max(1, totalBytes))
+    const cutoff = Math.max(1, Math.ceil(share * sorted.length))
+    sorted.forEach((tx, i) => {
+      tx.preview = i < cutoff
+    })
+  }
+  const latest = sorted.sort((a, b) => b.time - a.time).slice(0, 100)
+  const people = [...new Set([...latest, ...fastest])]
+  return { people, buses: sampled ? [] : buses.slice(0, 3) }
+}
+
+export class Street {
+  constructor(rpc) {
+    this.rpc = rpc
+    this.pool = new Map()
+    this.blocks = []
+    this.events = new Map()
+    this.lastScan = 0
+    this.state = { status: 'connecting' }
+    this.zmq = false
+  }
+  start(env) {
+    if (+env.BITCOIN_ZMQ_SEQUENCE_PORT > 0) {
+      this.stopFeed = subscribeSequence(
+        env.BITCOIN_HOST,
+        Number(env.BITCOIN_ZMQ_SEQUENCE_PORT),
+        (action, id) => this.event(action, id),
+        (online) => {
+          if (this.zmq === online) return
+          this.zmq = online
+          this.lastScan = 0
+        },
+      )
+    }
+    const tick = async () => {
+      const start = Date.now()
+      try {
+        await this.update(start)
+      } catch (e) {
+        this.lastScan = 0
+        this.state = { status: e.message === 'auth' ? 'auth' : 'offline' }
+      }
+      const delay = this.state.status === 'live' ? (this.zmq ? 1400 : 4000) : 5000
+      if (!this.closed) this.timer = setTimeout(tick, Math.max(400, delay - (Date.now() - start)))
+    }
+    tick()
+  }
+  stop() {
+    this.closed = true
+    clearTimeout(this.timer)
+    this.stopFeed?.()
+  }
+  event(action, id) {
+    if ((action !== 'A' && action !== 'R') || this.events.size >= MAX_PENDING) {
+      this.events.clear()
+      this.lastScan = 0
+    } else {
+      this.events.set(id, action)
+    }
+  }
+  async recent(hash) {
+    const next = []
+    // Follow previousblockhash, including on same-height reorgs. Never join
+    // two different chains. A pruned node might not have every old block.
+    while (hash && next.length < 6) {
+      let block = this.blocks.find((item) => item.hash === hash)
+      if (!block) {
+        let raw
+        try {
+          raw = await this.rpc('getblock', [hash, 1])
+        } catch (err) {
+          if (!next.length) throw err
+          break
+        }
+        block = {
+          hash,
+          height: raw.height,
+          time: raw.time,
+          weight: raw.weight,
+          count: raw.tx.length,
+          tx: new Set(raw.tx),
+          prev: raw.previousblockhash,
+        }
+      }
+      next.push(block)
+      hash = block.prev
+    }
+    this.blocks = next
+  }
+  async add(ids) {
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100)
+      const details = await this.rpc(
+        'getmempoolentry',
+        chunk.map((id) => [id]),
+        true,
+      )
+      chunk.forEach((id, j) => {
+        this.pool.delete(id)
+        if (!details[j]) return
+        if (this.pool.size >= MAX_TRACKED) this.pool.delete(this.pool.keys().next().value)
+        this.pool.set(id, entry(id, details[j]))
+      })
+    }
+  }
+  async scan(size) {
+    if (size <= MAX_TRACKED) {
+      const raw = await this.rpc('getrawmempool', [true])
+      this.pool = new Map()
+      for (const id of Object.keys(raw).slice(0, MAX_TRACKED)) this.pool.set(id, entry(id, raw[id]))
+      this.inventory = undefined
+      return
+    }
+    // Never ask Core to materialize hundreds of MB of verbose entries.
+    // Keep an inventory and a rolling sample for the street, separate from
+    // node-wide totals. Preserve recently observed arrivals across scans.
+    // With non-default multi-GB pools even the ID list can be huge.
+    // In this case only stream new entries and keep RPC lookups available.
+    if (size > 500000) {
+      this.inventory = new Set()
+      const keep = [...this.pool.keys()].slice(-600)
+      this.pool.clear()
+      await this.add(keep)
+      return
+    }
+    const all = await this.rpc('getrawmempool', [false])
+    const present = new Set(all)
+    for (const id of this.pool.keys()) if (!present.has(id)) this.pool.delete(id)
+    const fresh = this.inventory ? all.filter((id) => !this.inventory.has(id)) : []
+    this.inventory = present
+    const toFetch = new Set(fresh.slice(-400))
+    if (this.pool.size < 300) {
+      for (const id of all) {
+        if (!this.pool.has(id)) toFetch.add(id)
+        if (toFetch.size >= 600) break
+      }
+    }
+    await this.add([...toFetch])
+  }
+  async update(now) {
+    const chain = await this.rpc('getblockchaininfo')
+    const info = await this.rpc('getmempoolinfo')
+    if (chain.initialblockdownload || info.loaded === false) {
+      this.lastScan = 0
+      this.state = {
+        status: 'syncing',
+        chain: chain.chain,
+        height: chain.blocks,
+        headers: chain.headers,
+        progress: chain.verificationprogress,
+      }
+      return
+    }
+    const changed = this.blocks[0]?.hash !== chain.bestblockhash
+    if (changed) await this.recent(chain.bestblockhash)
+    const events = this.events
+    this.events = new Map()
+    const ids = []
+    for (const [id, action] of events) {
+      if (action === 'R') {
+        this.pool.delete(id)
+        this.inventory?.delete(id)
+      } else ids.push(id)
+    }
+    const large = info.size > MAX_TRACKED
+    // A disconnected feed retries every five seconds. Never force a large
+    // snapshot just because another connection attempt failed.
+    const period = this.zmq ? 90000 : large ? 20000 : 4000
+    const scan =
+      changed ||
+      !this.lastScan ||
+      now - this.lastScan >= period ||
+      large !== Boolean(this.inventory) ||
+      (!large && !ids.length && info.size !== this.pool.size && now - this.lastScan >= 6000)
+    if (scan) {
+      this.lastScan = now
+      await this.scan(info.size)
+    }
+    if (ids.length && (large || !scan)) await this.add(ids.filter((id) => !this.pool.has(id)))
+    if (this.inventory) for (const id of ids) this.inventory.add(id)
+    const sampled = large || this.inventory !== undefined
+    const display =
+      scan || events.size || this.state.status !== 'live'
+        ? boarding(this.pool, sampled, info.bytes)
+        : { people: this.state.people, buses: this.state.buses }
+    this.state = {
+      status: 'live',
+      chain: chain.chain,
+      height: chain.blocks,
+      zmq: this.zmq,
+      size: info.size,
+      bytes: info.bytes,
+      totalFee: toSats(info.total_fee),
+      minFee: info.mempoolminfee * 1e5,
+      blocks: this.blocks.map(({ tx, prev, ...block }) => block),
+      sampled,
+      ...display,
+    }
+  }
+  async lookup(id) {
+    if (!hashPattern.test(id) || this.state.status !== 'live') return null
+    const block = this.blocks.find((b) => b.tx.has(id))
+    if (block) return { id, confirmed: block.height, hash: block.hash, time: block.time }
+    if (this.pool.has(id)) return this.pool.get(id)
+    if (!this.inventory?.has(id) && this.state.size <= 500000) return null
+    const tx = await this.rpc('getmempoolentry', [id])
+    return tx ? entry(id, tx) : null
+  }
+}

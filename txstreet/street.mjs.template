@@ -1,0 +1,496 @@
+// Bitcoin-only adaptation of TxStreet's BTCStreet, Bus and Person renderers.
+// Sprite sheets and walk cycles © 2023 TxStreet.com, MIT (assets/LICENSE).
+const TAU = Math.PI * 2
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi))
+const ease = (t) => t * t * (3 - 2 * t)
+const number = (n) => n.toLocaleString('en-US')
+const frames = new Map()
+const tintCache = new Map()
+
+async function atlas(name) {
+  const img = new Image()
+  img.src = '/assets/' + name + '.png'
+  const [json] = await Promise.all([fetch('/assets/' + name + '.json').then((r) => r.json()), img.decode()])
+  for (const item of json.textures[0].frames) frames.set(item.filename.slice(0, -4), { ...item, img })
+}
+function sprite(ctx, name, x, y, width, color) {
+  const { img, frame: f, spriteSourceSize: s, sourceSize: size } = frames.get(name)
+  const k = width / size.w
+  const dx = x - width / 2 + s.x * k,
+    dy = y - (size.h * k) / 2 + s.y * k
+  if (!color) return ctx.drawImage(img, f.x, f.y, f.w, f.h, dx, dy, f.w * k, f.h * k)
+  const key = name + color
+  if (!tintCache.has(key)) {
+    const layer = document.createElement('canvas')
+    layer.width = f.w
+    layer.height = f.h
+    const c = layer.getContext('2d')
+    c.drawImage(img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h)
+    c.globalCompositeOperation = 'multiply'
+    c.fillStyle = color
+    c.fillRect(0, 0, f.w, f.h)
+    c.globalCompositeOperation = 'destination-in'
+    c.drawImage(img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h)
+    tintCache.set(key, layer)
+  }
+  ctx.drawImage(tintCache.get(key), dx, dy, f.w * k, f.h * k)
+}
+function box(c, x, y, w, h, r, color) {
+  c.fillStyle = color
+  c.beginPath()
+  c.roundRect(x, y, w, h, r)
+  c.fill()
+}
+function oval(c, x, y, w, h, color) {
+  c.fillStyle = color
+  c.beginPath()
+  c.ellipse(x, y, w, h, 0, 0, TAU)
+  c.fill()
+}
+function text(c, value, x, y, px, color, weight = 700) {
+  c.fillStyle = color
+  c.font = weight + ' ' + px + 'px Arial, sans-serif'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillText(value, x, y)
+}
+function person(c, tx, x, y, size, walk = 0, frame = 0) {
+  const group = parseInt(tx.id.slice(0, 6), 16) % 17
+  const offset = group * 9 + walk + [0, 1, 0, 2][frame % 4]
+  if (walk === 6) {
+    c.save()
+    c.translate(x, y)
+    c.scale(-1, 1)
+    sprite(c, 'person-' + offset, 0, 0, size)
+    c.restore()
+  } else sprite(c, 'person-' + offset, x, y, size)
+}
+export function avatar(tx) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 80
+  person(canvas.getContext('2d'), tx, 40, 40, 80)
+  return canvas
+}
+
+function tree(c, x, y, r, n) {
+  c.save()
+  c.translate(x, y)
+  c.scale(r / 52, r / 52)
+  oval(c, 12, 24, 51, 43, '#143b4140')
+  box(c, -8, -2, 16, 51, 5, '#704731')
+  box(c, -5, 0, 5, 45, 2, '#b26f45')
+  const sets = [
+    ['#16775a', '#299c61', '#4fb85b', '#83d859', '#b1e865'],
+    ['#14745d', '#1b9663', '#2eb577', '#58cc7e', '#8ddc77'],
+    ['#29753e', '#559939', '#87b83c', '#a8d23e', '#d4e965'],
+  ]
+  const a = sets[n % 3]
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * TAU) / 8 + n
+    oval(c, Math.cos(angle) * 28, Math.sin(angle) * 24 + 3, 24, 23, a[0])
+  }
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * TAU) / 8 + n
+    oval(c, Math.cos(angle) * 26 - 3, Math.sin(angle) * 22 - 6, 23, 22, a[1])
+  }
+  for (const [u, v, r1] of [
+    [-21, -11, 24],
+    [9, -19, 23],
+    [6, 2, 23],
+    [-16, -24, 20],
+  ])
+    oval(c, u, v, r1, r1 * 0.9, a[2])
+  oval(c, -10, -24, 24, 16, a[3])
+  oval(c, -26, -16, 13, 11, a[3])
+  oval(c, -17, -32, 9, 4, a[4])
+  oval(c, -31, -21, 4, 3, a[4])
+  c.restore()
+}
+function bench(c, x, y) {
+  box(c, x + 3, y + 6, 32, 89, 6, '#274c6030')
+  for (const dy of [7, 68]) box(c, x - 4, y + dy, 38, 10, 3, '#334956')
+  for (let i = 0; i < 4; i++) {
+    box(c, x + i * 8, y, 7, 85, 2, '#aa5831')
+    box(c, x + i * 8, y - 3, 6, 84, 2, '#f1a859')
+  }
+}
+function shop(c, y, name, color) {
+  c.save()
+  c.translate(0, y)
+  box(c, -44, 7, 241, 160, 12, '#32597226')
+  box(c, -46, 0, 224, 154, 8, '#97664b')
+  box(c, -45, 0, 220, 146, 7, '#f8e6bf')
+  box(c, -45, -6, 226, 76, 6, '#324d63')
+  box(c, -50, -12, 228, 76, 6, color)
+  for (let i = 0; i < 9; i++) box(c, -14 + 22 * i, -12, 4, 72, 2, '#00000012')
+  box(c, -12, 21, 166, 36, 6, '#153448')
+  text(c, name, 73, 40, 15, '#fff6d8', 800)
+  for (let i = 0; i < 7; i++) {
+    box(c, -32 + i * 31, 61, 30, 22, [0, 0, 7, 7], '#6b4c42')
+    box(c, -32 + i * 31, 57, 30, 22, [0, 0, 6, 6], i % 2 ? '#fff5dc' : color)
+  }
+  for (const x of [6, 64, 123]) {
+    box(c, x, 89, 40, x === 123 ? 63 : 43, 3, '#ad885f')
+    box(c, x + 3, 92, 34, x === 123 ? 57 : 37, 2, '#28495c')
+    box(c, x + 5, 94, 29, 12, 1, '#6898a9')
+    if (x === 123) oval(c, x + 30, 125, 2.4, 2.4, '#ffc156')
+    else {
+      box(c, x + 18, 91, 4, 40, 0, '#ffe8c9')
+      box(c, x - 4, 128, 48, 6, 2, '#c69663')
+    }
+  }
+  c.restore()
+}
+function park(c, x, y) {
+  box(c, x, y, 108, 235, 37, '#e1e4ce')
+  box(c, x + 3, y + 2, 102, 228, 35, '#84bc62')
+  for (let i = 0; i < 23; i++) {
+    const a = x + 19 + ((i * 29) % 70),
+      b = y + 17 + ((i * 31) % 190)
+    oval(c, a, b, 4, 4, ['#fded9b', '#f68175', '#fff'][i % 3])
+    oval(c, a, b, 1.8, 1.8, '#f8ab49')
+  }
+  tree(c, x + 55, y + 59, 62, 1)
+  tree(c, x + 50, y + 169, 44, 2)
+}
+
+// Draw scenery once per viewport change. Animation frames only composite this
+// layer, moving buses and visible passengers.
+function neighborhood(c, left, right, h) {
+  const width = right - left
+  box(c, left, 0, width, h, 0, '#94d473')
+  for (let y = -10; y < h + 20; y += 32)
+    for (let x = left; x < right; x += 41) {
+      oval(c, x + Math.sin(y + x) * 11, y + Math.cos(x) * 9, 6, 3, '#61b9627a')
+    }
+  box(c, 95, 0, 448, h, 0, '#f1e7ce')
+  box(c, 827, 0, 134, h, 0, '#f1e7ce')
+  for (let y = 0; y < h; y += 54) {
+    for (let x = 108; x < 963; x += 54) {
+      const a = Math.sin(x * y + 1)
+      box(c, x, y, 53, 53, 2, a < -0.6 ? '#ebdfc4' : a > 0.4 ? '#f7edd6' : '#f3e8cd')
+      box(c, x, y + 52, 54, 2, 0, '#d9cdb76b')
+    }
+  }
+  box(c, 536, 0, 300, h, 0, '#455365')
+  box(c, 548, 0, 276, h, 0, '#4e5e70')
+  for (let i = 0; i < 2; i++) {
+    const x = i ? 820 : 535
+    for (let y = 0; y < h; y += 51) {
+      box(c, x, y, 17, 51, 0, '#a8a9a0')
+      box(c, x, y, 17, 47, 2, '#fff8df')
+    }
+    const edge = i ? 810 : 558
+    box(c, edge, 0, 4, h, 0, '#ffce59')
+    for (let y = 0; y < h; y += 63) box(c, i ? 797 : 571, y, 3, 33, 1, '#eaececa6')
+  }
+  for (let i = 0; i < 8; i++) box(c, 577 + i * 28, 20, 16, 55, 1, '#e9edf0')
+  box(c, 558, 92, 254, 5, 0, '#dfe6e9')
+  box(c, 563, 133, 18, 176, 3, '#ffbf3e')
+  for (let j = 0; j < 7; j++) box(c, 563, 137 + 25 * j, 18, 12, 0, '#3b4651')
+  for (let y = -250; y < h + 180; y += 244) park(c, 859, y + 286)
+  for (let y = -85; y < h + 160; y += 185) {
+    for (let x = 1020; x < right + 80; x += 98) tree(c, x + Math.sin(y) * 14, y, 65, Math.abs(y) % 3)
+    for (let x = -58; x > left - 90; x -= 100) tree(c, x, y, 70, 2)
+  }
+  shop(c, 100, 'SATOSHI  CAFÉ', '#ee6b4b')
+  shop(c, 421, 'BLOCK  BAKERY', '#199d92')
+  for (let y = 755; y < h + 70; y += 315) shop(c, y, 'BITCOIN', '#5c85bc')
+  tree(c, 15, 12, 90, 0)
+  tree(c, 146, 30, 58, 1)
+  tree(c, 38, 338, 83, 1)
+  tree(c, 137, 348, 49, 2)
+  tree(c, 32, 658, 78, 2)
+  tree(c, 156, 652, 61, 0)
+  for (let y = 82; y < h; y += 253) bench(c, 222, y)
+  for (let y = 120; y < h; y += 232) {
+    box(c, 487, y + 23, 37, 29, 7, '#b27749')
+    tree(c, 504, y + 8, 37, Math.floor(y / 100) % 3)
+  }
+  // Passenger lane and stop.
+  for (let y = 300; y < h; y += 68) {
+    for (const x of [292, 455]) {
+      oval(c, x, y + 4, 10, 5, '#86694442')
+      oval(c, x, y, 7, 4, '#455768')
+      box(c, x - 3, y - 17, 6, 17, 2, '#314251')
+      oval(c, x, y - 17, 6, 5, '#536876')
+    }
+    if (y + 68 < h + 53) {
+      c.strokeStyle = '#b14843'
+      c.lineWidth = 3.7
+      for (const x of [292, 455]) {
+        c.beginPath()
+        c.moveTo(x, y - 16)
+        c.quadraticCurveTo(x + 10, y + 23, x, y + 52)
+        c.stroke()
+      }
+    }
+  }
+}
+
+function drawBus(c, y, height, passengers, amount, departing) {
+  c.save()
+  c.translate(680, y)
+  const orange = '#ffac32'
+  box(c, -76, 12, 175, 385, 29, '#14253761')
+  for (const edge of [-90, 79]) for (const dy of [47, 277]) box(c, edge, dy, 13, 45, 5, '#1d2938')
+  box(c, -84, 39, 168, 287, 8, orange)
+  c.save()
+  c.scale(-1, 1)
+  sprite(c, 'bus_top', 0, 45, 168, orange)
+  sprite(c, 'bus_bottom', 0, 313, 168, orange)
+  c.restore()
+  box(c, -72, 9, 144, 31, 8, '#212f3d')
+  text(c, '#' + height, 0, 25, 19, '#ffda79')
+  box(c, -86, 52, 10, 45, 2, '#142332')
+  box(c, -73, 52, 146, 209, 9, '#d27a23')
+  box(c, -70, 55, 140, 200, 7, '#ffe292')
+  if (!passengers.length) sprite(c, 'btc', 0, 155, 83, '#ffae43')
+  for (let i = 0; i < Math.min(passengers.length, 35); i++) {
+    person(c, passengers[i], -55 + (i % 5) * 27.5, 72 + Math.floor(i / 5) * 27.5, 29)
+  }
+  sprite(c, 'btc', 0, 294, 53, '#bf6811')
+  box(c, -69, 327, 138, 33, 7, '#313b42')
+  text(c, amount === null ? 'Sample' : number(amount) + ' txs', 0, 345, 17, '#fff4d6')
+  sprite(c, 'lights', 0, 369, 161)
+  if (!departing) for (const x of [-75, 75]) oval(c, x, 370, 7, 6, '#ff5442')
+  c.restore()
+}
+
+function board(c, amount, green) {
+  box(c, 262, 24, 205, 61, 10, '#27434a35')
+  box(c, 258, 18, 205, 61, 10, '#203c49')
+  oval(c, 279, 38, 6, 6, green ? '#57e5b3' : '#ffb22f')
+  text(c, green ? 'DEPARTING' : 'BTC  •  LINE 01', 369, 39, 14, '#dcf7ed')
+  text(c, amount, 361, 61, 17, '#ffca68')
+}
+
+export async function makeStreet(canvas, select, explain, departed) {
+  await Promise.all([atlas('characters'), atlas('sheet')])
+  const c = canvas.getContext('2d', { alpha: false })
+  const backdrop = document.createElement('canvas')
+  const hover = document.getElementById('hover')
+  let scale,
+    ox,
+    units,
+    rows,
+    hits = [],
+    active,
+    freeze = false,
+    clock = 0,
+    previous = 0
+  let walkers = new Map(),
+    moving = null,
+    dirty = true,
+    selected,
+    nextBoard = 0
+  const door = [588, 203]
+  function resize() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    if (!w || !h) return
+    const ratio = Math.min(devicePixelRatio || 1, 2)
+    canvas.width = backdrop.width = Math.round(w * ratio)
+    canvas.height = backdrop.height = Math.round(h * ratio)
+    scale = Math.min(h / 656, w / 565)
+    ox = w / 2 - 521 * scale
+    units = h / scale
+    rows = clamp(Math.floor((units - 255) / 44), 6, 20)
+    const b = backdrop.getContext('2d')
+    b.setTransform(scale * ratio, 0, 0, scale * ratio, ox * ratio, 0)
+    neighborhood(b, -ox / scale - 2, (w - ox) / scale + 2, units + 2)
+    dirty = true
+  }
+  new ResizeObserver(resize).observe(canvas)
+  resize()
+
+  function apply(state) {
+    const next = state.status === 'live' ? state : null
+    if (active && next && active.chain === next.chain && next.height > active.height && !freeze) {
+      const remaining = new Set(next.people.map((tx) => tx.id))
+      moving = {
+        start: clock,
+        before: active,
+        passengers: [...walkers.values()].filter((w) => w.done && !remaining.has(w.tx.id)).map((w) => w.tx),
+      }
+      departed(next.blocks[0])
+    }
+    if (
+      !next ||
+      !active ||
+      active.chain !== next.chain ||
+      active.height !== next.height ||
+      active.blocks[0].hash !== next.blocks[0].hash
+    )
+      walkers.clear()
+    if (!next) moving = null
+    if (!active || moving) nextBoard = clock + 450
+    active = next
+    const people = (active?.people || []).slice().sort((a, b) => b.rate - a.rate)
+    const old = walkers
+    walkers = new Map()
+    for (const tx of people) {
+      const prior = old.get(tx.id)
+      if (prior && prior.tx.bus === tx.bus && prior.tx.preview === tx.preview) {
+        prior.tx = tx
+        walkers.set(tx.id, prior)
+        continue
+      }
+      const seed = parseInt(tx.id.slice(6, 10), 16)
+      walkers.set(tx.id, { tx, seed, board: Infinity, born: old.size ? clock : clock - 2000, done: false })
+    }
+    dirty = true
+  }
+  function draw() {
+    if (!scale) return
+    c.resetTransform()
+    c.drawImage(backdrop, 0, 0)
+    const ratio = canvas.width / canvas.clientWidth
+    c.setTransform(scale * ratio, 0, 0, scale * ratio, ox * ratio, 0)
+    hits = []
+    const progress = moving ? clamp((clock - moving.start) / 2900, 0, 1) : 1
+    if (progress >= 1) moving = null
+    const departing = progress < 0.64
+    const list = [...walkers.values()]
+    const waiting = [],
+      seated = [],
+      boarding = []
+    for (const w of list) {
+      if (!freeze && !moving && clock > w.board + 1250) w.done = true
+      if (w.done) seated.push(w.tx)
+      else if (w.board <= clock) boarding.push(w)
+      else waiting.push(w)
+    }
+    if (!freeze && !moving && clock >= nextBoard) {
+      const i = waiting.findIndex(
+        (w, index) => index < 3 && (w.tx.bus === 1 || w.tx.preview) && clock - w.born > 1300,
+      )
+      if (i !== -1) {
+        const [w] = waiting.splice(i, 1)
+        w.board = clock
+        w.fromX = w.x ?? 418
+        w.fromY = w.y ?? 230
+        boarding.push(w)
+        nextBoard = clock + clamp(620 - 7 * w.tx.rate, 340, 620)
+      }
+    }
+    if (active) {
+      for (const [i, w] of waiting.entries()) {
+        const col = Math.floor(i / 3) % 2 ? 2 - (i % 3) : i % 3
+        const tx = 420 - col * 49 + ((w.seed % 9) - 4)
+        const ty = 235 + Math.floor(i / 3) * 46 + ((w.seed % 7) - 3)
+        w.x = w.x === undefined ? tx : freeze ? w.x : w.x + 0.26 * (tx - w.x)
+        w.y = w.y === undefined ? ty : freeze ? w.y : w.y + 0.26 * (ty - w.y)
+      }
+    }
+    if (moving && departing) {
+      const before = moving.before
+      drawBus(
+        c,
+        128 - 620 * Math.pow(progress / 0.64, 2),
+        before.height + 1,
+        moving.passengers,
+        active.blocks[0].count,
+        true,
+      )
+    }
+    const busY = 128 + 449 * (1 - ease(clamp((progress - 0.27) / 0.73, 0, 1)))
+    const count = active?.sampled ? null : active?.buses[0]?.count || 0
+    drawBus(c, busY, active ? active.height + 1 : '—', seated, count, false)
+    const upcoming = active?.sampled ? null : active?.buses[1]?.count || 0
+    drawBus(c, busY + 449, active ? active.height + 2 : '—', [], upcoming, false)
+    board(c, active ? number(active.size) + ' waiting' : 'Bitcoin', departing)
+    c.save()
+    c.translate(785, 86)
+    c.scale(-1, 1)
+    sprite(c, 'stoplight', 0, 0, 147)
+    c.restore()
+    sprite(c, 'stoplight_sign', 795, 48, 66)
+    for (let i = 0; i < 3; i++) {
+      const on = departing ? i === 2 : i === 0
+      oval(c, 729, 33 + i * 20, 7.6, 7.6, on ? (departing ? '#59f2a4' : '#ff5949') : '#4a4b50')
+    }
+    if (active && !moving) hits.push({ bus: true, x: 680, y: busY + 190, w: 88, h: 193 })
+    for (const w of [...waiting.slice(0, rows * 3), ...boarding]) {
+      const tx = w.tx
+      const elapsed = clock - w.born
+      const targetX = w.x,
+        targetY = w.y
+      let x = targetX,
+        y = targetY,
+        walk = 0,
+        anim = 0
+      const stride = clamp(180 - tx.rate * 1.6, 80, 180)
+      const step = Math.floor((clock + w.seed) / stride)
+      if (Number.isFinite(w.board)) {
+        const p = clamp((clock - w.board) / 1250, 0, 1)
+        x = w.fromX + (door[0] - w.fromX) * p
+        y = w.fromY + (door[1] - w.fromY) * ease(Math.min(1, p * 2))
+        walk = 6
+        anim = step
+      } else if (!freeze && elapsed < 1350 && !moving) {
+        x -= (targetX - 192) * (1 - ease(elapsed / 1350))
+        walk = 6
+        anim = step
+      } else if (!freeze && (clock + w.seed * 13) % 9000 < 1100) walk = 6
+      const size = clamp(38 + Math.log2(tx.size / 100) * 4, 33, 49)
+      const bob = anim && anim % 2 === 1 ? -2 : 0
+      if (selected === tx.id) oval(c, x, y, 32, 32, '#ffb428')
+      oval(c, x + 2, y + size * 0.39, size * 0.38, size * 0.105, '#51321a3a')
+      person(c, tx, x, y + bob, size, walk, anim)
+      hits.push({ tx, x, y, w: size * 0.49, h: size * 0.5 })
+    }
+    if (!moving && active)
+      for (const [i, tx] of seated.slice(0, 35).entries()) {
+        hits.push({ tx, x: 625 + (i % 5) * 27.5, y: busY + 72 + Math.floor(i / 5) * 27.5, w: 14, h: 14 })
+      }
+  }
+  function frame(t) {
+    if (!previous) previous = t
+    if (t - previous >= 32 || dirty) {
+      if (!freeze) clock += Math.min(100, t - previous)
+      previous = t
+      if (dirty || (!freeze && (moving || walkers.size))) draw()
+      dirty = false
+    }
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+  function hit(event) {
+    const x = (event.offsetX - ox) / scale,
+      y = event.offsetY / scale
+    return hits.findLast((p) => Math.abs(p.x - x) < p.w && Math.abs(p.y - y) < p.h)
+  }
+  canvas.addEventListener('click', (e) => {
+    const point = hit(e)
+    hover.hidden = true
+    if (point?.tx) select(point.tx)
+    else if (point?.bus) explain()
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return
+    const point = hit(e)
+    canvas.style.cursor = point ? 'pointer' : 'default'
+    hover.hidden = !point
+    if (!point) return
+    hover.textContent = point.bus ? 'Next block estimate' : point.tx.rate + ' sat/vB  ·  ' + point.tx.size + ' vB'
+    hover.style.left = clamp(e.offsetX + 12, 4, canvas.clientWidth - hover.offsetWidth - 5) + 'px'
+    hover.style.top = Math.max(2, e.offsetY - 60) + 'px'
+  })
+  canvas.addEventListener('pointerleave', () => {
+    hover.hidden = true
+  })
+  return {
+    apply,
+    highlight(id) {
+      selected = id
+      dirty = true
+    },
+    pause(flag) {
+      freeze = flag
+      if (freeze) moving = null
+      else previous = 0
+      dirty = true
+    },
+  }
+}
