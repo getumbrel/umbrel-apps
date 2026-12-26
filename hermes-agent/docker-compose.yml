@@ -6,6 +6,10 @@ services:
       APP_HOST: hermes-agent_web_1
       # Hermes's Webapp, served by the gateway.
       APP_PORT: 9120
+      # Hermes's phone app opens its chat connection without the Umbrel login's cookie. Hermes checks that
+      # connection itself: the phone app brings a one-use ticket, which it gets behind the login. Never add
+      # /auth/* here: Hermes signs in whoever reaches it.
+      PROXY_AUTH_WHITELIST: "/api/ws"
 
   # Hermes's Webapp and messaging gateway, supervised by upstream s6.
   web:
