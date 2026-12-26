@@ -1,0 +1,138 @@
+const fs = require("node:fs");
+const http = require("node:http");
+const {createHash, timingSafeEqual} = require("node:crypto");
+const {setTimeout: delay} = require("node:timers/promises");
+
+const env = process.env;
+const password = env.INITIAL_PASSWORD;
+const lanHost = env.LAN_AUTHORITY;
+const hostnameFile = "/instance/hostname";
+const initialized = "/instance/initialized";
+const backend = "http://" + env.LEMMY_UI_LEMMY_INTERNAL_HOST;
+const dnsName = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+function writeAtomic(path, data, mode = 0o600) {
+  fs.writeFileSync(path + ".tmp", data, {mode});
+  fs.renameSync(path + ".tmp", path);
+}
+
+function continuePage(address, text, seconds) {
+  return '<!doctype html><html lang="en"><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta http-equiv="refresh" content="' + seconds + ';url=' + address + '">' +
+    '<title>Lemmy</title><body style="font:18px/1.5 system-ui;margin:10vh auto;max-width:34rem;padding:1rem">' +
+    '<h1>Lemmy</h1><p>' + text + '</p><a href="' + address + '">Continue to Lemmy</a></body></html>';
+}
+
+async function start() {
+  if (!password || !env.MEDIA_KEY || !/^[a-z0-9.-]+:[0-9]+$/i.test(lanHost)) {
+    throw Error("Missing Umbrel instance settings");
+  }
+  let host = fs.existsSync(hostnameFile) ? fs.readFileSync(hostnameFile, "utf8").trim() : "";
+  let selected;
+  const selection = new Promise(resolve => { selected = resolve; });
+  const welcome = fs.readFileSync("/umbrel/setup.html", "utf8").replace("{{LAN}}", lanHost);
+  const pending = continuePage("/umbrel-launch", "Lemmy is preparing the database and your administrator account. This page refreshes automatically.", 4);
+  const digest = value => createHash("sha256").update(value).digest();
+
+  const listener = http.createServer(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'self'");
+    function send(code, body, html = false) {
+      res.writeHead(code, {"Content-Type": html ? "text/html; charset=utf-8" : "text/plain; charset=utf-8"});
+      res.end(body);
+    }
+    if (req.method === "GET" || req.method === "HEAD") {
+      if (req.url !== "/" && req.url !== "/umbrel-launch" && req.url !== "/umbrel-setup") {
+        res.setHeader("Retry-After", "5");
+        return send(503, "Lemmy setup is in progress.");
+      }
+      return send(200, host ? pending : welcome, true);
+    }
+    if (host) return send(409, "The permanent address has already been selected.");
+    if (req.method !== "POST" || req.url !== "/umbrel-setup") return send(404, "Unknown setup route.");
+    if (req.headers["sec-fetch-site"] === "cross-site") return send(403, "Open setup directly on your Umbrel.");
+    if (req.headers["content-type"]?.split(";")[0] !== "application/x-www-form-urlencoded") return send(415, "Submit the setup form.");
+    try {
+      let body = "";
+      for await (const chunk of req) {
+        body += chunk;
+        if (Buffer.byteLength(body) > 4096) return send(413, "Form is too large.");
+      }
+      const form = new URLSearchParams(body);
+      if (!timingSafeEqual(digest(form.get("password") || ""), digest(password))) return send(403, "Incorrect Lemmy app password. Go back and try again.");
+      const mode = form.get("mode");
+      const domain = (form.get("domain") || "").trim().toLowerCase();
+      if (mode !== "local" && (mode !== "public" || !dnsName.test(domain) || /\.(local|localhost)$/.test(domain))) {
+        return send(400, "Enter a public hostname without a scheme, port or path. Go back to try again.");
+      }
+      if (host) return send(409, "The permanent address has already been selected.");
+      const authority = mode === "local" ? lanHost : domain;
+      writeAtomic(hostnameFile, authority + "\n");
+      host = authority;
+      send(200, pending, true);
+      selected();
+    } catch (error) {
+      if (!res.headersSent) send(500, "Could not save the instance address.");
+      console.error("Could not complete the first-run form:", error.code || error.name);
+    }
+  });
+  listener.headersTimeout = 15000;
+  listener.requestTimeout = 15000;
+  await new Promise((resolve, reject) => listener.once("error", reject).listen(1234, "0.0.0.0", resolve));
+  if (!host) await selection;
+  // Only LAN mode stores a port. Retain the original choice across hostname changes.
+  const local = host.includes(":");
+  const config = {
+    hostname: host, tls_enabled: true, bind: "0.0.0.0",
+    pictrs: {url: "http://media:8080/", api_key: env.MEDIA_KEY},
+  };
+  if (env.LEMMY_SMTP_SERVER || env.LEMMY_SMTP_FROM) {
+    if (!env.LEMMY_SMTP_SERVER || !env.LEMMY_SMTP_FROM) throw Error("Set both the SMTP server and sender address");
+    config.email = {smtp_server: env.LEMMY_SMTP_SERVER, smtp_from_address: env.LEMMY_SMTP_FROM, tls_type: env.LEMMY_SMTP_TLS || "starttls"};
+    if (env.LEMMY_SMTP_USER) config.email.smtp_login = env.LEMMY_SMTP_USER;
+    if (env.LEMMY_SMTP_PASSWORD) config.email.smtp_password = env.LEMMY_SMTP_PASSWORD;
+  }
+  if (local) {
+    // Serve LAN image previews from their original, authenticated TLS address.
+    config.pictrs.image_mode = "None";
+    writeAtomic("/settings/local-only", "");
+  }
+  const provisioning = !fs.existsSync(initialized);
+  const bootstrap = new URL(backend);
+  bootstrap.port = "8540";
+  if (provisioning) {
+    const setup = {admin_username: "admin", admin_password: password, site_name: "Lemmy"};
+    writeAtomic("/settings/bootstrap.json", JSON.stringify({...config, port: 8540, setup}));
+  }
+  writeAtomic("/settings/config.json", JSON.stringify(config));
+  async function waitForSite(endpoint) {
+    for (;;) {
+      try {
+        const response = await fetch(endpoint + "/api/v3/site", {signal: AbortSignal.timeout(4000)});
+        if (response.ok && (await response.json()).site_view.local_site.site_setup) return;
+      } catch {}
+      await delay(1500);
+    }
+  }
+  if (provisioning) {
+    await waitForSite(bootstrap.origin);
+    const call = async (path, method, data, jwt) => {
+      const headers = {"Content-Type": "application/json"};
+      if (jwt) headers.Authorization = "Bearer " + jwt;
+      const response = await fetch(bootstrap.origin + "/api/v3/" + path, {method, headers, body: JSON.stringify(data)});
+      if (!response.ok) throw Error("Lemmy setup " + path + " returned " + response.status);
+      return response.json();
+    };
+    const {jwt} = await call("user/login", "POST", {username_or_email: "admin", password});
+    await call("site", "PUT", {registration_mode: "Closed", federation_enabled: !local}, jwt);
+    writeAtomic(initialized, "1\n");
+    fs.rmSync("/settings/bootstrap.json", {force: true});
+  }
+  await waitForSite(backend);
+  const url = "https://" + host + "/";
+  writeAtomic("/launch/index.html", continuePage(url, "Opening your instance at " + host + ".", 0), 0o644);
+  listener.closeAllConnections();
+  await new Promise(resolve => listener.close(resolve));
+}
+start().catch(error => { console.error(error.message); process.exit(1); });
