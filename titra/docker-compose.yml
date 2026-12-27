@@ -5,10 +5,13 @@ services:
       APP_PORT: 3000
 
   web:
-    image: titraio/titra:v1.3.0@sha256:babef3b6c2c2c6681f07f1b958c5d3f89a001c42ff6e90920b87fd05acf67088
+    image: titraio/titra:v1.3.1@sha256:61f5a8753ab0554aff06445fd1e796ccf81f6f9771e725f3f66a89a7f8b8051c
     restart: on-failure
     depends_on:
       - titra-mongodb
+    env_file:
+      - path: ${APP_DATA_DIR}/data/webhook.env
+        required: false
     environment:
       ROOT_URL: "http://${DEVICE_DOMAIN_NAME}:3471"
       MONGO_URL: "mongodb://titra:${APP_SEED}@titra-mongodb:27017/titra?authSource=admin&directConnection=true"

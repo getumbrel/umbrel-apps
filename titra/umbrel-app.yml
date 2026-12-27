@@ -11,7 +11,7 @@ environment:
 name: Titra
 tagline: A simple time tracker for teams
 category: files
-version: "1.3.0"
+version: "1.3.1"
 port: 3471
 description: >-
   Titra is time tracking for freelancers and small teams. Log hours against your customers, projects and tasks, see where the time went, and turn it into numbers you can bill.
@@ -40,11 +40,18 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  - Reports and exports now include all time entries from the last day of the selected date range.
-  - Visitors can filter a shared dashboard by date within the period you shared.
-  - Project columns in the Timeline now stay visible when you switch views.
+  Before updating, if you use a verification webhook, set up authentication or Titra will reject incoming events. If you don't use this feature, no action is needed.
 
-  Full release notes can be found at https://github.com/titraio/titra/releases/tag/v1.3.0
+  Create a private file named `data/webhook.env` in Titra's app directory on your Umbrel. Add exactly one line in `NAME=value` format:
+
+  - For a generic webhook, set `TITRA_WEBHOOK_TOKEN` to a new random token of at least 32 characters. Configure the sender to use the same token as a Bearer token over HTTPS.
+  - For Stripe, set `TITRA_WEBHOOK_STRIPE_SIGNING_SECRET` to the signing secret for your webhook endpoint, not your API key.
+
+  Titra now checks credentials instead of relying on allowed domains. Check delivery after updating and review any missed events.
+
+  Setup guide: https://wiki.titra.io/books/administration/page/optional-administration-tabs#bkmrk-webhook-verification
+
+  Full release notes can be found at https://github.com/titraio/titra/releases/tag/v1.3.1
 dependencies: []
 path: ""
 defaultUsername: ""
