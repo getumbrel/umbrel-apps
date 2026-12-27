@@ -6,10 +6,14 @@ services:
       APP_HOST: hermes-agent_web_1
       # Hermes's Webapp, served by the gateway.
       APP_PORT: 9120
+      # Hermes's own apps, and Murmur on a computer, connect without the Umbrel login's cookie. Hermes checks
+      # these addresses itself, and an app gets its sign-in behind the login. Never add /auth/login,
+      # /auth/callback or /auth/native/authorize: Hermes signs in whoever reaches those.
+      PROXY_AUTH_WHITELIST: "/api/*,/auth/native/token,/auth/native/refresh,/auth/native/logout"
 
   # Hermes's Webapp and messaging gateway, supervised by upstream s6.
   web:
-    image: ghcr.io/getumbrel/hermes-agent-umbrel:v1.1.1-1@sha256:ab493cca5872adc8dcf269bb330c18fc808ded2bc9c5735d8770097c9eceb4f5
+    image: ghcr.io/getumbrel/hermes-agent-umbrel:v1.1.1-3@sha256:b315586ca4918f4eea915e3ae2b609f0936b3b53342f6165a72047478fa39009
     restart: on-failure
     stop_grace_period: 1m
     volumes:
@@ -20,8 +24,9 @@ services:
       HERMES_UMBREL_WEBAPP_PORT: "9120"
       # umbrelOS's login is the sign-in: the Webapp signs a browser in by itself.
       HERMES_UMBREL_SIGNIN: "1"
-      # "none" opens the app whether "Require Umbrel login" is on or off. Without this, nobody can open it.
-      HERMES_UMBREL_LOGIN_URL: "none"
+      # This app's own address, where the Webapp asks whether "Require Umbrel login" is on. It opens either way,
+      # and turning that off and on again signs everyone out. The addresses above rely on it: never "none".
+      HERMES_UMBREL_LOGIN_URL: "http://${GATEWAY_IP}:${APP_PROXY_PORT}/"
       # The key Murmur reaches the Webapp's API with (exports.sh; Murmur's package derives the same).
       HERMES_DASHBOARD_SESSION_TOKEN: ${APP_HERMES_AGENT_WEBAPP_KEY}
       HERMES_GATEWAY_BOOTSTRAP_STATE: "running"
