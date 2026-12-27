@@ -33,7 +33,7 @@ services:
         fi
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.49@sha256:70a0ac743715d3b869661c098c35322ade4396848d95c2bb935ec152c0c5ba78
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.52@sha256:97993fee34748f9ba51a26b2d257f5d36efdd98af8b4003d56bf5495eab6d0f4
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -54,7 +54,7 @@ services:
     environment:
       NODE_ENV: production
       LS_COIN: bch
-      LS_APP_VERSION: "1.5.32"
+      LS_APP_VERSION: "1.5.34"
       APP_PASSWORD: ${APP_PASSWORD}
       CONFIG_DIR: /data/lonestrike
       CASH_POOL_DIR: /data/pool
@@ -73,14 +73,14 @@ services:
       STRATUM_SV2_CHECK_HOST: lonestrike-cash_sv2-pool_1
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.49@sha256:a77a29b90773f21a2ef7f441f364d99fa4673f00952d9eb72ea905b134c0f090
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.52@sha256:cd95dea7556fe8c17fc8eac0e10058fb65b277852d9f42b877abb4223a1b3739
     restart: on-failure
     security_opt:
       - no-new-privileges:true
     environment:
       API_HOST: lonestrike-cash_api_1
       LS_COIN: bch
-      LS_APP_VERSION: "1.5.32"
+      LS_APP_VERSION: "1.5.34"
     depends_on:
       - api
 
@@ -103,7 +103,7 @@ services:
       - "3383:3333"
 
   dashboard:
-    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:8a1b7cd15476da7fe4e07315acc06943b563a999@sha256:69ff21aa65d97df6b90d927e1017244fb4ab62c830bfa77b1176f558b89a630d
+    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:73c7940a12a6467f0b30016371d1d6fcad4fa653@sha256:e2215d43f6760fbc60bed8a1b17cb9037a2750c9646ddfe2f973fbcd4302a710
     restart: on-failure
     init: true
     environment:
@@ -114,7 +114,7 @@ services:
       RPC_PORT: "${APP_BITCOIN_CASH_NODE_RPC_PORT}"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
-      APP_VERSION: v1.5.32
+      APP_VERSION: v1.5.34
       # SV2 pool monitoring API, by this app's container name
       SV2_MON_URL: http://lonestrike-cash_sv2-pool_1:9090
       # Required to change settings. umbrelOS shows it to the owner
