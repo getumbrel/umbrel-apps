@@ -5,7 +5,7 @@ storage:
 name: Kimai
 tagline: Time tracking, timesheets and invoices for client work
 category: files
-version: "2.77.0"
+version: "2.78.0"
 port: 8734
 description: >-
   Kimai tracks the hours you work and turns them into invoices. It's made for freelancers, studios and companies that bill by time.
@@ -39,15 +39,16 @@ defaultPassword: "changeme"
 deterministicPassword: false
 dependencies: []
 releaseNotes: |-
-  **Before updating**, back up Kimai. If you're upgrading from before 2.71, switch integrations that use API passwords to API access tokens.
+  **Before updating**, back up Kimai. If an integration uses an API token to update its own account, remove the `email` field from those requests. Kimai now rejects requests that include it, even if the address hasn't changed.
 
-  If you maintain a plugin that writes to the API through a browser session, use Kimai's API helper or send the `X-Requested-With: Kimai` header. This doesn't affect API tokens. If you're also skipping 2.76, rename fields and preferences starting with `_` that your plugin needs to search or edit through the API.
+  If you're upgrading from before 2.71, replace API passwords with access tokens. If you still use the original default admin password, sign in after updating with the new password in Umbrel (right-click Kimai → Settings → Default credentials). Update any integrations that used the old password. Custom passwords won't change.
 
-  If you still use the original default admin password, use the new password shown in Umbrel after updating (right-click Kimai → Settings → Default credentials). Update any integrations that use the old password. Passwords you set yourself won't change.
+  If you maintain a plugin and are skipping 2.77, use Kimai's API helper for browser-based writes. If you're also skipping 2.76, rename any fields or preferences starting with `_` that your plugin needs to search or edit through the API.
 
-  - Kimai now blocks other websites from making changes through your signed-in browser session.
-  - Sensitive actions such as deleting time entries now require a full sign-in, not just a remembered login.
-  - Kimai limits what custom invoice and export templates can do to better protect your data.
+  - Kimai now stores API tokens as hashes. Existing tokens keep working, but you'll need new ones if you downgrade without restoring a backup.
+  - Team permissions now apply to more reports, including weekly hours and monthly project totals.
+  - Two-factor sign-in now prevents reuse of a one-time code.
+  - You can now remove filters correctly on lists that span multiple pages.
 
-  For full release notes, visit https://github.com/kimai/kimai/releases/tag/2.77.0
+  For full release notes, visit https://github.com/kimai/kimai/releases/tag/2.78.0
 path: ""
