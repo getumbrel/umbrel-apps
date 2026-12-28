@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a101d">
+  <link rel="icon" href="/eclair.svg">
+  <link rel="stylesheet" href="/style.css">
+  <title>Eclair · Lightning node</title>
+  <script defer src="/qrcode.js"></script>
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <div class="brand"><img alt="" src="/eclair.svg" width="48" height="48">Eclair</div>
+    <div class="identity"><span class="chain" id="chain">Node</span><span class="signal" id="signal" role="status">Starting</span></div>
+  </div></header>
+  <main class="wrap">
+    <div class="pagehead">
+      <div><h1 id="page-title">Overview</h1><p id="subtitle">Connecting to your Lightning node…</p></div>
+      <button id="refresh" title="Refresh now" aria-label="Refresh now"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M4.6 9a8 8 0 0 1 13.2-2.6L20 10M4 14l2.2 3.6A8 8 0 0 0 19.4 15"/></svg></button>
+    </div>
+    <nav aria-label="Dashboard">
+      <button data-panel="overview" aria-current="page">Overview</button>
+      <button data-panel="payments">Payments</button>
+      <button data-panel="connections">Channels</button>
+      <button data-panel="system">Setup</button>
+    </nav>
+    <section id="message" aria-live="polite" class="notice" hidden><div class="notice-icon" aria-hidden="true">i</div><div><h2 id="message-title"></h2><p id="message-body"></p></div></section>
+    <section id="overview">
+      <div id="metrics" hidden>
+        <div class="hero">
+          <div class="hero-copy">
+            <div class="eyebrow">Available to send</div>
+            <div class="amount"><span id="send">—</span> <small>sat</small></div>
+            <div class="receive">Available to receive <strong id="receive">—</strong></div>
+          </div>
+          <div class="art" aria-hidden="true"><img src="/eclair.svg" width="320" height="320" alt=""></div>
+          <div class="account">
+            <div><span>On-chain balance</span><b id="balance"></b></div>
+            <div><span>Active channels</span><b id="active"></b></div>
+            <div><span>Connected peers</span><b id="connected"></b></div>
+          </div>
+        </div>
+        <div class="cols">
+          <section class="box"><h2>Node identity</h2>
+            <dl><div><dt>Alias</dt><dd id="alias"></dd></div><div><dt>Public key</dt><dd><button id="pubkey" class="copy" title="Copy public key"></button></dd></div><div><dt>Peer port</dt><dd id="port"></dd></div></dl>
+          </section>
+          <section class="box"><h2>Chain sync</h2>
+            <dl><div><dt>Bitcoin Core</dt><dd id="coreHeight"></dd></div><div><dt>Eclair</dt><dd id="height"></dd></div><div><dt>Unconfirmed balance</dt><dd id="pending"></dd></div></dl>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="payments" hidden>
+      <div class="cols pay-grid">
+        <form class="box" id="pay">
+          <h2><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></span>Send payment</h2>
+          <label>Lightning invoice<textarea rows="2" name="invoice" required maxlength="6800" placeholder="Paste a BOLT11 invoice" autocomplete="off" spellcheck="false"></textarea></label>
+          <div class="pair">
+            <label>Amount · sat<input type="number" min="1" max="1000000000" name="amount" placeholder="If unspecified"></label>
+            <label>Max fee · sat<input type="number" min="0" max="1000000" name="fee" value="10" required></label>
+          </div>
+          <button class="primary" type="submit">Review payment</button>
+        </form>
+        <form class="box" id="invoice">
+          <h2><span class="glyph in" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19 5 5 19M5 6v13h13"/></svg></span>Receive payment</h2>
+          <div class="pair">
+            <label>Amount · sat<input type="number" min="1" max="1000000000" name="amount" placeholder="Amount" required></label>
+            <label>Expires in<select name="expiry"><option value="600">10 minutes</option><option value="3600" selected>1 hour</option><option value="86400">24 hours</option></select></label>
+          </div>
+          <label>Description<input name="description" placeholder="What is this for?" maxlength="150" required></label>
+          <label class="tick"><input type="checkbox" name="hints">Share private routing hints with payer</label>
+          <button class="primary mint" type="submit">Create invoice</button>
+        </form>
+      </div>
+      <div class="box"><div class="row"><h2>Recent payments</h2><span class="count">Settled</span></div><div id="history"></div></div>
+    </section>
+    <section id="connections" hidden>
+      <div class="bar" id="manage"><button class="primary" id="newchannel">Open channel</button><button class="secondary" id="newpeer">Connect peer</button><button class="secondary" id="deposit">Fund wallet</button></div>
+      <div class="box"><div class="row"><h2>Channel liquidity</h2><span class="count" id="routes-count"></span></div>
+        <p>Only enabled channels with a connected peer contribute to the overview.</p><div id="routes"></div></div>
+      <div class="box"><div class="row"><h2>Peers</h2><span class="count" id="peers-count"></span></div><div id="peers"></div></div>
+      <p class="note">Select a public key to copy it. Channel balances exclude reserves. Relay fees apply to all channels with a peer.</p>
+    </section>
+    <section id="system" hidden>
+      <div id="system-checks"></div>
+      <section class="box"><h2>Signing &amp; backups</h2>
+        <dl><div><dt>Wallet in Bitcoin Core</dt><dd id="wallet">Not verified</dd></div><div><dt>Local channel snapshot</dt><dd id="backup">No snapshot reported</dd></div></dl>
+        <p>The local snapshot shares the node’s disk. Store an encrypted copy elsewhere. For recovery you need the signer, both seeds, the matching wallet and the latest channel state. Running a stale copy or two instances at once can cause loss of funds.</p>
+        <details><summary>Files to protect</summary><p>Under <code>/state/live</code> in the node container, keep <code>eclair-signer.conf</code>, <code>node_seed.dat</code>, <code>channel_seed.dat</code> and the current <code>eclair.sqlite.bak</code> inside the network folder. Keep the matching Bitcoin Core wallet backup separately. Follow the package guide before attempting recovery.</p></details>
+      </section>
+      <section class="box"><h2>Local administration</h2><p>In the Umbrel terminal, select the <strong>node</strong> container. The following command reads the node identity. All administrative commands stay in this container.</p>
+        <code class="terminal">bash /app/cli getinfo</code>
+        <p>Do not share terminal access or the data directory. Keep your Umbrel login and Eclair app password private. Anyone with both can spend your funds.</p>
+      </section>
+    </section>
+    <div id="checks" class="box" hidden><div class="row"><h2>Bitcoin Node requirements</h2><span id="core-version" class="count"></span></div><ul id="tests"></ul></div>
+    <footer><span>Eclair 0.14.9 · Lightning node</span><span id="stamp"></span></footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-heading">
+    <div class="row"><h2 id="modal-heading"></h2><button id="cancel" aria-label="Close dialog">×</button></div>
+    <div id="content"></div>
+    <form id="auth" hidden autocomplete="off">
+      <label>Eclair app password<input name="password" type="password" autocomplete="off" maxlength="256" required></label>
+      <p>Find this under Default credentials in Umbrel. Review expires in two minutes or when the invoice expires.</p>
+      <button type="submit" class="primary" id="approve"></button>
+    </form>
+    <form id="connect" hidden>
+      <label>Peer URI<input name="uri" placeholder="public key@host:port" spellcheck="false" maxlength="150" required></label>
+      <p>Use a node public key and a public IPv4 or Tor v3 address. Regtest uses a local IPv4 peer.</p>
+      <button class="primary">Review connection</button>
+    </form>
+    <form id="open" hidden>
+      <label>Connected peer<select name="peer" required></select></label>
+      <label>Capacity · sat<input name="capacity" type="number" min="20000" max="100000000" placeholder="Channel size" required></label>
+      <div class="pair">
+        <label>Rate · sat/vB<input name="rate" type="number" min="1" max="1000" required placeholder="Funding rate"></label>
+        <label>Fee budget · sat<input name="budget" type="number" min="1" max="1000000" required placeholder="Budget"></label>
+      </div>
+      <label class="tick"><input type="checkbox" name="announce">Announce publicly</label>
+      <p>Opening a channel locks on-chain funds. Back up your keys and keep the latest channel state off this device.</p>
+      <button class="primary">Review channel</button>
+    </form>
+    <form id="close" hidden>
+      <input type="hidden" name="channel">
+      <label>Maximum rate · sat/vB<input name="rate" type="number" min="1" max="1000" required placeholder="Closing rate"></label>
+      <p>Request a cooperative close. The peer must agree. Your balance returns to your Eclair wallet after settlement.</p>
+      <button class="primary">Review close</button>
+    </form>
+    <form id="fees" hidden>
+      <input type="hidden" name="peer">
+      <div class="pair">
+        <label>Base · msat<input name="base" type="number" min="0" max="10000000" required></label>
+        <label>Rate · ppm<input name="ppm" type="number" min="0" max="1000000" required></label>
+      </div>
+      <p>This changes the relay fees for all channels to the selected peer.</p>
+      <button class="primary">Review fees</button>
+    </form>
+    <p id="feedback" aria-live="polite"></p>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

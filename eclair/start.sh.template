@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Required-value expansions keep runtime variables local to this container when Umbrel renders the template.
+umask 077
+cd "$(dirname "$0")"
+: "${STATE:=/state}" "${VIEW:=/view}" "${WORK:=/tmp/runtime}"
+export STATE VIEW
+mkdir -p "${STATE:?}/cache" "${VIEW:?}" "${WORK:?}"
+chmod 700 "${STATE:?}" "${STATE:?}/cache" "${VIEW:?}" "${WORK:?}"
+status() {
+  printf '{"phase":"%s","time":%s}\n' "$1" "$(date +%s)" >"${VIEW:?}/.startup"
+  mv -f "${VIEW:?}/.startup" "${VIEW:?}/status.json"
+}
+trap 'status distribution_error' ERR
+version=eclair-node-0.14.9-685cea5
+zip="${STATE:?}/cache/${version:?}-bin.zip"
+hash=0b50fae809b4b82e41206950775d4728c1d3662a84019e1b1c13f5af2eda4d54
+verify() { printf '%s  %s\n' "${hash:?}" "$1" | sha256sum --check --status; }
+if ! test -s "${zip:?}" || ! verify "${zip:?}"; then
+  status download
+  curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 300 \
+    -o "${zip:?}.partial" "https://github.com/ACINQ/eclair/releases/download/v0.14.9/${version:?}-bin.zip"
+  verify "${zip:?}.partial"
+  mv -f "${zip:?}.partial" "${zip:?}"
+fi
+status starting
+run=$(mktemp -d "${WORK:?}/launch.XXXXXXXX")
+(cd "${run:?}" && jar xf "${zip:?}" "${version:?}/lib")
+case "${JVM_HEAP:-1024m}" in 768m|1024m|1536m|2048m) ;; *) exit 64 ;; esac
+cat Node.java Control.java > "${run:?}/Node.java"
+exec java -XX:-UseBASE64Intrinsics -XX:ActiveProcessorCount=4 "-Xmx${JVM_HEAP:-1024m}" \
+  "-Duser.home=${WORK:?}" "-Declair.datadir=${STATE:?}/live" -Djava.net.preferIPv4Stack=true \
+  -cp "${run:?}/${version:?}/lib/eclair-node_2.13-0.14.9.jar:${run:?}/${version:?}/lib/*" "${run:?}/Node.java"
