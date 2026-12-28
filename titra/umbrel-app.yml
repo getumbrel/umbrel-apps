@@ -11,7 +11,7 @@ environment:
 name: Titra
 tagline: A simple time tracker for teams
 category: files
-version: "1.3.1"
+version: "1.3.2"
 port: 3471
 description: >-
   Titra is time tracking for freelancers and small teams. Log hours against your customers, projects and tasks, see where the time went, and turn it into numbers you can bill.
@@ -40,18 +40,16 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  Before updating, if you use a verification webhook, set up authentication or Titra will reject incoming events. If you don't use this feature, no action is needed.
+  Before updating from a version older than 1.3.1, set up authentication if you use verification webhooks. Otherwise, Titra will reject incoming events. In Titra's app directory on your Umbrel, create a private `data/webhook.env` file with one `NAME=value` line:
 
-  Create a private file named `data/webhook.env` in Titra's app directory on your Umbrel. Add exactly one line in `NAME=value` format:
+  - For a generic webhook, set `TITRA_WEBHOOK_TOKEN` to a random token of at least 32 characters. Have the sender use the same Bearer token over HTTPS.
+  - For Stripe, set `TITRA_WEBHOOK_STRIPE_SIGNING_SECRET` to the endpoint's signing secret, not your API key.
 
-  - For a generic webhook, set `TITRA_WEBHOOK_TOKEN` to a new random token of at least 32 characters. Configure the sender to use the same token as a Bearer token over HTTPS.
-  - For Stripe, set `TITRA_WEBHOOK_STRIPE_SIGNING_SECRET` to the signing secret for your webhook endpoint, not your API key.
+  After updating, existing public dashboard links stop working until a Titra administrator approves them. In Administration → Dashboards, choose “Review and authorize” for each link you want to keep. Check the project, customer, team member, dates and password protection before confirming. Approved links keep their original URLs and passwords.
 
-  Titra now checks credentials instead of relying on allowed domains. Check delivery after updating and review any missed events.
+  This update also tightens access to private projects and prevents inactive accounts from using the API.
 
-  Setup guide: https://wiki.titra.io/books/administration/page/optional-administration-tabs#bkmrk-webhook-verification
-
-  Full release notes can be found at https://github.com/titraio/titra/releases/tag/v1.3.1
+  Full release notes can be found at https://github.com/titraio/titra/releases/tag/v1.3.2
 dependencies: []
 path: ""
 defaultUsername: ""
