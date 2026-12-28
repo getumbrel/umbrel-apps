@@ -1,0 +1,528 @@
+# Based on supabase/supabase self-hosted/v0.8.6. Only Envoy faces the Umbrel HTTPS proxy.
+services:
+
+  app_proxy:
+    environment:
+      APP_HOST: supabase_gateway_1
+      APP_PORT: 8000
+      PROXY_AUTH_WHITELIST: /auth/v1/*,/rest/v1/*,/storage/v1/*,/realtime/v1/*,/functions/v1/*,/graphql/v1
+      PROXY_TIMEOUT: 420000
+
+  # This offline job must finish successfully before Postgres can start.
+  prepare:
+    image: supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
+    restart: 'no'
+    network_mode: none
+    entrypoint:
+      - /bin/bash
+      - /prepare.sh
+    volumes:
+      - ${APP_DATA_DIR}/data/state:/state
+      - ${APP_DATA_DIR}/runtime-0.8.6/prepare.sh:/prepare.sh:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/functions:/defaults:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  db:
+    image: supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
+    restart: on-failure
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=fatal
+    networks:
+      - backend
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    stop_grace_period: 90s
+    volumes:
+      - ${APP_DATA_DIR}/runtime-0.8.6/db/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/db/webhooks.sql:/docker-entrypoint-initdb.d/init-scripts/98-webhooks.sql:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
+      - ${APP_DATA_DIR}/data/state/db:/var/lib/postgresql/data
+      - ${APP_DATA_DIR}/runtime-0.8.6/db/_supabase.sql:/docker-entrypoint-initdb.d/migrations/97-_supabase.sql:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/db/logs.sql:/docker-entrypoint-initdb.d/migrations/99-logs.sql:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/db/pooler.sql:/docker-entrypoint-initdb.d/migrations/99-pooler.sql:ro
+      - ${APP_DATA_DIR}/data/state/config:/etc/postgresql-custom
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: '5432'
+      POSTGRES_PORT: '5432'
+      PGPASSWORD: ${APP_SUPABASE_DB:?Supabase exports missing}
+      POSTGRES_PASSWORD: ${APP_SUPABASE_DB:?Supabase exports missing}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_EXP: '3600'
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U postgres -h 127.0.0.1 && test -s /etc/postgresql-custom/pgsodium_root.key && (test -e /etc/postgresql-custom/.started || touch /etc/postgresql-custom/.started)
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  meta:
+    image: supabase/postgres-meta:v0.100.1@sha256:fb86956e979d155e44db9ab3a410177de84030472f71ef9119969c2cd50cc025
+    restart: on-failure
+    init: true
+    networks:
+      - backend
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      PG_META_PORT: 8080
+      PG_META_DB_HOST: db
+      PG_META_DB_PORT: '5432'
+      PG_META_DB_NAME: postgres
+      PG_META_DB_USER: postgres
+      PG_META_DB_PASSWORD: ${APP_SUPABASE_DB:?Supabase exports missing}
+      CRYPTO_KEY: ${APP_SUPABASE_META:?Supabase exports missing}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://localhost:8080/health').then((r) => {if (r.status !== 200) throw new Error(r.status)})
+      timeout: 5s
+      interval: 5s
+      retries: 12
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  auth:
+    image: supabase/gotrue:v2.199.0@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
+    restart: on-failure
+    networks:
+      - backend
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: https://${APP_SUPABASE_DOMAIN:?Supabase exports missing}:${APP_PROXY_PORT}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${APP_SUPABASE_DB:?Supabase exports missing}@db:5432/postgres
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
+      GOTRUE_SITE_URL: https://${APP_SUPABASE_DOMAIN:?Supabase exports missing}:${APP_PROXY_PORT}
+      GOTRUE_URI_ALLOW_LIST: ''
+      GOTRUE_DISABLE_SIGNUP: 'true'
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: '3600'
+      GOTRUE_JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      GOTRUE_JWT_ISSUER: https://${APP_SUPABASE_DOMAIN:?Supabase exports missing}:${APP_PROXY_PORT}/auth/v1
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
+      GOTRUE_MAILER_AUTOCONFIRM: 'false'
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      GOTRUE_EXTERNAL_PHONE_ENABLED: 'false'
+      GOTRUE_SMS_AUTOCONFIRM: 'false'
+      GOTRUE_SMTP_SENDER_NAME: Supabase
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --no-verbose
+        - --tries=1
+        - --spider
+        - http://localhost:9999/health
+      timeout: 5s
+      interval: 5s
+      retries: 12
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  rest:
+    image: postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
+    restart: on-failure
+    command:
+      - postgrest
+    networks:
+      - backend
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${APP_SUPABASE_DB:?Supabase exports missing}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public,graphql_public
+      PGRST_DB_MAX_ROWS: '1000'
+      PGRST_DB_EXTRA_SEARCH_PATH: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_ADMIN_SERVER_HOST: localhost
+      PGRST_JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      PGRST_APP_SETTINGS_JWT_EXP: '3600'
+    healthcheck:
+      test:
+        - CMD
+        - postgrest
+        - --ready
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  realtime:
+    image: supabase/realtime:v2.177.1@sha256:d7592d8b5dc9dff915ffe4494b32b55cd3e3453f8a60a36ca24e0a97d46b600d
+    restart: on-failure
+    entrypoint:
+      - /bin/sh
+      - /docker-entrypoint.sh
+    command:
+      - /app/bin/server
+    networks:
+      - backend
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ${APP_DATA_DIR}/runtime-0.8.6/realtime/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: '5432'
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${APP_SUPABASE_DB:?Supabase exports missing}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: ${APP_SUPABASE_CIPHER:?Supabase exports missing}
+      API_JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      SECRET_KEY_BASE: ${APP_SUPABASE_REALTIME:?Supabase exports missing}
+      METRICS_JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      RELEASE_COOKIE: ''
+      ERL_AFLAGS: -proto_dist inet_tcp
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ''
+      RLIMIT_NOFILE: '10000'
+      APP_NAME: realtime
+      SEED_SELF_HOST: 'true'
+      RUN_JANITOR: 'true'
+      DISABLE_HEALTHCHECK_LOGGING: 'true'
+      SELF_HOST_TENANT_NAME: realtime-dev
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'curl -fsS -o /dev/null -H "Authorization: Bearer ${APP_SUPABASE_ANON:?Supabase exports missing}" http://127.0.0.1:4000/api/tenants/realtime-dev/health'
+      timeout: 5s
+      interval: 10s
+      retries: 12
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  imgproxy:
+    image: ghcr.io/imgproxy/imgproxy:v4.0.25@sha256:cad8bfc8031d75efaeab622454f62a3e10dd1fe3a21056d40ab67aed812388cb
+    restart: on-failure
+    networks:
+      - backend
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    volumes:
+      - ${APP_DATA_DIR}/data/state/storage:/var/lib/storage:ro
+    environment:
+      IMGPROXY_BIND: :5001
+      IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
+      IMGPROXY_USE_ETAG: 'false'
+      IMGPROXY_AUTO_WEBP: 'true'
+      IMGPROXY_JPEG_PROGRESSIVE: 'true'
+      IMGPROXY_FORMAT_QUALITY: jpeg=80,avif=62,webp=80
+      IMGPROXY_MAX_SRC_RESOLUTION: 16.8
+      IMGPROXY_MAX_SRC_FILE_SIZE: 52428800
+      IMGPROXY_MAX_ANIMATION_FRAMES: 150
+    healthcheck:
+      test:
+        - CMD
+        - imgproxy
+        - health
+      timeout: 5s
+      interval: 5s
+      retries: 12
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  storage:
+    image: supabase/storage-api:v1.98.7@sha256:4d72e2a446855a8c5e9c91b5772b39a28e9f492ef032bb30f2bb9e9749efca6f
+    restart: on-failure
+    networks:
+      - backend
+    depends_on:
+      db: {condition: service_healthy}
+      imgproxy:
+        condition: service_started
+    volumes:
+      - ${APP_DATA_DIR}/data/state/storage:/var/lib/storage
+    environment:
+      ANON_KEY: ${APP_SUPABASE_ANON:?Supabase exports missing}
+      SERVICE_KEY: ${APP_SUPABASE_SERVICE:?Supabase exports missing}
+      AUTH_JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      DATABASE_URL: postgres://supabase_storage_admin:${APP_SUPABASE_DB:?Supabase exports missing}@db:5432/postgres
+      STORAGE_PUBLIC_URL: https://${APP_SUPABASE_DOMAIN:?Supabase exports missing}:${APP_PROXY_PORT}
+      REQUEST_ALLOW_X_FORWARDED_PATH: 'true'
+      FILE_SIZE_LIMIT: 52428800
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
+      STORAGE_BACKEND: file
+      GLOBAL_S3_BUCKET: stub
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: stub
+      REGION: stub
+      ENABLE_IMAGE_TRANSFORMATION: 'true'
+      IMGPROXY_URL: http://imgproxy:5001
+      S3_PROTOCOL_ACCESS_KEY_ID: ${APP_SUPABASE_S3_ID:?Supabase exports missing}
+      S3_PROTOCOL_ACCESS_KEY_SECRET: ${APP_SUPABASE_S3_KEY:?Supabase exports missing}
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --no-verbose
+        - --tries=1
+        - --spider
+        - http://storage:5000/status
+      timeout: 5s
+      interval: 5s
+      retries: 12
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  functions:
+    image: supabase/edge-runtime:v1.79.2@sha256:24e7dcf98a5da18ee8bbb2f7ed9de8852bdc482a276d07a4a28312fc12b91deb
+    restart: on-failure
+    mem_limit: 2g
+    command:
+      - start
+      - --user-worker-request-idle-timeout
+      - '150000'
+      - --event-worker
+      - /home/deno/router/events
+      - --main-service
+      - /home/deno/router
+    networks:
+      - backend
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    volumes:
+      - ${APP_DATA_DIR}/data/state/functions:/home/deno/functions:ro
+      - ${APP_DATA_DIR}/data/state/cache:/root/.cache/deno
+      - ${APP_DATA_DIR}/runtime-0.8.6/functions/main:/home/deno/router:ro
+    environment:
+      JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      SUPABASE_URL: http://api-gw:8000
+      SUPABASE_PUBLIC_URL: https://${APP_SUPABASE_DOMAIN:?Supabase exports missing}:${APP_PROXY_PORT}
+      SUPABASE_ANON_KEY: ${APP_SUPABASE_ANON:?Supabase exports missing}
+      SUPABASE_SERVICE_ROLE_KEY: ${APP_SUPABASE_SERVICE:?Supabase exports missing}
+      SUPABASE_PUBLISHABLE_KEYS: '{"default":"${APP_SUPABASE_PUBLISHABLE:?Supabase exports missing}"}'
+      SUPABASE_SECRET_KEYS: '{"default":"${APP_SUPABASE_SECRET:?Supabase exports missing}"}'
+      SUPABASE_DB_URL: postgresql://postgres:${APP_SUPABASE_DB:?Supabase exports missing}@db:5432/postgres
+      VERIFY_JWT: 'true'
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - timeout 1 bash -c '</dev/tcp/127.0.0.1/9000'
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  supavisor:
+    image: supabase/supavisor:2.10.2@sha256:f3b520dbbb6cac7963d82a59c853346e69d0fe1d1900128cfe104a1a0b0832cf
+    restart: on-failure
+    command:
+      - /bin/sh
+      - -c
+      - /app/bin/migrate && /app/bin/supavisor eval "$$(cat /etc/pooler/pooler.exs)" && /app/bin/server
+    networks:
+      - backend
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ${APP_DATA_DIR}/runtime-0.8.6/pooler/pooler.exs:/etc/pooler/pooler.exs:ro
+    environment:
+      PORT: 4000
+      POSTGRES_PORT: '5432'
+      POSTGRES_HOST: db
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${APP_SUPABASE_DB:?Supabase exports missing}
+      DATABASE_URL: ecto://supabase_admin:${APP_SUPABASE_DB:?Supabase exports missing}@db:5432/_supabase
+      CLUSTER_POSTGRES: 'true'
+      SECRET_KEY_BASE: ${APP_SUPABASE_POOL:?Supabase exports missing}
+      VAULT_ENC_KEY: ${APP_SUPABASE_VAULT:?Supabase exports missing}
+      API_JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      METRICS_JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      REGION: local
+      ERL_AFLAGS: -proto_dist inet_tcp
+      POOLER_TENANT_ID: umbrel
+      POOLER_DEFAULT_POOL_SIZE: '20'
+      POOLER_MAX_CLIENT_CONN: '100'
+      POOLER_POOL_MODE: transaction
+      DB_POOL_SIZE: '5'
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -sSfL
+        - --head
+        - -o
+        - /dev/null
+        - http://127.0.0.1:4000/api/health
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  studio:
+    image: supabase/studio:2026.11.30-sha-2135b29@sha256:4f8a96d736c1bfb5a5459c4027961b40ea5d58c8326cf7ccdd161a8f9a818925
+    restart: on-failure
+    init: true
+    networks:
+      - backend
+    depends_on:
+      meta:
+        condition: service_healthy
+    volumes:
+      - ${APP_DATA_DIR}/data/state/snippets:/app/snippets
+      - ${APP_DATA_DIR}/data/state/functions:/app/edge-functions:ro
+    environment:
+      HOSTNAME: 0.0.0.0
+      STUDIO_PG_META_URL: http://meta:8080
+      POSTGRES_PORT: '5432'
+      POSTGRES_HOST: db
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${APP_SUPABASE_DB:?Supabase exports missing}
+      POSTGRES_USER_READ_WRITE: postgres
+      PG_META_CRYPTO_KEY: ${APP_SUPABASE_META:?Supabase exports missing}
+      PGRST_DB_SCHEMAS: public,graphql_public
+      PGRST_DB_MAX_ROWS: '1000'
+      PGRST_DB_EXTRA_SEARCH_PATH: public
+      DEFAULT_ORGANIZATION_NAME: Umbrel
+      DEFAULT_PROJECT_NAME: Local project
+      SUPABASE_URL: http://api-gw:8000
+      SUPABASE_PUBLIC_URL: https://${APP_SUPABASE_DOMAIN:?Supabase exports missing}:${APP_PROXY_PORT}
+      SUPABASE_ANON_KEY: ${APP_SUPABASE_ANON:?Supabase exports missing}
+      SUPABASE_SERVICE_KEY: ${APP_SUPABASE_SERVICE:?Supabase exports missing}
+      AUTH_JWT_SECRET: ${APP_SUPABASE_JWT:?Supabase exports missing}
+      SUPABASE_PUBLISHABLE_KEY: ${APP_SUPABASE_PUBLISHABLE:?Supabase exports missing}
+      SUPABASE_SECRET_KEY: ${APP_SUPABASE_SECRET:?Supabase exports missing}
+      ENABLED_FEATURES_LOGS_ALL: 'false'
+      SNIPPETS_MANAGEMENT_FOLDER: /app/snippets
+      EDGE_FUNCTIONS_MANAGEMENT_FOLDER: /app/edge-functions
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://localhost:3000/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})
+      timeout: 10s
+      interval: 5s
+      retries: 12
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  gateway:
+    image: envoyproxy/envoy:v1.39.6@sha256:1fde8efee875e4e4f6a39a90fe49d9338e1caacce5762034ef9fb4bbb9ad6aed
+    restart: on-failure
+    dns_opt:
+      - ndots:1
+    dns_search: .
+    entrypoint:
+      - /bin/sh
+      - /docker-entrypoint.sh
+    networks:
+      backend:
+        aliases:
+          - api-gw
+          - kong
+    depends_on:
+      studio:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+      rest:
+        condition: service_healthy
+    volumes:
+      - ${APP_DATA_DIR}/runtime-0.8.6/api/envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/api/envoy/cds.yaml:/etc/envoy/cds.yaml:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/api/envoy/lds.template.yaml:/etc/envoy/lds.template.yaml:ro
+      - ${APP_DATA_DIR}/runtime-0.8.6/api/envoy/docker-entrypoint.sh:/docker-entrypoint.sh:ro
+    environment:
+      ANON_KEY: ${APP_SUPABASE_ANON:?Supabase exports missing}
+      SERVICE_ROLE_KEY: ${APP_SUPABASE_SERVICE:?Supabase exports missing}
+      SUPABASE_PUBLISHABLE_KEY: ${APP_SUPABASE_PUBLISHABLE:?Supabase exports missing}
+      SUPABASE_SECRET_KEY: ${APP_SUPABASE_SECRET:?Supabase exports missing}
+      # Use the gateway translation slots for the same internal HS256 roles.
+      ANON_KEY_ASYMMETRIC: ${APP_SUPABASE_ANON:?Supabase exports missing}
+      SERVICE_ROLE_KEY_ASYMMETRIC: ${APP_SUPABASE_SERVICE:?Supabase exports missing}
+      SUPABASE_PUBLIC_URL: https://${APP_SUPABASE_DOMAIN:?Supabase exports missing}:${APP_PROXY_PORT}
+      DASHBOARD_USERNAME: supabase
+      DASHBOARD_PASSWORD: ${APP_PASSWORD:?Missing Umbrel password}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - timeout 1 bash -c '</dev/tcp/127.0.0.1/8000'
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+# Keep Studio and internal services off the shared Umbrel app network.
+networks:
+  backend:
+    driver: bridge
