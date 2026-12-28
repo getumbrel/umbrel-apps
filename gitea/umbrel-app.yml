@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: developer
 name: Gitea
-version: "28.5.0"
+version: "29.0.0"
 tagline: A lightweight self-hosted alternative to GitHub
 description: >-
   Gitea is a lightweight Git server you host yourself, similar to GitHub, GitLab and Bitbucket. Your code, issues and pull requests stay on your own hardware, with as many private repositories as you like.
@@ -46,12 +46,20 @@ path: ""
 defaultUsername: ""
 defaultPassword: ""
 releaseNotes: |-
-  - Gitea now blocks more ways to sign in with a disabled account or reuse a two-factor authentication code.
-  - Commit verification now supports OpenPGP v6 and no longer incorrectly marks SSH signatures from non-collaborators as trusted.
-  - Pull requests now wait for the latest changes to sync before showing that they're ready to merge.
-  - Imports from GitHub now resume automatically after hitting a rate limit.
+  Before updating, check the following:
 
-  Full release notes: https://github.com/go-gitea/gitea/releases/tag/v28.5.0
+  - If you sign in with OpenID 2.0, set up and test another way to sign in. Gitea removes these logins. OpenID Connect is unaffected.
+  - Replace DSA keys and update any SSH clients that rely on SHA-1.
+  - If your scripts send access tokens as URL query parameters, move them to the Authorization header. Gitea now ignores those parameters by default.
+  - Stop Gitea and back up its database, settings and all stored files, including repositories. The database updates automatically on startup. Going back to an older version requires restoring the backup.
+
+  What's new:
+
+  - Review individual commits in a pull request and organize pages in new wikis into folders.
+  - Import repositories from Bitbucket and use SSH for imports and mirrors. Gitea no longer imports repositories from local folders.
+  - Set expiration dates for access tokens and deploy keys. Gitea also fixes cases where mirror and import credentials could be exposed.
+
+  Full release notes: https://github.com/go-gitea/gitea/releases/tag/v29.0.0
 
 torOnly: false
 submitter: Umbrel
