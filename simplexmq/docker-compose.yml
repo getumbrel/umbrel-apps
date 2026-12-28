@@ -18,7 +18,7 @@ services:
         ipv4_address: ${APP_SIMPLEXMQ_TOR_IP}
 
   smp-server:
-    image: simplexchat/smp-server:v7.2.1@sha256:a2b810dc45ebc72eb697fb79f56b89ae7371fc111b7dcc6cdb46d2165edb143c
+    image: simplexchat/smp-server:v7.2.2@sha256:e6b8254fcc5d463d6ee910222a773ab95566c926195c6a50129a3059f74b323a
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m
@@ -41,7 +41,7 @@ services:
         onion="$$(cat /tor/smp/hostname)"
         pub="$$(printf '%s' "$${PUBLIC_ADDRESS:-}" | tr -d '[:space:]' | tr -s ',' | sed 's/^,//; s/,$$//')"
         hosts="$$onion$${pub:+,$$pub}"
-        [ -f "$$ini" ] || smp-server init --yes --store-log --daily-stats --source-code --disable-web --hosting-type owned --fqdn "$$onion" --password "$$PASS" --socks-proxy="${APP_SIMPLEXMQ_TOR_IP}:9050"
+        [ -f "$$ini" ] || smp-server init --yes --accept-reports on --store-log --daily-stats --source-code --disable-web --hosting-type owned --fqdn "$$onion" --password "$$PASS" --socks-proxy="${APP_SIMPLEXMQ_TOR_IP}:9050"
         sed -i "s|^host = .*|host = $$hosts|" "$$ini"
         sed -i "s|^port = .*|port = 5223|" "$$ini"
         sed -i "s|^#* *http = .*|http = 8000|" "$$ini"
@@ -58,7 +58,7 @@ services:
         ipv4_address: ${APP_SIMPLEXMQ_SMP_IP}
 
   xftp-server:
-    image: simplexchat/xftp-server:v7.2.1@sha256:886847ec4ff863b43cd32f9c02a0df15829b479f6ec4a0cf184014ef30b50d3c
+    image: simplexchat/xftp-server:v7.2.2@sha256:f6a6ffc85c399cc54c06e0350814c810011e0b2f764625994a01cac6752f0099
     user: "1000:1000"
     restart: on-failure
     stop_grace_period: 1m
