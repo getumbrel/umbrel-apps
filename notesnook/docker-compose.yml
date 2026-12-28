@@ -1,0 +1,197 @@
+x-discovery: &discovery
+  INSTANCE_NAME: Notesnook on Umbrel
+  SELF_HOSTED: "1"
+  NOTESNOOK_SERVER_HOST: sync
+  NOTESNOOK_SERVER_PORT: 5264
+  IDENTITY_SERVER_HOST: identity
+  IDENTITY_SERVER_PORT: 8264
+  SSE_SERVER_HOST: events
+  SSE_SERVER_PORT: 7264
+  NOTESNOOK_API_SECRET: ${APP_SEED:?Umbrel app seed required}
+  NOTESNOOK_APP_HOST: https://${APP_NOTESNOOK_HOST}:${APP_PROXY_PORT:-8864}
+  IDENTITY_SERVER_URL: https://${APP_NOTESNOOK_HOST}:${APP_PROXY_PORT:-8864}/auth
+  MONOGRAPH_PUBLIC_URL: https://${APP_NOTESNOOK_PUBLISH_HOST}:${APP_PROXY_PORT:-8864}
+
+x-backend: &backend
+  networks: [notesnook]
+  security_opt: [no-new-privileges:true]
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 30s
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: notesnook_web_1
+      APP_PORT: 8080
+      # Native clients and recipients of shared links use Notesnook's own authentication.
+      PROXY_AUTH_ADD: "false"
+    networks: [default, notesnook]
+
+  web:
+    <<: *backend
+    restart: on-failure
+    image: heyfworld/notesnook-web:latest@sha256:7212a8edcfd2098a0551f387a3924827c078928859326e03a394941129685f72
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    environment:
+      WEB_URL: https://${APP_NOTESNOOK_HOST}:${APP_PROXY_PORT:-8864}
+      PUBLISH_NAME: ${APP_NOTESNOOK_PUBLISH_HOST}
+      PUBLISH_URL: https://${APP_NOTESNOOK_PUBLISH_HOST}:${APP_PROXY_PORT:-8864}
+    volumes:
+      # Render only the three public URL variables in the container so nginx keeps its own variables.
+      - ${APP_DATA_DIR}/nginx.conf.template:/umbrel/nginx.conf.template:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        envsubst '$$WEB_URL $$PUBLISH_NAME $$PUBLISH_URL' < /umbrel/nginx.conf.template > /tmp/nginx.conf
+        exec nginx -c /tmp/nginx.conf -g 'daemon off;'
+    depends_on:
+      identity: {condition: service_healthy}
+      sync: {condition: service_healthy}
+      events: {condition: service_healthy}
+      monograph: {condition: service_started}
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:8080/config.js]
+
+  db:
+    <<: *backend
+    restart: on-failure
+    image: mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    user: "999:999"
+    command: [mongod, --replSet, rs0, --bind_ip_all]
+    volumes:
+      - ${APP_DATA_DIR}/data/mongo:/data/db
+    healthcheck:
+      <<: *health
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - 'if (!db.hello().isWritablePrimary) { try { rs.initiate({_id:"rs0",members:[{_id:0,host:"db:27017"}]}) } catch (e) { if (e.codeName !== "AlreadyInitialized") throw e } }; quit(db.hello().isWritablePrimary ? 0 : 1)'
+
+  objects:
+    <<: *backend
+    restart: on-failure
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    user: "1000:1000"
+    environment:
+      MINIO_ROOT_USER: notesnook
+      MINIO_ROOT_PASSWORD: ${APP_NOTESNOOK_S3_PASSWORD}
+      MINIO_BROWSER: "off"
+    command: [server, /data/s3]
+    volumes:
+      - ${APP_DATA_DIR}/data/objects:/data/s3
+    healthcheck:
+      <<: *health
+      test: [CMD, silo, healthcheck, ready]
+
+  bucket:
+    image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z@sha256:b532278b7a3747dbab6fe45eebb40a653efa704e6758e24e9d9ec54fc96c1800
+    networks: [notesnook]
+    depends_on:
+      objects: {condition: service_healthy}
+    restart: on-failure
+    environment:
+      MC_HOST_local: http://notesnook:${APP_NOTESNOOK_S3_PASSWORD}@objects:9000
+    command: [mb, --ignore-existing, local/attachments]
+
+  identity:
+    <<: *backend
+    restart: on-failure
+    image: streetwriters/identity:v1.0-beta.52@sha256:5e6eed47697455e1a549e947edb43d81a8455c8fc1732029494759d95912f545
+    environment:
+      <<: *discovery
+      MONGODB_CONNECTION_STRING: mongodb://db:27017/identity?replicaSet=rs0
+      MONGODB_DATABASE_NAME: identity
+      DISABLE_SIGNUPS: "false"
+      HOME: /state
+    volumes:
+      - ${APP_DATA_DIR}/data/identity:/state
+    entrypoint:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        umask 077
+        # Keep signing keys through updates. The pinned server builds recovery links
+        # without the port or /auth prefix. Adapt its two email templates at startup.
+        work=$$(mktemp -d)
+        cd "$$work"
+        for path in /app/*; do
+          case "$${path##*/}" in Templates|keystore) continue ;; esac
+          ln -s "$$path" .
+        done
+        mkdir -p /state/keystore
+        ln -s /state/keystore keystore
+        cp -R /app/Templates Templates
+        for pair in ConfirmEmail:confirm_link ResetAccountPassword:reset_link; do
+          name=$${pair%:*}
+          key=$${pair#*:}
+          for file in "Templates/$$name.html" "Templates/$$name.txt"; do
+            sed -i "s|{{$$key}}|$${NOTESNOOK_APP_HOST}/_account/confirm?{{ ($$key \\| string.split '?') \\| array.last }}|g" "$$file"
+          done
+        done
+        exec /app/Streetwriters.Identity
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:8264/health]
+
+  sync:
+    <<: *backend
+    restart: on-failure
+    image: streetwriters/notesnook-sync:v1.0-beta.52@sha256:7d34249355eac88e3b0d07c526486710df58da84121aca0fc928c03899126909
+    environment:
+      <<: *discovery
+      MONGODB_CONNECTION_STRING: mongodb://db:27017/?replicaSet=rs0
+      MONGODB_DATABASE_NAME: notesnook
+      S3_SERVICE_URL: https://${APP_NOTESNOOK_HOST}:${APP_PROXY_PORT:-8864}
+      S3_INTERNAL_SERVICE_URL: http://objects:9000
+      S3_BUCKET_NAME: attachments
+      S3_INTERNAL_BUCKET_NAME: attachments
+      S3_ACCESS_KEY_ID: notesnook
+      S3_ACCESS_KEY: ${APP_NOTESNOOK_S3_PASSWORD}
+      S3_REGION: us-east-1
+    depends_on:
+      identity: {condition: service_healthy}
+      bucket: {condition: service_completed_successfully}
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:5264/health]
+
+  events:
+    <<: *backend
+    restart: on-failure
+    image: streetwriters/sse:v1.0-beta.52@sha256:52cad0b1424efe97b556b651aaf32b0ba284289934e8b5b69937600c50f064f4
+    environment: *discovery
+    depends_on:
+      sync: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:7264/health]
+
+  monograph:
+    <<: *backend
+    restart: on-failure
+    image: streetwriters/monograph:1.3.1@sha256:1b7fcf885c8d3cb33ba74354ee32970430f7a6e992de96b61de2e8a310330a66
+    environment:
+      INSTANCE_NAME: Notesnook on Umbrel
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      API_HOST: http://sync:5264
+      PUBLIC_URL: https://${APP_NOTESNOOK_PUBLISH_HOST}:${APP_PROXY_PORT:-8864}
+    depends_on:
+      sync: {condition: service_healthy}
+
+networks:
+  notesnook: {}
