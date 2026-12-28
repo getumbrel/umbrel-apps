@@ -1,0 +1,343 @@
+import { makeStreet, avatar } from './street.mjs'
+const el = (id) => document.getElementById(id)
+const num = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
+const when = (t) => new Date(t * 1000).toLocaleString()
+const short = (id) => id.slice(0, 7) + '…' + id.slice(-6)
+const sizes = (n) => (n >= 1e6 ? [num(n / 1e6), 'MvB'] : n >= 1e3 ? [num(n / 1e3), 'kvB'] : [num(n), 'vB'])
+const names = { main: 'Mainnet', test: 'Testnet', testnet4: 'Testnet 4', regtest: 'Regtest', signet: 'Signet' }
+const modal = el('detail')
+const content = el('content')
+let state,
+  view = 'transactions',
+  paused = matchMedia('(prefers-reduced-motion: reduce)').matches
+let timer,
+  messageTimer,
+  street,
+  etag,
+  watching,
+  lookupId = 0
+
+function age(t) {
+  const s = Math.max(0, Math.floor(Date.now() / 1000 - t))
+  return s < 60
+    ? s + 's ago'
+    : s < 3600
+      ? Math.floor(s / 60) + 'm ago'
+      : s < 86400
+        ? Math.floor(s / 3600) + 'h ago'
+        : Math.floor(s / 86400) + 'd ago'
+}
+function node(tag, value, style) {
+  const item = document.createElement(tag)
+  if (value !== undefined) item.textContent = value
+  if (style) item.className = style
+  return item
+}
+function clearSelection() {
+  lookupId++
+  watching = null
+  street?.highlight(null)
+}
+function show(heading) {
+  el('heading').textContent = heading
+  content.replaceChildren()
+  if (!modal.open) {
+    clearSelection()
+    modal.showModal()
+  }
+}
+function fields(entries) {
+  const list = node('dl')
+  for (const [name, value] of entries) {
+    const row = node('div')
+    row.append(node('dt', name), node('dd', value))
+    list.append(row)
+  }
+  content.append(list)
+}
+function hashBox(hash, label) {
+  const code = node('code', hash)
+  const copy = node('button', 'Copy ' + label, 'copy')
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(hash)
+      copy.textContent = 'Copied'
+    } catch {
+      getSelection().selectAllChildren(code)
+      copy.textContent = 'Selected · copy manually'
+    }
+  }
+  content.append(node('small', label), code, copy)
+}
+function transaction(tx) {
+  show('Transaction')
+  watching = tx.id
+  street.highlight(tx.id)
+  if (tx.confirmed !== undefined) {
+    content.append(node('p', 'Confirmed in block #' + num(tx.confirmed), 'badge'))
+    fields([['Block time', when(tx.time)]])
+  } else {
+    content.append(node('p', 'In your mempool', 'badge'))
+    fields([
+      ['Fee rate', num(tx.rate) + ' sat/vB'],
+      ['Transaction fee', num(tx.fee) + ' sats'],
+      ['Virtual size', num(tx.size) + ' vB'],
+      ['First seen', when(tx.time)],
+      ['Unconfirmed parents', num(tx.parents)],
+      ['Estimated bus', tx.bus ? '#' + num(state.height + tx.bus) : 'Sample view'],
+    ])
+  }
+  hashBox(tx.id, 'Transaction ID')
+}
+async function lookup(id, refresh = false) {
+  if (!refresh) {
+    show('Find a transaction')
+    content.append(node('p', 'Checking your node…'))
+  }
+  const token = ++lookupId
+  try {
+    if (!/^[a-f0-9]{64}$/.test(id)) {
+      content.replaceChildren(node('p', 'Enter the full 64-character hexadecimal transaction ID.'))
+      return
+    }
+    const res = await fetch('/api/tx/' + id, { signal: AbortSignal.timeout(6000) })
+    const tx = res.ok ? await res.json() : null
+    if (token !== lookupId || !modal.open) return
+    if (res.status === 404) {
+      watching = id
+      show('Transaction')
+      content.append(
+        node(
+          'p',
+          'Your node did not find this transaction in its mempool or the six most recent blocks. It may have been replaced, removed or confirmed earlier.',
+        ),
+      )
+      hashBox(id, 'Transaction ID')
+    } else if (tx) transaction(tx)
+    else throw new Error()
+  } catch {
+    if (token === lookupId && modal.open)
+      content.replaceChildren(node('p', 'Unable to check Bitcoin Node. Please try again.'))
+  }
+}
+function block(info) {
+  show('Block #' + num(info.height))
+  content.append(node('p', names[state.chain] + ' · ' + when(info.time), 'badge'))
+  fields([
+    ['Transactions', num(info.count)],
+    ['Weight', num(info.weight) + ' WU'],
+    ['Confirmations', num(1 + state.height - info.height)],
+  ])
+  hashBox(info.hash, 'Block hash')
+}
+function bus() {
+  if (!state || state.status !== 'live') return
+  show('Next block estimate')
+  if (state.sampled)
+    content.append(
+      node(
+        'p',
+        'Large mempool. Only a sample of transactions is animated. Counts and fees in the overview come directly from your node.',
+      ),
+    )
+  else {
+    const info = state.buses[0]
+    if (info)
+      fields([
+        ['Estimated height', '#' + num(state.height + 1)],
+        ['Transactions', num(info.count)],
+        ['Virtual size', num(info.bytes) + ' vB'],
+        ['Fee range', num(info.min) + ' – ' + num(info.max) + ' sat/vB'],
+      ])
+    else content.append(node('p', 'The mempool is empty. The next bus is ready for arrivals.'))
+  }
+  content.append(
+    node(
+      'p',
+      'Buses fill by fee rate up to about one million virtual bytes. Miners may choose different transactions, especially when several depend on one another. Only a confirmed block makes a bus depart.',
+    ),
+  )
+}
+el('help').onclick = () => {
+  show('Reading the street')
+  for (const [title, value] of [
+    [
+      'People',
+      'Each person represents a transaction seen by your Bitcoin Node. Larger transactions have larger characters. Higher fee rates help them board sooner.',
+    ],
+    [
+      'Buses',
+      'Each bus represents one projected block. Select a person for details or the bus for its estimate. The next bus leaves when your node receives a block.',
+    ],
+    [
+      'Live data',
+      'The counter includes everyone in your mempool, including boarded passengers. The scene shows a selection. The minimum fee is your node’s admission threshold, not a confirmation target.',
+    ],
+    [
+      'Privacy',
+      'Lookups stay on your node. TxStreet reads the mempool and the six latest blocks. No wallet access or third-party explorer is needed.',
+    ],
+  ])
+    content.append(node('b', title), node('p', value))
+  const link = node('a', 'TxStreet.com · MIT license')
+  link.href = '/assets/LICENSE'
+  link.target = '_blank'
+  link.rel = 'noopener'
+  content.append(link)
+}
+el('close').onclick = () => modal.close()
+modal.addEventListener('click', (e) => {
+  if (e.target !== modal) return
+  const r = modal.getBoundingClientRect()
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) modal.close()
+})
+modal.addEventListener('close', () => {
+  // Browsers queue the close event. A newer search can already be open.
+  if (!modal.open) clearSelection()
+})
+el('search').onsubmit = (e) => {
+  e.preventDefault()
+  lookup(el('query').value.trim().toLowerCase())
+}
+el('tip').onclick = () => block(state.blocks[0])
+el('expand').onclick = () => {
+  const wide = document.body.classList.toggle('wide')
+  el('expand').title = wide ? 'Show activity' : 'Expand street'
+  el('expand').setAttribute('aria-label', el('expand').title)
+  el('expand')
+    .querySelector('path')
+    .setAttribute('d', wide ? 'M10 4v6H4m16 0h-6V4M4 14h6v6m4 0v-6h6' : 'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6')
+}
+function applyPause() {
+  street?.pause(paused)
+  const btn = el('pause')
+  btn.title = paused ? 'Resume animation' : 'Pause animation'
+  btn.setAttribute('aria-label', btn.title)
+  btn.querySelector('path').setAttribute('d', paused ? 'M7 5L18 12 7 19Z' : 'M8 5v14M16 5v14')
+}
+el('pause').onclick = () => {
+  paused = !paused
+  applyPause()
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !modal.open && document.body.classList.contains('wide')) el('expand').click()
+})
+function notify(block) {
+  el('message').textContent = 'Block #' + num(block.height) + ' departed · ' + num(block.count) + ' transactions'
+  el('message').hidden = false
+  clearTimeout(messageTimer)
+  messageTimer = setTimeout(() => {
+    el('message').hidden = true
+  }, 5400)
+}
+
+function feed() {
+  if (state?.status !== 'live') return
+  const list = el('feed')
+  const blocks = view === 'blocks'
+  const items = blocks ? state.blocks : state.people.slice(0, 50)
+  const focus = document.activeElement.dataset.key
+  const rows = items.map((item) => {
+    const button = node('button', undefined, 'row')
+    const left = node('span'),
+      right = node('span')
+    button.dataset.key = item.hash || item.id
+    if (blocks) {
+      const icon = node('span', undefined, 'cube')
+      icon.append(el('tip').querySelector('svg').cloneNode(true))
+      left.append(node('b', '#' + num(item.height)), node('small', short(item.hash)))
+      right.append(node('b', num(item.count) + ' txs'), node('small', age(item.time)))
+      button.append(icon)
+      button.onclick = () => block(item)
+    } else {
+      left.append(node('span', short(item.id), 'mono'), node('small', num(item.size) + ' vB'))
+      right.append(node('b', num(item.rate) + ' sat/vB', 'price'), node('small', num(item.fee) + ' sats'))
+      button.append(avatar(item))
+      button.onclick = () => transaction(item)
+      button.onpointerenter = () => street.highlight(item.id)
+      button.onpointerleave = () => street.highlight(watching)
+    }
+    button.append(left, right)
+    return button
+  })
+  list.replaceChildren(...rows)
+  if (!items.length) list.append(node('p', 'No pending transactions. Waiting for the next arrival.'))
+  if (focus) rows.find((r) => r.dataset.key === focus)?.focus({ preventScroll: true })
+}
+for (const name of ['blocks', 'transactions'])
+  el(name).onclick = () => {
+    view = name
+    for (const other of ['blocks', 'transactions']) el(other).setAttribute('aria-pressed', String(name === other))
+    feed()
+    el('feed').scrollTop = 0
+  }
+function draw(next) {
+  const old = state
+  state = next
+  const live = state.status === 'live'
+  street.apply(state)
+  el('network').textContent = names[state.chain] || ''
+  el('connection').textContent = live ? 'Live' : state.status === 'syncing' ? 'Syncing' : 'Reconnecting'
+  el('connection').classList.toggle('live', live)
+  el('status').hidden = live
+  el('tip').disabled = !live
+  if (!live) {
+    el('status').textContent =
+      state.status === 'syncing'
+        ? 'Bitcoin Node is syncing · ' + num(state.progress * 100) + '%. The street will open automatically.'
+        : state.status === 'auth'
+          ? 'Bitcoin Node declined the connection. Restart TxStreet after checking Bitcoin Node.'
+          : 'Waiting for Bitcoin Node. TxStreet reconnects automatically.'
+    for (const id of ['waiting', 'fee', 'size', 'height']) el(id).textContent = '—'
+    for (const id of ['transport', 'feed', 'ago']) el(id).textContent = ''
+    if (watching) content.replaceChildren(node('p', 'Waiting for your node to reconnect…'))
+    return
+  }
+  el('transport').textContent = state.sampled ? 'Sample view' : state.zmq ? 'RPC + ZMQ' : 'RPC'
+  el('waiting').textContent = num(state.size)
+  const [size, unit] = sizes(state.bytes)
+  el('size').textContent = size
+  el('sizeUnit').textContent = unit
+  el('fee').textContent = num(state.minFee)
+  el('height').textContent = '#' + num(state.height)
+  el('ago').textContent = age(state.blocks[0].time)
+  feed()
+  if (watching && modal.open && (old?.blocks?.[0].hash !== state.blocks[0].hash || old?.size !== state.size))
+    lookup(watching, true)
+}
+
+async function poll() {
+  clearTimeout(timer)
+  try {
+    const response = await fetch('/api/street', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(7500),
+      headers: etag ? { 'If-None-Match': etag } : {},
+    })
+    if (response.status === 304) {
+      if (state?.blocks) {
+        el('ago').textContent = age(state.blocks[0].time)
+        if (view === 'blocks')
+          document.querySelectorAll('#feed .row').forEach((row, i) => {
+            row.querySelector('span:last-child small').textContent = age(state.blocks[i].time)
+          })
+      }
+    } else {
+      if (!response.ok) throw new Error()
+      const next = await response.json()
+      draw(next)
+      etag = response.headers.get('etag')
+    }
+  } catch {
+    etag = null
+    draw({ status: 'offline' })
+  }
+  timer = setTimeout(poll, document.hidden ? 12000 : 1300)
+}
+try {
+  street = await makeStreet(el('street'), transaction, bus, notify)
+  applyPause()
+  poll()
+} catch {
+  el('status').textContent = 'The local street graphics could not load. Reload the page to retry.'
+}

@@ -1,0 +1,88 @@
+// Receive Bitcoin Core's three-part "sequence" notifications. This is the
+// bounded SUB/NULL subset of ZMTP 3, for the node on the local Docker network.
+// IDs are hints only. RPC always provides the transaction and block data.
+import { createConnection } from 'node:net'
+
+function frame(flags, data) {
+  return Buffer.concat([Buffer.from([flags, data.length]), data])
+}
+const greeting = Buffer.alloc(64)
+greeting.set([255, 0, 0, 0, 0, 0, 0, 0, 1, 127, 3, 1])
+greeting.write('NULL', 12)
+const ready = frame(4, Buffer.from('\x05READY\x0bSocket-Type\x00\x00\x00\x03SUB', 'latin1'))
+const subscribe = frame(4, Buffer.from('\x09SUBSCRIBEsequence'))
+const legacy = frame(0, Buffer.from('\x01sequence'))
+
+export function subscribeSequence(host, port, notify, status) {
+  let socket,
+    retry,
+    closed = false
+  function connect() {
+    let buffer = Buffer.alloc(0),
+      parts = [],
+      phase = 'hello',
+      version,
+      counter
+    const client = (socket = createConnection({ host, port }))
+    client.setKeepAlive(true, 15000)
+    client.setTimeout(8000, () => client.destroy())
+    client.on('connect', () => client.write(greeting))
+    client.on('error', () => client.destroy())
+    client.on('close', () => {
+      status(false)
+      if (!closed) retry = setTimeout(connect, 5000)
+    })
+    client.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk])
+      if (phase === 'hello') {
+        if (buffer.length < 64) return
+        if (buffer[0] !== 255 || buffer[10] !== 3 || buffer.toString('ascii', 12, 16) !== 'NULL')
+          return client.destroy()
+        version = buffer[11]
+        buffer = buffer.subarray(64)
+        phase = 'ready'
+        client.write(ready)
+      }
+      while (buffer.length >= 2) {
+        const flags = buffer[0],
+          header = flags & 2 ? 9 : 2
+        if (buffer.length < header) return
+        const size = header === 9 ? Number(buffer.readBigUInt64BE(1)) : buffer[1]
+        if (size > 4096) return client.destroy()
+        if (buffer.length < header + size) return
+        const data = buffer.subarray(header, header + size)
+        buffer = buffer.subarray(header + size)
+        if (flags & 4) {
+          const cmd = data.toString('ascii', 1, 1 + data[0])
+          if (phase === 'ready') {
+            if (cmd !== 'READY') return client.destroy()
+            client.write(version ? subscribe : legacy)
+            client.setTimeout(0)
+            phase = 'subscribed'
+            status(true)
+          } else if (cmd === 'PING') {
+            client.write(frame(4, Buffer.concat([Buffer.from('\x04PONG'), data.subarray(7, 23)])))
+          } else if (cmd === 'ERROR') return client.destroy()
+          continue
+        }
+        if (phase !== 'subscribed' || parts.length >= 3) return client.destroy()
+        parts.push(data)
+        if (flags & 1) continue
+        const [topic, body, seq] = parts
+        parts = []
+        if (topic.toString() !== 'sequence' || ![33, 41].includes(body?.length) || seq?.length !== 4) continue
+        const next = seq.readUInt32LE(0)
+        if (counter !== undefined && next !== (counter + 1) >>> 0) notify('gap')
+        counter = next
+        const action = String.fromCharCode(body[32])
+        if ('ARCD'.includes(action)) notify(action, body.toString('hex', 0, 32))
+      }
+    })
+  }
+  connect()
+  return () => {
+    closed = true
+    clearTimeout(retry)
+    socket.destroy()
+  }
+}
