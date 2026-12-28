@@ -29,9 +29,18 @@ environment:
       - server
     note: >-
       Only needed for ollama or custom. For the Ollama app on this Umbrel, use http://ollama_ollama_1:11434/v1.
+  - name: LIBREDB_ADMIN_FILE_ACCESS
+    services:
+      - server
+    default: "database"
+    options:
+      - "database"
+      - "full"
+    note: >-
+      Limit SQLite and DuckDB queries to the connected database. Choose full only if you trust all Studio admins. Their SQL can then access any file Studio can read or write, use the network and load extensions.
 category: developer
 name: LibreDB Studio
-version: "2.7.0"
+version: "2.8.0"
 tagline: Query and explore PostgreSQL, MySQL, MongoDB and many more databases
 description: >-
   LibreDB Studio is a database IDE that runs on your Umbrel and opens in your browser. There's nothing to install on your computer, and your databases never need to be reachable from the internet.
@@ -45,19 +54,21 @@ description: >-
 
   AI features are optional and work with Gemini, OpenAI, the Ollama app on your Umbrel, or any OpenAI-compatible endpoint. To set one up, right-click LibreDB Studio on your home screen and open Settings > Advanced > Environment variables. With a local model, your prompts, schema and data stay on your network.
 releaseNotes: |-
-  If your AI server redirects requests, set LLM_API_URL to its final address before updating. Studio no longer forwards your API key when a redirect changes the protocol, host or port.
+  Before updating:
 
-  Before updating from 1.3.0, back up LibreDB Studio. You'll need that backup to downgrade because 1.3.0 can't read credentials saved in 2.x. If a connection fails after updating, check its TLS settings.
+  - Move options out of MongoDB database names and Oracle service names. Use the MongoDB connection string or Authentication Database field. For Oracle, use SSL / TLS for encryption and a seed file for other options. Remove parentheses from Oracle service names.
+  - On 1.3.0, back up Studio first. You'll need that backup to downgrade because 1.3.0 can't read passwords saved in 2.x.
+  - On versions before 2.7, use your AI server's final URL instead of a redirect. Before 2.6, also set local models to at least 16,384 tokens of context. Start a new conversation to keep earlier results out of follow-up prompts.
 
-  If you're upgrading from before 2.6 and use a local model with the AI agent, set its context window to at least 16,384 tokens. Follow-up questions send earlier results to the model. Start a new conversation to leave them out.
+  SQLite and DuckDB queries now access only the connected database by default. To use ATTACH, read or write other files, or load DuckDB extensions, set LIBREDB_ADMIN_FILE_ACCESS to full after updating under Settings > Advanced > Environment variables. Only do this if you trust all Studio admins with every file Studio can access.
 
-  If you use MCP, sign in again after updating before creating a token.
+  What's new:
 
-  - In Admin > Settings, change AI, MCP and file transfer settings without restarting. Fields set through Umbrel's environment variables stay locked in Studio.
-  - Preview and restore earlier settings from History. API keys aren't included in the history.
-  - Test a model before saving it. If you use Ollama, Studio now sends its configured API key for query safety checks and explanations of plans and schemas.
+  - Pick a database from a list when connecting to PostgreSQL, MySQL, SQL Server, MongoDB or ClickHouse.
+  - Connect to MySQL or SQL Server without entering a database name.
+  - Choose which schemas to include in an AI question. Reopening a conversation now restores its original connection and database.
 
-  Full release notes can be found at https://github.com/libredb/libredb-studio/releases/tag/2.7.0
+  Full release notes can be found at https://github.com/libredb/libredb-studio/releases/tag/2.8.0
 developer: LibreDB
 website: https://libredb.org
 dependencies: []
