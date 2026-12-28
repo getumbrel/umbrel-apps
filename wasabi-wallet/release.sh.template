@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+# Required-value expansions and positional arguments survive Umbrel's envsubst.
+umask 077
+arch=$(dpkg --print-architecture)
+case "${arch:?}" in
+    amd64)
+        suffix=
+        digest=9e5218e771dacf8b16b262170c747dc842ee4882498d2b90ed7a02c8effb9bad
+        signature=3b3a9b1bb8bf7e86b12a07b4f268f62207c6e8564e7de96283fdf6c536f28692
+        ;;
+    arm64)
+        suffix=-arm64
+        digest=b9bdc4229395fbac913d301e41c94861ce93e4b95cf62730af986a28b5994d09
+        signature=6cc7830916a335c069b647e5d7aad2d146ebdf3003f48c8cb0a7d0cf1f960c02
+        ;;
+    *) echo "Unsupported CPU" >&2; exit 1 ;;
+esac
+base="https://github.com/WalletWasabi/WalletWasabi/releases/download/v${APP_VERSION:?}"
+deb="Wasabi-${APP_VERSION:?}${suffix-}.deb"
+mkdir -p "/downloads/${APP_VERSION:?}-${arch:?}"
+cd "/downloads/${APP_VERSION:?}-${arch:?}"
+
+# Keep only the original signed archives in the cache. Check the bytes in the
+# private staging directory on every start, including when reusing downloads.
+stage=$(mktemp -d /opt/wallet/.release.XXXXXXXX)
+trap 'rm -rf "${stage:?}"' EXIT
+fetch() {
+    if [ ! -f "$1" ] || ! printf '%s  %s\n' "$2" "$1" | sha256sum --check --status; then
+        curl -fsSL --retry 4 --connect-timeout 20 --max-time 900 \
+            --proto '=https' --proto-redir '=https' -o "$1.part" "$3"
+        printf '%s  %s\n' "$2" "$1.part" | sha256sum --check --status
+        mv -f "$1.part" "$1"
+    fi
+    cp "$1" "${stage:?}/$1"
+    printf '%s  %s\n' "$2" "${stage:?}/$1" | sha256sum --check --status
+}
+
+fetch package.deb "${digest:?}" "${base:?}/${deb:?}"
+fetch package.deb.asc "${signature:?}" "${base:?}/${deb:?}.asc"
+fetch PGP.txt 3349976149a723e12849bcd3145ac464723c59a17ba6ec4f29ed2b69115ae2eb \
+    "https://raw.githubusercontent.com/WalletWasabi/WalletWasabi/v${APP_VERSION:?}/PGP.txt"
+cd "${stage:?}"
+signer=$(sqv --keyring PGP.txt --signature-file package.deb.asc package.deb)
+test "${signer:?}" = 6FB3872B5D42292F59920797856348328949861E
+test "$(dpkg-deb -f package.deb Architecture)" = "${arch:?}"
+test "$(dpkg-deb -f package.deb Version)" = "${APP_VERSION:?}"
+echo "Verified Wasabi Wallet ${APP_VERSION:?} for ${arch:?} (SHA-256 and OpenPGP)."
+# Extract without running any Debian maintainer scripts.
+dpkg-deb -x package.deb extracted
+test -x extracted/usr/local/bin/wasabiwallet/wassabee
+cp extracted/usr/share/icons/hicolor/256x256/apps/wassabee.png /opt/wallet/icon.png
+rm -rf /opt/wallet/wasabi
+mv extracted/usr/local/bin/wasabiwallet /opt/wallet/wasabi

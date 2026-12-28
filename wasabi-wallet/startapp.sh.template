@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+umask 077
+cd /config/Wasabi
+chmod 700 .
+trap 'rm -f "${tmp:-}"' EXIT
+
+# Startup flags would make the whole Settings screen read-only in Wasabi.
+if [ ! -e Config.json ]; then
+    tmp=$(mktemp .startup.XXXXXXXX)
+    rpcuser=$(openssl rand -hex 12)
+    rpcpass=$(openssl rand -hex 32)
+    export rpcuser rpcpass
+    jq '.JsonRpcUser = env.rpcuser | .JsonRpcPassword = env.rpcpass' /package/mainnet.json > "${tmp:?}"
+    unset rpcuser rpcpass
+    mv "${tmp:?}" Config.json
+fi
+
+# Preserve node settings and Tor preferences. Do not silently replace a
+# malformed or incompatible profile with a fresh one.
+for config in Config.json Config.*.json; do
+    [ -f "${config:?}" ] || continue
+    tmp=$(mktemp .startup.XXXXXXXX)
+    jq -e 'select(type == "object" and .ConfigVersion == 4)
+        | .DownloadNewVersion = false | .EnableGpu = false
+        | .JsonRpcServerEnabled = false | .TerminateTorOnExit = true' "${config:?}" > "${tmp:?}"
+    mv "${tmp:?}" "${config:?}"
+done
+trap - EXIT
+exec /opt/wallet/wasabi/wassabee --datadir=/config/Wasabi >console.log 2>&1
