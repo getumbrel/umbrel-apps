@@ -15,7 +15,8 @@ services:
     environment:
       - ES_URL=http://tubearchivist_elasticsearch_1:9200
       - REDIS_CON=redis://tubearchivist_redis_1:6379
-      - TA_HOST=http://${DEVICE_DOMAIN_NAME}:8079 https://${DEVICE_DOMAIN_NAME}:8079
+      # Tailscale needs both forms: .ts.net for allowed hosts and *.ts.net for CSRF origins.
+      - TA_HOST=http://${DEVICE_DOMAIN_NAME}:${APP_TUBEARCHIVIST_PORT} https://${DEVICE_DOMAIN_NAME}:${APP_TUBEARCHIVIST_PORT} http://${DEVICE_HOSTNAME}:${APP_TUBEARCHIVIST_PORT} https://${DEVICE_HOSTNAME}:${APP_TUBEARCHIVIST_PORT} http://.ts.net:${APP_TUBEARCHIVIST_PORT} http://*.ts.net:${APP_TUBEARCHIVIST_PORT} https://*.ts.net:${APP_TUBEARCHIVIST_PORT} ${APP_TUBEARCHIVIST_LOCAL_URLS}
       - TA_USERNAME=admin
       - TA_PASSWORD=${APP_PASSWORD}
       - ELASTIC_PASSWORD=verysecret
