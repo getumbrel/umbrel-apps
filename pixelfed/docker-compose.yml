@@ -1,0 +1,158 @@
+x-pixelfed: &pixelfed
+  image: &pixelfed-image ghcr.io/pixelfed/pixelfed:v0.15.2@sha256:e95f23f061d48b5c1d1df57fe7516d05a763679822445ef4b0623f3d9d92447e
+  restart: on-failure
+  entrypoint: ["/bin/sh", "/opt/umbrel/start.sh"]
+  networks: [default, backend]
+  environment: &environment
+    APP_NAME: Pixelfed
+    APP_ENV: production
+    APP_KEY: ${APP_PIXELFED_KEY}
+    APP_DEBUG: "false"
+    PIXELFED_LAN_HOST: ${APP_PIXELFED_HOST}
+    PIXELFED_LAN_PORT: ${APP_PROXY_PORT}
+    DB_CONNECTION: mysql
+    DB_HOST: pixelfed-db
+    DB_DATABASE: pixelfed
+    DB_USERNAME: pixelfed
+    DB_PASSWORD: ${APP_PIXELFED_DB_PASSWORD}
+    REDIS_HOST: pixelfed-redis
+    CACHE_STORE: redis
+    QUEUE_CONNECTION: redis
+    SESSION_DRIVER: database
+    SESSION_COOKIE: pixelfed_session
+    SESSION_SECURE_COOKIE: "true"
+    OAUTH_ENABLED: "true"
+    ENABLE_CONFIG_CACHE: "true"
+    OPEN_REGISTRATION: "false"
+    ENFORCE_EMAIL_VERIFICATION: "true"
+    IMAGE_DRIVER: vips
+    MAIL_PORT: "587"
+    LOG_CHANNEL: stderr
+    AUTORUN_ENABLED: "false"
+    SSL_MODE: "off"
+    PHP_OPCACHE_ENABLE: "1"
+    PHP_UPLOAD_MAX_FILE_SIZE: 50M
+    PHP_POST_MAX_SIZE: 55M
+    HORIZON_MAX_PROCESSES: "2"
+    HORIZON_FANOUT_MAX_PROCESSES: "1"
+    HORIZON_DELIVER_MAX_PROCESSES: "1"
+    HORIZON_MEDIA_MAX_PROCESSES: "1"
+    HORIZON_BACKGROUND_MAX_PROCESSES: "1"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: pixelfed_web_1
+      APP_PORT: 8080
+      # Pixelfed authenticates photo uploads, account settings and federation itself.
+      PROXY_AUTH_ADD: "false"
+
+  # The upstream image omits the stock avatars, headers and media fallbacks.
+  # Source: https://github.com/pixelfed/pixelfed/tree/b19607f1315b45aead25bc827c5e691a62317894/storage/app/public
+  # License: https://github.com/pixelfed/pixelfed/blob/b19607f1315b45aead25bc827c5e691a62317894/LICENSE
+  storage:
+    image: *pixelfed-image
+    user: "0:0"
+    restart: on-failure
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        cp -a --update=none /var/www/html/storage/. /persistent/
+        chown www-data:www-data /persistent
+        install -d -o www-data -g www-data /persistent/app/public
+        base64 -d /opt/public-media.b64 | su -s /bin/sh www-data -c 'tar -xzm --skip-old-files -C /persistent/app/public'
+    volumes:
+      - ${APP_DATA_DIR}/data/storage:/persistent
+      - ${APP_DATA_DIR}/public-media.b64:/opt/public-media.b64:ro
+
+  web:
+    <<: *pixelfed
+    volumes:
+      - ${APP_DATA_DIR}/data/storage:/var/www/html/storage
+      - ${APP_DATA_DIR}/runtime:/opt/umbrel:ro
+    command: ["web"]
+    environment:
+      <<: *environment
+      PIXELFED_ADMIN_PASSWORD: ${APP_PASSWORD}
+      HEALTHCHECK_PATH: /api/service/health-check
+      TRUSTED_PROXY: local
+      TRUST_PROXIES: "*"
+      CADDY_PHP_SERVER_OPTIONS: "env HTTPS on"
+    depends_on:
+      storage: {condition: service_completed_successfully}
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/service/health-check | grep -qx OK"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 3m
+
+  worker:
+    <<: *pixelfed
+    volumes:
+      - ${APP_DATA_DIR}/data/storage:/var/www/html/storage
+      - ${APP_DATA_DIR}/runtime:/opt/umbrel:ro
+    command: ["worker"]
+    depends_on:
+      web: {condition: service_healthy}
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "healthcheck-horizon"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  scheduler:
+    <<: *pixelfed
+    volumes:
+      - ${APP_DATA_DIR}/data/storage:/var/www/html/storage
+      - ${APP_DATA_DIR}/runtime:/opt/umbrel:ro
+    command: ["scheduler"]
+    depends_on:
+      web: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "healthcheck-schedule"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  db:
+    image: mariadb:11.4@sha256:221c31c85c2243416cd7067326bc803694243bcf1d1edd3e655bee3e3124a476
+    restart: on-failure
+    networks:
+      backend:
+        aliases: [pixelfed-db]
+    environment:
+      MARIADB_DATABASE: pixelfed
+      MARIADB_USER: pixelfed
+      MARIADB_PASSWORD: ${APP_PIXELFED_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${APP_PIXELFED_DB_ROOT}
+    volumes:
+      - ${APP_DATA_DIR}/data/mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+  redis:
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    restart: on-failure
+    networks:
+      backend:
+        aliases: [pixelfed-redis]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ${APP_DATA_DIR}/data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  backend:
+    internal: true
