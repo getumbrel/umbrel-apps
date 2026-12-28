@@ -1,0 +1,39 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: kata_server_1
+      APP_PORT: 7777
+      # The kata CLI, federation spokes and other API clients cannot present
+      # Umbrel's browser session, so the API bypasses app_proxy's session auth.
+      # Kata guards these paths itself: every request needs the daemon bearer
+      # token or a browser session that was opened with it. Only
+      # /api/v1/health and /api/v1/ping answer without one. The web UI pages
+      # stay behind Umbrel auth.
+      PROXY_AUTH_WHITELIST: "/api/v1/*"
+
+  server:
+    image: ghcr.io/kenn-io/kata:0.24.0@sha256:8c1bd92919761e48c528987846ee10738041d5aea20631fa909104a499ed45f3
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      KATA_LISTEN: "0.0.0.0:7777"
+      # Kata refuses plain HTTP beyond loopback unless a token is set and the
+      # network path is declared trusted. app_proxy is that path.
+      KATA_TRUST_PRIVATE_NETWORK: "1"
+      # Umbrel derives a per-install secret as APP_PASSWORD and shows it on the
+      # app's info screen. It is the Kata daemon token: paste it into the web
+      # UI's token login, and give it to the kata CLI as the bearer token.
+      KATA_AUTH_TOKEN: "${APP_PASSWORD}"
+      # Kata signs browsers in at exactly one origin and never reads it from
+      # the request, so it is set to the Umbrel launch origin. It is HTTPS
+      # because the web UI needs a browser secure context (requiresHttps in
+      # umbrel-app.yml).
+      KATA_WEB_PUBLIC_ORIGIN: "https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}"
+      # Extra Host values the API answers to, so the kata CLI can reach the
+      # daemon by the device's IP address. See exports.sh.
+      KATA_WEB_ALLOWED_HOSTS: "${APP_KATA_ALLOWED_HOSTS}"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
