@@ -1,0 +1,31 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: dashy_web_1
+      APP_PORT: 8080
+
+  web:
+    image: lissy93/dashy:4.10.4@sha256:81813f4ed4fc18dd57e2e28658c0c7224177dfba976bfcdb276f353f497ee2e3
+    restart: on-failure
+    volumes:
+      - ${APP_DATA_DIR}/data/user-data:/app/user-data
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        # The bind mount hides the image's sample. Seed it once as the Dashy user.
+        if [ ! -e user-data/conf.yml ]; then
+          (
+            tmp=$$(mktemp user-data/.default.XXXXXX)
+            trap 'rm -f "$$tmp"' EXIT
+            cp dist/conf.yml "$$tmp"
+            ln "$$tmp" user-data/conf.yml || test -f user-data/conf.yml
+          )
+        fi
+        exec node server.js
+    healthcheck:
+      test: ["CMD", "node", "/app/services/healthcheck.js"]
+      interval: 1m30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
