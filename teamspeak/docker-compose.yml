@@ -1,31 +1,67 @@
-version: "3.7"
-
 services:
   app_proxy:
     environment:
       APP_HOST: teamspeak_ui_1
       APP_PORT: 8080
-  
+    networks: [default, teamspeak]
+
   ui:
-    image: joni1802/ts3-manager:v2.2.1@sha256:d69890c323e8715cef0f625036c7c51ec7e7da321438897633fff5df83da1e39
+    image: joni1802/ts3-manager:v2.2.6@sha256:c096582784d5ee1aaeb866e90e310b531bf07b659983ba11394a027c48f1818b
     user: "1000:1000"
     restart: on-failure
-    stop_grace_period: 1m
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    networks: [teamspeak]
+    # The server shares this namespace. Only voice and file transfers leave it.
+    ports:
+      - "9987:9987/udp"
+      - "30033:30033/tcp"
+    # TS3 Manager strips underscores from the old teamspeak_server_1 login.
+    extra_hosts:
+      - "teamspeak_server_1:127.0.0.1"
+      - "teamspeakserver1:127.0.0.1"
     environment:
-      JWT_SECRET: $APP_SEED
+      JWT_SECRET: ${APP_SEED:?Missing Umbrel app seed}
+      WHITELIST: 127.0.0.1,teamspeak_server_1,teamspeakserver1
+    # Manager writes rotating logs under the current working directory.
+    working_dir: /tmp
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=32m
+    # The first-run license page uses the same port until ServerQuery starts.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        until grep -q '0100007F:271B 00000000:0000 0A' /proc/net/tcp; do sleep 1; done
+        exec node /app/packages/server/app.js
 
   server:
-    image: teamspeak:3.13.7@sha256:b5bdec55bc87b992c5658e739f3ce465644efa6d997633110b12be3dc3a10796
-    # TeamSpeak does not support running with a different user
-    #user: "1000:1000"
+    # TeamSpeak ships a Linux x86-64 binary only. Use one multi-arch runtime
+    # with a verified upstream tarball and Debian Box64 on ARM64.
+    image: python:3.14.11-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
+    user: "9987:9987"
     restart: on-failure
     stop_grace_period: 1m
-    ports:
-      - 9987:9987/udp
-      - 10011:10011
-      - 30033:30033
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    network_mode: service:ui
+    depends_on:
+      ui:
+        condition: service_started
+        restart: true
     volumes:
       - ${APP_DATA_DIR}/data:/var/ts3server
+      - ${APP_DATA_DIR}/start.py:/opt/start.py:ro
+    working_dir: /var/ts3server
+    tmpfs:
+      - /tmp:exec,uid=9987,gid=9987,mode=0700,size=112m
     environment:
-      TS3SERVER_LICENSE: accept
-      TS3SERVER_SERVERADMIN_PASSWORD: $APP_PASSWORD
+      HOME: /tmp
+      TS3SERVER_SERVERADMIN_PASSWORD: ${APP_PASSWORD:?Missing Umbrel app password}
+    command: ["python", "-IBu", "/opt/start.py"]
+
+# Only the authenticated Umbrel proxy should reach the first-run page and manager.
+networks:
+  teamspeak: {}

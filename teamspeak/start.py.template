@@ -1,0 +1,173 @@
+"""Start the official TeamSpeak 3 server in the existing data directory."""
+
+import hashlib
+import io
+import os
+import platform
+import secrets
+import subprocess
+import tarfile
+import tempfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.request import urlopen
+
+
+# TeamSpeak publishes the server checksum at https://www.teamspeak.com/versions/server.json.
+VERSION = "3.13.9"
+SERVER = f"https://files.teamspeak-services.com/releases/server/{VERSION}/teamspeak3-server_linux_amd64-{VERSION}.tar.bz2"
+SERVER_SHA256 = "35049b080d23b001d32079eff0be1404f2d9784fbc7457887422ec134c095d5a"
+
+# Debian trixie, main/binary-arm64/Packages. Extract locally, without running
+# package scripts, installing binfmt handlers or changing the host.
+ARM_PACKAGES = {
+    "b/box64/box64_0.3.4+dfsg-1_arm64.deb":
+        "1ab649e3642e8bb1e3041b3fd29627f303ffc9375d71bfd5c05444c103ece1f1",
+    "g/gcc-14-cross/libgcc-s1-amd64-cross_14.2.0-19cross1_all.deb":
+        "b319ad73d3233bfe2ac72896a7a921208035c39ea27795377c9522c728846e53",
+    "g/gcc-14-cross/libstdc++6-amd64-cross_14.2.0-19cross1_all.deb":
+        "3f129c30e478ef19694e6b3c796e90796316cc698395de98ecd52b1f91494912",
+}
+
+
+def verified(url, digest):
+    """Cache only archives. Verify the exact bytes used, even after a restart."""
+    cache = Path(".downloads")
+    cache.mkdir(exist_ok=True)
+    target = cache / digest
+    limit = 16 * 1024 * 1024
+    if target.is_file():
+        with target.open("rb") as source:
+            data = source.read(limit)
+        if hashlib.sha256(data).hexdigest() == digest:
+            return data
+
+    print("Downloading", url.rsplit("/", 1)[-1])
+    with urlopen(url, timeout=60) as source:
+        data = source.read(limit)
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f"Checksum mismatch for {url}")
+    with tempfile.NamedTemporaryFile(dir=cache, delete=False) as tmp:
+        tmp.write(data)
+    os.replace(tmp.name, target)
+    return data
+
+
+def prepare(runtime):
+    arch = platform.machine()
+    if arch not in ("x86_64", "aarch64"):
+        raise RuntimeError(f"Unsupported CPU: {arch}")
+    with tarfile.open(fileobj=io.BytesIO(verified(SERVER, SERVER_SHA256)), mode="r:bz2") as archive:
+        archive.extractall(runtime, filter="data")
+    root = runtime / "teamspeak3-server_linux_amd64"
+    command = [str(root / "ts3server")]
+    if arch == "aarch64":
+        for path, digest in ARM_PACKAGES.items():
+            package = verified(f"https://deb.debian.org/debian/pool/main/{path}", digest)
+            subprocess.run(["dpkg-deb", "-x", "-", runtime], input=package, check=True)
+        command.insert(0, str(runtime / "usr/bin/box64"))
+        os.environ.update(
+            BOX64_LD_LIBRARY_PATH=f"{root}:{runtime}/usr/x86_64-linux-gnu/lib",
+            BOX64_DYNAREC_STRONGMEM="1", BOX64_DYNACACHE="0", BOX64_NOBANNER="1",
+        )
+    else:
+        os.environ["LD_LIBRARY_PATH"] = str(root)
+    return root, command
+
+
+def first_run(root):
+    # The 3.13.7 package already used TS3SERVER_LICENSE=accept. That release
+    # and 3.13.9 ship the same LICENSE. Keep existing servers unattended.
+    marker = Path(".ts3server_license_accepted")
+    database = Path("ts3server.sqlitedb")
+    if database.is_file() and database.stat().st_size:
+        os.environ["TS3SERVER_LICENSE"] = "accept"
+        return
+    if marker.is_file():
+        return
+
+    token = secrets.token_hex(32)
+
+    class Setup(BaseHTTPRequestHandler):
+        timeout = 5
+
+        def respond(self, data, mime="text/html"):
+            self.send_response(200)
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy",
+                             "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.path == "/license":
+                return self.respond((root / "LICENSE").read_bytes(), "text/plain")
+            self.respond(f"""<!doctype html><html lang="en"><meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <title>Set up TeamSpeak 3</title>
+              <style>
+                body {{font: 17px/1.5 system-ui; color: #112640; background: #edf4fa; margin: 0 1rem}}
+                main {{max-width: 29rem; margin: 10vh auto; background: white; border-radius: 20px; padding: 2rem}}
+                h1 {{font-size: 1.65rem; margin: 0}} a {{color: #115fad}}
+                button {{margin-top: 1.5rem; background: #115fad; color: white; border: 0; border-radius: 10px;
+                         width: 100%; padding: 0.8rem; font: inherit; cursor: pointer}}
+              </style><main><h1>Set up TeamSpeak 3</h1>
+              <p>Review the <a href="/license" target="_blank" rel="noopener">TeamSpeak server license</a>
+              before starting your server.</p>
+              <form action="/accept" method="post">
+                <label><input type="checkbox" required name="agree" value="{token}">
+                I agree to the TeamSpeak server license.</label>
+                <button>Start my server</button>
+              </form></main></html>""".encode())
+
+        def do_POST(self):
+            expected = f"agree={token}".encode()
+            if (self.path != "/accept" or self.headers.get("Content-Length") != str(len(expected))
+                    or not secrets.compare_digest(self.rfile.read(len(expected)), expected)):
+                return self.send_error(403)
+            marker.touch()
+            self.respond(b'<!doctype html><meta http-equiv="refresh" content="5;url=/">'
+                         b'<title>Starting TeamSpeak</title><p>Starting your server. '
+                         b'<a href="/">Open TS3 Manager</a></p>')
+
+    # Hand port 8080 to TS3 Manager after the user has accepted the license.
+    with HTTPServer(("0.0.0.0", 8080), Setup) as setup:
+        while not marker.is_file():
+            setup.handle_request()
+
+
+def main():
+    os.umask(0o077)
+    runtime = Path(tempfile.mkdtemp(dir="/tmp"))
+    root, command = prepare(runtime)
+    first_run(root)
+
+    # Keep the query password off argv and out of persistent storage.
+    password = os.environ.pop("TS3SERVER_SERVERADMIN_PASSWORD")
+    config = runtime / "server.ini"
+    config.write_text(f"""dbplugin=ts3db_sqlite3
+dbsqlpath={root}/sql/
+dbsqlcreatepath=create_sqlite
+serverquerydocs_path={root}/serverquerydocs/
+query_protocols=raw
+query_ip=127.0.0.1
+query_port=10011
+serveradmin_password={password}
+default_voice_port=9987
+voice_ip=0.0.0.0
+filetransfer_port=30033
+filetransfer_ip=0.0.0.0
+logquerycommands=0
+""")
+    # First-boot stdout contains a privilege key. TS3 keeps its own logs.
+    print(f"Starting TeamSpeak Server {VERSION} on {platform.machine()}")
+    with open(os.devnull, "wb") as null:
+        os.dup2(null.fileno(), 1)
+    os.execv(command[0], [*command, f"inifile={config}"])
+
+
+if __name__ == "__main__":
+    main()
