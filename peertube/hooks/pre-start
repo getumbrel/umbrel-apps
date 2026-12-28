@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+umask 077
+root="${APP_DATA_ROOT:-${APP_DATA_DIR}/data}"
+for directory in config media postgres redis; do
+  [ ! -L "$root/$directory" ]
+done
+install -d -o 999 -g 999 -m 0700 "$root/config" "$root/media"
+mkdir -p "$root/postgres" "$root/redis"
+install -d -o 999 -g 999 -m 0755 "${APP_DATA_DIR}/runtime/launch"
+
+# Show the same per-installation password that PeerTube accepts on first boot.
+: "${APP_PEERTUBE_PASSWORD:?Missing PeerTube password}"
+manifest="${APP_DATA_DIR}/umbrel-app.yml"
+tmp=$(mktemp "${manifest}.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+yq '.defaultPassword = strenv(APP_PEERTUBE_PASSWORD)' "$manifest" > "$tmp"
+chown --reference="$manifest" "$tmp"
+mv -f -- "$tmp" "$manifest"

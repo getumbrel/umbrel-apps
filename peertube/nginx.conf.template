@@ -1,0 +1,42 @@
+map ${APP_PEERTUBE_DOLLAR}http_upgrade ${APP_PEERTUBE_DOLLAR}peer_connection {
+    default upgrade;
+    ''      '';
+}
+
+server {
+    listen 8080;
+    server_tokens off;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set ${APP_PEERTUBE_DOLLAR}peer_backend web:9000;
+    client_max_body_size 0;
+    proxy_http_version 1.1;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+    proxy_set_header Host ${APP_PEERTUBE_DOLLAR}http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For ${APP_PEERTUBE_DOLLAR}proxy_add_x_forwarded_for;
+    proxy_set_header Upgrade ${APP_PEERTUBE_DOLLAR}http_upgrade;
+    proxy_set_header Connection ${APP_PEERTUBE_DOLLAR}peer_connection;
+
+    location = /umbrel-launch {
+        root /launch;
+        add_header Cache-Control no-store always;
+        try_files /index.html @peertube;
+    }
+    location @peertube {
+        proxy_pass http://${APP_PEERTUBE_DOLLAR}peer_backend;
+    }
+    location / {
+        proxy_pass http://${APP_PEERTUBE_DOLLAR}peer_backend;
+    }
+
+    error_page 502 504 =503 @starting;
+    location @starting {
+        add_header Retry-After 4 always;
+        add_header Cache-Control no-store always;
+        default_type text/html;
+        return 503 '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="4"><title>Starting PeerTube</title><body style="font:18px/1.5 system-ui;margin:10vh auto;max-width:34rem;padding:1rem"><h1>Starting PeerTube</h1><p>Your video platform will open when it is ready.</p></body></html>';
+    }
+}
