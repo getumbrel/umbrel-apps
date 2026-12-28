@@ -1,0 +1,47 @@
+manifestVersion: "2.0"
+id: mailcow
+environment:
+  - name: MAILCOW_HOSTNAME
+    services: [stack]
+    note: The public fully qualified mail hostname, such as mail.example.org. Enter a DNS name without a scheme, port or path. The default is for LAN setup.
+  - name: SKIP_LETS_ENCRYPT
+    services: [stack]
+    options: ["y", "n"]
+    note: Set to n after your public DNS and TCP 80 forward are ready. The default y uses a private certificate for the mail protocols.
+  - name: SKIP_CLAMD
+    services: [stack]
+    options: ["n", "y"]
+    note: Set to y to disable attachment virus scanning and reduce RAM use. Scanning is enabled by default.
+backupIgnore:
+  - data/engine
+category: networking
+name: mailcow
+version: "2026-11b"
+tagline: A mail server for your domains with webmail and shared calendars
+description: >-
+  Host email for your own domains. Create mailboxes, aliases and mailing lists, review quarantined messages, and manage spam filtering in the mailcow admin panel. SOGo gives mailbox users webmail, shared calendars and contacts.
+
+
+  Sign in as admin with the password shown by Umbrel. For public mail, set MAILCOW_HOSTNAME in the app settings, configure forward and reverse DNS, forward the mail ports and obtain a trusted certificate. The package README lists the required ports. Allow at least 6 GiB of RAM, 1 GiB of swap and 20 GiB of disk before storing mail.
+
+
+  mailcow runs its mail services, scheduler and firewall inside a dedicated Docker engine. Its engine container requires privileged mode. The official and community packages use the same host ports.
+releaseNotes: ""
+
+developer: The mailcow project
+website: https://mailcow.email
+dependencies: []
+repo: https://github.com/mailcow/mailcow-dockerized
+support: https://github.com/mailcow/mailcow-dockerized/issues
+
+port: 12480
+requiresHttps: true
+gallery: []
+path: /admin/
+
+defaultUsername: admin
+defaultPassword: ""
+deterministicPassword: true
+
+submitter: dennysubke
+submission: https://github.com/getumbrel/umbrel-apps/pull/6497
