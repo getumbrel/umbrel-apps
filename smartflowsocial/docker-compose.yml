@@ -1,5 +1,5 @@
 x-app: &app
-  image: ghcr.io/smartflowsocial/smartflowsocial:v1.0.5@sha256:8fb11af050151b73a3213637ac6313e2d10a6ecc51b64edc8112c877fc42f36b
+  image: ghcr.io/smartflowsocial/smartflowsocial:v1.0.6@sha256:86d6b41c3e0778366cb5372db057d64f69418b4d725b3d1ff2d8c958752731c6
   env_file:
     - path: ${APP_DATA_ROOT:-${APP_DATA_DIR}/data}/config/integrations.env
       required: false
@@ -90,7 +90,7 @@ services:
       web:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null --header=\"Authorization: Bearer $$METRICS_TOKEN\" http://127.0.0.1:3011/metrics"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3011/healthcheck"]
       interval: 5s
       timeout: 5s
       retries: 20
