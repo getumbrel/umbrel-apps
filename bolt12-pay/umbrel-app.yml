@@ -1,12 +1,24 @@
-manifestVersion: 1
+manifestVersion: 2.0
 id: bolt12-pay
 storage:
   dataRoot: data
+environment:
+  - name: PAY_UI_COOKIE_SECURE
+    services:
+      - web
+    default: "true"
+    options:
+      - "false"
+    note: >-
+      Secure cookies are enabled by default for HTTPS management and remote Nostr
+      signers. Use a trusted certificate. Select false only for legacy HTTP access;
+      remote signers still require HTTPS. This setting does not enable TLS or redirect HTTP.
 name: BOLT12 Pay
 tagline: Self-hosted Lightning addresses (BOLT12/LNURL), powerful browser wallet, NIP-05, Zaps, NWC
 category: bitcoin
-version: 0.4.5.1
+version: "0.4.6.3"
 port: 8367
+requiresHttps: true
 description: |-
   BOLT12 Pay gives your Lightning node payment addresses on your own domain, such as tips@yourname.com. Share an address or print its QR code once, and people can pay it again and again.
 
@@ -47,21 +59,56 @@ submission: https://github.com/getumbrel/umbrel-apps/pull/5429
 repo: https://github.com/Alex71btc/lndk-pay
 support: https://github.com/Alex71btc/lndk-pay/issues
 releaseNotes: |-
-  Integrated, optional and lightweight Khatru Nostr relay with Relay Manager, resource monitoring, pair-scoped access controls and automatic activation for new integrated NWC connections.
+  BOLT12 Pay 0.4.6 (Umbrel packaging revision 0.4.6.3)
 
-  Private and public relay connectivity with WebSocket-compatible reverse proxies, public connection verification and copyable proxy service URLs. Umbrel relay networking remains container-internal without an additional host port.
+  Requires umbrelOS 2.0 or later. HTTPS launch and secure session cookies are
+  enabled by default for remote Nostr signers. Use a trusted certificate.
+  Shared-domain relay protocol paths are forwarded by the Umbrel gateway
+  without an Umbrel login; application relay authorization remains in place.
+  Existing dedicated relay addresses continue to work if their routing is retained.
+  For HTTPS-only remote access, block or redirect HTTP at your ingress.
+  Legacy HTTP management can be enabled in App Settings by setting
+  PAY_UI_COOKIE_SECURE to false; remote signers still require HTTPS.
 
-  Expanded Nostr Wallet Connect management: edit connection names, budgets, budget periods, per-payment limits and permissions without re-pairing. Improved wallet history, Zap metadata and upgrade compatibility.
+  Native AMP payments
+  - Send and receive native AMP payments with LND.
+  - Create reusable AMP invoices with fixed or variable amounts.
+  - Track individual AMP settlements in transaction history, fiat accounting and CSV exports.
+  - Improved amountless BOLT11 invoice support for LND and Phoenixd.
+  - Persistent outgoing AMP payment tracking and duplicate payment protection.
 
-  Optional own Zap receipts and configurable encrypted Zap notifications through integrated or external relays, or both.
+  Simplified setup and integrated relay
+  - Unified setup with simplified domain management and Cloudflare zone detection.
+  - Use the same public domain for BOLT12 Pay and the integrated Nostr relay, or keep separate endpoints.
+  - Automatic public relay connectivity verification and improved diagnostics.
+  - Improved manual BIP353 DNS configuration with persistent verification status.
+  - Address-specific offers are now included in Generated Offers.
 
-  Simplified initial setup, centralized domain configuration, improved backend selection and independent NIP-05 and Zap controls.
+  Enhanced Nostr Wallet Connect
+  - Independent Lightning backend selection for each NWC connection.
+  - Switch existing wallet connections between integrated and external relays while preserving keys, permissions, budgets and history.
+  - Unified configuration changes with secure relay transition handling.
+  - Configurable inactivity auto-lock and improved QR code readability.
 
-  Improved NWC budget enforcement, relay access isolation and container security hardening.
+  Nostr identity and external signers
+  - Centralized Nostr sign-in across Wallet Manager and Lightning Address Manager.
+  - Browser extension and remote signer support via QR codes, deep links and bunker links.
+  - Publish NIP-05 address proofs using the proposed NIP-39 extension and manage external identity proofs.
+  - Improved Nostr publication reliability and relay management.
+  - Persistent NIP-46 signer support for encrypted Zap notifications without keeping a personal Nostr private key on the server.
+  - Improved management of shared identities and notification keys.
 
-  Existing wallet connections, addresses, settings, budgets and transaction history are preserved during normal upgrades. Android Companion remains at version 1.2.2.
+  Android Companion 1.2.3
+  - Dedicated AMP payment notifications in all five supported languages.
+  - Individual notifications for payments received through reusable AMP invoices.
+  - Existing pairing and settings are preserved when updating.
 
-  https://github.com/Alex71btc/lndk-pay/releases/tag/v0.4.5.1
+  Additional usability, translation, reliability and security improvements throughout the application.
+
+  The integrated LNDK fork remains unchanged. Back up your application data before updating.
+
+  Full release notes:
+  https://github.com/Alex71btc/lndk-pay/blob/v0.4.6/docs/release-notes-v0.4.6.md
 
 dependencies: []
 gallery:

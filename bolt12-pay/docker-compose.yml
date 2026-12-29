@@ -8,10 +8,11 @@ services:
       # Public payment pages and LNURL endpoints for outside visitors.
       # "/" is an exact match: only the public links page at the root, not the whole app.
       # Companion endpoints use app-level pairing or device-token authentication.
-      PROXY_AUTH_WHITELIST: "/,/alias,/alias/*,/.well-known,/.well-known/*,/api/lnurl,/api/lnurl/*,/api/qr,/api/qr/*,/api/companion/pair,/api/companion/subscription,/api/companion/client,/icon.svg,/icon.png,/service-worker.js,/public.webmanifest,/pay.webmanifest,/assets,/assets/*"
+      # Shared-domain relay paths enforce their own scoped relay authorization.
+      PROXY_AUTH_WHITELIST: "/,/alias,/alias/*,/.well-known,/.well-known/*,/api/lnurl,/api/lnurl/*,/api/qr,/api/qr/*,/api/companion/pair,/api/companion/subscription,/api/companion/client,/icon.svg,/icon.png,/service-worker.js,/public.webmanifest,/pay.webmanifest,/assets,/assets/*,/relay/ws/.well-known/bolt12-pay-relay-check,/relay/ws/nwc/*,/zap-receipts,/zap-notifications"
   web:
     # Multiarch release pinned to the validated OCI index digest.
-    image: alex71btc/bolt12-pay:0.4.5.1@sha256:1e2810c8951b25f24fa0f9e1211d294789df7578a3c977cb84ce7ee56d7b01b9
+    image: alex71btc/bolt12-pay:0.4.6@sha256:178e5c71d3f8c535d13bcdd5aa53db82636dba9a77664ccba790703f9ada9eca
     restart: on-failure
     environment:
       APP_DATA_DIR: /data
@@ -20,6 +21,7 @@ services:
       CONFIG_JSON_PATH: /data/config.json
       SECRETS_JSON_PATH: /data/config/secrets.json
       PAY_UI_SESSION_TTL: "1800"
+      PAY_UI_COOKIE_SECURE: "true"
       CORS_ORIGINS: "*"
 
       BOLT12_PAY_RELAY_NETWORK: "1"
