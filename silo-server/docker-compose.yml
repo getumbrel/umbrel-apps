@@ -14,7 +14,7 @@ services:
     # Upstream publishes no releases: `latest` and per-commit tags are built from
     # main. This tag is the full commit SHA the image was built from, so the
     # pinned image is traceable to a specific upstream commit.
-    image: ghcr.io/silo-server/silo-server:365e3d436fc2fac8e8b3f4f6d42111ff1baeb48b@sha256:232a97b657d9057b180fe9e536331eba096cba8b6290f6aa434fd3ccbe897295
+    image: ghcr.io/silo-server/silo-server:99a7e168d6c2af4f7847b566bf4492939e7f22bb@sha256:bb493e4bc0cbead257898e0a53b5ef0eb4b27b6143895e58c7fe62fc4ce090ff
     restart: on-failure
     # On stop Silo fails readiness, keeps serving for SILO_SHUTDOWN_DELAY (5s by
     # default), then finishes in-flight requests. Docker's default 10s stop
@@ -26,6 +26,18 @@ services:
       # what users see.
       PORT: "8080"
       JF_PORT: "8096"
+      # The image's init maps the `silo` account onto PUID/PGID (default 911:911),
+      # and that account is what reads the media. It has to be 1000 because
+      # Umbrel runs apps and mounts as the umbrel account (uid 1000), and a FUSE
+      # mount -- a cloud drive under Downloads, for example -- can only be read by
+      # the uid that mounted it. At 911 Silo sees every such folder as
+      # "Permission denied", which its own init reports as "uid 911 cannot read
+      # /downloads".
+      PUID: "1000"
+      PGID: "1000"
+      # Makes the image check that account can read the media root at startup and
+      # warn in the log, instead of a library quietly scanning nothing.
+      MEDIA_CONTAINER_ROOT: /downloads
       # Master key for at-rest credential encryption. Required, and must survive
       # restarts or secrets stored in Silo's database become unrecoverable.
       SECRET_KEY: ${APP_SILO_SERVER_SECRET_KEY}
@@ -53,6 +65,15 @@ services:
       - /proc/stat:/host/proc/stat:ro
       - /proc/loadavg:/host/proc/loadavg:ro
     ports:
+      # Silo's own API port, published directly. This is what lets a native app
+      # use Silo's Local network address: the API listener answers TLS (and plain
+      # HTTP) on the same port, with a key derived from SECRET_KEY that clients
+      # pin from the connections document, and a client only accepts a LAN
+      # address that presents that key. Port 8104 goes through Umbrel's
+      # app_proxy, which terminates TLS with Umbrel's own certificate, so that
+      # check cannot pass there (docs/architecture/server-identity.md, "Local
+      # network TLS"). Away from home, clients keep using 8104.
+      - "18104:8080"
       # Jellyfin/Emby and Audiobookshelf compatible APIs. Silo's defaults for
       # these are 8096 and 13378; both host ports belong to other Umbrel apps
       # already, so this package publishes them on 18096 and 13379 instead.
@@ -65,7 +86,7 @@ services:
         condition: service_healthy
 
   postgres:
-    image: pgvector/pgvector:pg18@sha256:2358fcba361ed2233a5ed81b5fe4ca779ccb304120ce531a3bf51c0ed7e2bc11
+    image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
     restart: on-failure
     shm_size: 8gb
     environment:
@@ -82,7 +103,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:8.2-alpine@sha256:b51665e66f00759be7c3152ad5ac3c66fb2f619c13ef62dea7cc1f9914524635
+    image: redis:8.2-alpine@sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
     restart: on-failure
     volumes:
       - ${APP_DATA_DIR}/data/redis:/data
