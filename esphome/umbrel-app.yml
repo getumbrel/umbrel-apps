@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: automation
 name: ESPHome
-version: "2026.12.2"
+version: "2026.12.3"
 tagline: Build your own smart home devices
 description: >-
   ESPHome turns small, inexpensive Wi-Fi boards into smart home devices you design yourself: a CO₂ sensor for the living room, a light strip behind the desk, a garage door opener or a display for the kitchen.
@@ -45,23 +45,25 @@ defaultUsername: "umbrel"
 deterministicPassword: true
 torOnly: false
 releaseNotes: |-
-  ⚠️ If you use Home Assistant, update it to 2026.9.0 or newer before flashing your devices. Older versions can recreate entities and delete helpers that depend on them. Updating the Umbrel app alone does not flash firmware.
+  ⚠️ Before flashing devices, update Home Assistant to 2026.9.0 or newer if you use it. Older versions can recreate entities and delete dependent helpers. Updating ESPHome on Umbrel does not flash your devices.
 
-  Coming from before 2026.12? Before rebuilding, review the [December checklist](https://esphome.io/blog/2026/12/16/esphome-2026-12/). Replace ESP32 `neopixelbus` lights with `esp32_rmt_led_strip`, rename cover `on_open` triggers to `on_opened`, and remove or update pins older than ESP-IDF 5.4.3 or Arduino 3.3. Downgrading ESP32 firmware to 2026.11.x or earlier can reset saved values such as switch states.
+  Switching older devices to encrypted over-the-air updates? Complete [step 1](https://esphome.io/components/ota/esphome/#enabling-encryption-on-an-existing-device) before ESPHome 2027.3.0 removes the plaintext fallback. Keep your OTA password for this step and reuse any API key provisioned by Home Assistant.
 
-  If you skipped [October](https://esphome.io/blog/2026/10/21/esphome-2026-10/) or [November](https://esphome.io/blog/2026/11/18/esphome-2026-11/), check those upgrade guides too. Sendspin needs Music Assistant 2.10.7 or newer (2.11.0b4 or newer for beta users). Set `static_delay_adjustable: false` to prevent server-controlled delay on direct speakers.
+  If you're upgrading from before 2026.12, check the [December guide](https://esphome.io/blog/2026/12/16/esphome-2026-12/) before rebuilding. On ESP32, replace `neopixelbus` with `esp32_rmt_led_strip` and remove or update pins below ESP-IDF 5.4.3 or Arduino 3.3. Downgrading to 2026.11.x or earlier can reset saved ESP32 settings. For covers, rename `on_open` to `on_opened`.
 
-  If you skipped 2026.12.1 and your web page reads ESP32 camera frames with JavaScript, serve it from the camera's address or use a proxy before flashing.
+  If you skipped [October](https://esphome.io/blog/2026/10/21/esphome-2026-10/) or [November](https://esphome.io/blog/2026/11/18/esphome-2026-11/), review those guides too. Sendspin requires Music Assistant 2.10.7 or later (2.11.0b4 for beta users). Set `static_delay_adjustable: false` to keep the server from adjusting speaker delay.
 
-  Fixes in 2026.12.2:
+  Since 2026.12.1, web pages that read ESP32 camera frames with JavaScript must use the camera's own origin or a proxy.
 
-  - Restores ESP8266 infrared signal timing so receivers recognize commands again.
-  - Fixes HUB75 LED panels staying dark on ESP32 and ESP32-S2 with ESP-IDF 6.
-  - Prevents corrupted packets when reading SX127x radios at the default speed.
-  - Allows Google Fonts shorthand such as `gfonts://Roboto@700` in builds with `store_yaml` enabled.
+  Fixes in 2026.12.3:
 
-  To sign in to the dashboard, open Default credentials in the app's settings on Umbrel. Your device credentials are unchanged.
+  - Devices now use Home Assistant's time zone on the first sync, so automations and daily energy totals start on the right day after a power outage.
+  - ESP8266 devices are less likely to switch to a weaker Wi-Fi access point and no longer crash when the fallback hotspot turns off.
+  - Fixed unexpected ESP8266 resets when sending serial data at 1200 baud over software UART.
+  - ESP8266 and RP2040 devices use less memory when sending HTTP requests with a body.
 
-  Full release notes can be found at https://github.com/esphome/esphome/releases/tag/2026.12.2
+  Sign in to the dashboard with the Default credentials in ESPHome's settings on Umbrel. Your device credentials haven't changed.
+
+  Full release notes can be found at https://github.com/esphome/esphome/releases/tag/2026.12.3
 submitter: ShonP40
 submission: https://github.com/getumbrel/umbrel-apps/pull/43
