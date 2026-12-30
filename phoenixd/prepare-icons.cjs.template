@@ -1,0 +1,40 @@
+// The pinned dashboard bundles sharp. Generate the runtime favicons in tmpfs
+// before Next.js indexes public files. No downloads or persistent writes.
+const fs = require('node:fs/promises')
+const sharp = require('sharp')
+
+async function prepare() {
+  const logo = await fs.readFile('/app/phoenix-wing.svg')
+  const png = size => sharp(logo, { density: 600 }).resize(size, size)
+    .flatten({ background: '#fdfdfd' }).png().toBuffer()
+  const save = (name, data) => fs.writeFile('public/icons/' + name, data)
+
+  for (const size of [72, 96, 128, 144, 152, 192, 384, 512]) {
+    await save('icon-' + size + 'x' + size + '.png', await png(size))
+  }
+  await save('apple-touch-icon.png', await png(180))
+  await save('favicon-32x32.png', await png(32))
+
+  // ICO directory entries point at PNG data for 16, 32 and 48 pixel tabs.
+  const sizes = [16, 32, 48]
+  const images = await Promise.all(sizes.map(png))
+  const header = Buffer.alloc(6 + sizes.length * 16)
+  header.writeUInt16LE(1, 2)
+  header.writeUInt16LE(sizes.length, 4)
+  let offset = header.length
+  for (const [i, image] of images.entries()) {
+    const entry = 6 + i * 16
+    header[entry] = header[entry + 1] = sizes[i]
+    header.writeUInt16LE(1, entry + 4)
+    header.writeUInt16LE(24, entry + 6)
+    header.writeUInt32LE(image.length, entry + 8)
+    header.writeUInt32LE(offset, entry + 12)
+    offset += image.length
+  }
+  await save('favicon.ico', Buffer.concat([header, ...images]))
+}
+
+prepare().catch(error => {
+  console.error('Cannot prepare Phoenix icons', error.message)
+  process.exitCode = 1
+})

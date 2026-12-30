@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+umask 077
+cd /phoenix/.phoenix
+chmod 700 . /keys
+
+# Never silently substitute a fresh seed for an existing channel database.
+if [ -e /keys/seed.dat ]; then
+  test -s /keys/seed.dat && test -s phoenix.conf && test -s /keys/api || {
+    echo 'Incomplete Phoenix wallet. Stop and check the backup.' >&2
+    exit 1
+  }
+  chmod 600 /keys/seed.dat
+elif [ -n "$(find . -mindepth 1 ! -name .gitkeep -print -quit)" ]; then
+  echo 'Missing Phoenix seed for existing data. Stop and check the backup.' >&2
+  exit 1
+fi
+
+if [ ! -e /keys/api ]; then
+  od -An -N32 -tx1 /dev/urandom | tr -d ' \n' > /keys/api.tmp
+  test "$(wc -c < /keys/api.tmp)" -eq 64
+  mv /keys/api.tmp /keys/api
+fi
+chmod 600 /keys/api
+
+# Use the same defaults and non-interactive start as the ACINQ image.
+set -- --agree-to-terms-of-service --http-bind-ip 0.0.0.0 \
+  --http-password-file /keys/api --seed-path /keys/seed.dat \
+  --auto-liquidity "${APP_PHOENIXD_DOLLAR}{AUTO_LIQUIDITY:-2m}" --max-fee-credit "${APP_PHOENIXD_DOLLAR}{MAX_FEE_CREDIT:-50k}" \
+  --max-mining-fee "${APP_PHOENIXD_DOLLAR}{MAX_MINING_FEE:-20000}"
+exec /phoenix/phoenixd "$@"
