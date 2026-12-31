@@ -11,10 +11,11 @@ services:
       PROXY_AUTH_WHITELIST: "/api/*"
 
   server:
-    # Upstream publishes no releases: `latest` and per-commit tags are built from
-    # main. This tag is the full commit SHA the image was built from, so the
-    # pinned image is traceable to a specific upstream commit.
-    image: ghcr.io/silo-server/silo-server:99a7e168d6c2af4f7847b566bf4492939e7f22bb@sha256:bb493e4bc0cbead257898e0a53b5ef0eb4b27b6143895e58c7fe62fc4ce090ff
+    # Upstream publishes versioned releases, and an image tag of the same
+    # version for each: `latest` is the newest release, `dev` follows every
+    # merge, and `0.24` tracks the line. Pinned to one release's tag and digest,
+    # so the package only moves on a deliberate bump.
+    image: ghcr.io/silo-server/silo-server:0.24.1@sha256:21c6d5087aa5df480e1512c8681f8b4951bfd150bb76f7c4743abdf9cb5c1f86
     restart: on-failure
     # On stop Silo fails readiness, keeps serving for SILO_SHUTDOWN_DELAY (5s by
     # default), then finishes in-flight requests. Docker's default 10s stop
