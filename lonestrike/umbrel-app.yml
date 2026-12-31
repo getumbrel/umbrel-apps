@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: bitcoin
 name: LoneStrike
-version: "3.9.63"
+version: "3.9.67"
 tagline: Zero-fee solo Bitcoin mining pool with a real-time dashboard
 description: >-
   LoneStrike is a solo Bitcoin mining pool with a live dashboard. Your miners work on blocks built by your own Bitcoin node, so if one of them ever finds a block, the whole reward goes to your address. There are no pool fees and no middleman.
@@ -53,7 +53,7 @@ description: >-
   **Network connections**
 
 
-  LoneStrike fetches fees, recent blocks and prices from mempool.space, and prices from Coinbase in currencies mempool.space doesn't have. On Umbrel, the Pulse community map and the developer's alias registry start turned off. You can turn them on under Settings > Privacy, which connects to public nostr relays (optionally through Tor) and lets you share your hashrate, worker count, app version, system and theme, miner models and benchmarks, the height of any block you find, and optionally a rough location, under a random identity. Private Mode stops all of these connections.
+  LoneStrike fetches fees, recent blocks and prices from mempool.space, and prices from Coinbase in currencies mempool.space doesn't have. On Umbrel, the Pulse community map and the developer's alias registry start turned off. You can turn them on under Settings > Privacy, which connects to public nostr relays (optionally through Tor) and lets you share your hashrate, worker count, app version, system and theme, miner models and benchmarks, the height of any block you find, and optionally a rough location, under a random identity. Private Mode stops all of these connections. Two things go out only when you ask for them: a problem report, encrypted for the developer and sent over the same relays when you press Send, and switching a Govee smart plug, through Govee's servers and with your own key.
 releaseNotes: >-
   This update adds Steampunk, a new theme for the whole app, a trophy room, a weekly race on Pulse, a mode for a tablet on the wall, a new card for hashrate rentals, and a celebration on the Hunt card when you find a block. The cards use all of their room, the whole app is translated, and The Crew shows your miners as they really look. It also needs much less memory. Your ports, settings, miners and data carry over unchanged, and your theme stays as it is until you pick another.
 
@@ -63,6 +63,10 @@ releaseNotes: >-
   - Find a block, and it breaks open over your whole screen, in your theme's color. The Hunt card celebrates it too: everything on it lights up, and for 24 hours it says BLOCK FOUND with the number of your block, in every theme. Settings → Hunt → Preview Celebration shows it.
 
   - The manual is one tap away: every card, every button and every setting, explained with pictures from the app. Settings → Manual opens it, on a phone or tablet in a version made for small screens.
+
+  - Something wrong? Settings → Help sends a report right from the app: write it down, add a picture, press Send. The app adds what helps to find the mistake, without addresses, IPs or names, and you can read all of it first. Nothing is sent by itself. When an update fixes what you reported, your dashboard tells you.
+
+  - Pulse finds relays that work by itself. It used eight, and some of those stopped working. Now it goes down a list of twenty until eight work, and when one fails, the next one steps in. The list renews itself, without an update, and you still meet pools on older versions.
 
   - Now and then two miners find a block at the same moment, and the network keeps only one of them. If it is not yours, LoneStrike tells you, with a red message and your webhook, and lists it as lost, for such a block pays nothing. Until now it went on counting as found.
 
@@ -78,7 +82,9 @@ releaseNotes: >-
 
   - Wall mode turns an old tablet into your pool's own screen, one big picture after the other. There are sounds, too, off until you switch them on, and quiet at night if you want. Both are in Settings → Display.
 
-  - Your miners are looked after, in Settings → My miners: the pool tells you when one runs hot, and if you want, it restarts one that hangs. A webhook can bring you a report of your week every Sunday, and a best share, a found block, a rental or a trophy turns into a picture you can save and post.
+  - Your miners are looked after, in Settings → My miners: the pool tells you when one runs hot, and if you want, it restarts one that hangs: a Bitaxe, NerdQAxe or Avalon, or an Antminer with TNA-OS. A webhook can bring you a report of your week every Sunday, and a best share, a found block, a rental or a trophy turns into a picture you can save and post.
+
+  - A miner that hangs so badly that a restart doesn't help can get its power cut. Put it on a smart plug, and the pool switches that off for a few seconds and on again: Kasa, Tapo, Govee, Shelly, Tasmota, Home Assistant, or any plug with a web address of its own. Those marked NEW have not been tried on a real plug yet. It is off until you switch it on (Settings → My miners), and it never happens more than twice in a row.
 
   - The cards use all of their room. Six that had the same numbers as another card joined it, and there are new ones: your week hour by hour with a color key, when each miner was off, and why shares get refused, in plain words. The big hashrate shows two numbers after the point, exact at any size.
 
@@ -111,6 +117,8 @@ releaseNotes: >-
   - Fixed: Controls, in a miner's window, keep up with the newest Bitaxe and NerdQAxe firmware. With Bitaxe 2.15 or newer, Point at LoneStrike said that it had worked, and the old pool stayed. The fan goes to the speed you set.
 
   - Recent Strikes on Pulse are checked now: your own node looks up each block, and it is shown and counted only if it was found with LoneStrike.
+
+  - Fixed: a miner could be shown as "Not on LoneStrike" although its shares came in, when its address was written a little differently than in Settings. And an Antminer with TNA-OS has its own name again, not that of a home miner with the same chip.
 
   - Fixed for new installs and new devices: the app password comes before the setup, so the payout address you enter there is saved, a second phone goes straight to your dashboard, and your Stratum V2 address shows without loading the page again.
 
