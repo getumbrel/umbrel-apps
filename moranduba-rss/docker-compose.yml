@@ -1,0 +1,23 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: moranduba-rss_server_1
+      APP_PORT: 3000
+      # Feed reader apps (NetNewsWire, Reeder, ReadYou...) sign in with Moranduba RSS app passwords
+      # and cannot send the Umbrel login cookie. The PWA manifest, service worker and icons are public assets.
+      PROXY_AUTH_WHITELIST: "/api/greader,/api/greader/*,/api/fever,/api/fever/*,/manifest.webmanifest,/sw.js,/icons/*"
+
+  server:
+    image: ghcr.io/carisoftwarebr/moranduba-rss:0.1.15@sha256:2b0402ee9cff202d633a4c8f5025ca6f5c45e0e4377a8284e414d3e135f88f58
+    user: "1000:1000"
+    restart: on-failure
+    environment:
+      # SQLite in the data folder; skips the first-run database wizard.
+      DATABASE_URL: file:/data/moranduba.db
+      # The new-version notice points to the Umbrel app store.
+      MORANDUBA_INSTALL_METHOD: umbrel
+      BETTER_AUTH_URL: http://${DEVICE_DOMAIN_NAME}:${APP_MORANDUBA_RSS_PORT}
+      # Sign-in from the .local URL over HTTPS, the device hostname, Tailscale and the device IPs.
+      BETTER_AUTH_TRUSTED_ORIGINS: https://${DEVICE_DOMAIN_NAME}:${APP_MORANDUBA_RSS_PORT},http://${DEVICE_HOSTNAME}:${APP_MORANDUBA_RSS_PORT},http://*.ts.net:${APP_MORANDUBA_RSS_PORT},https://*.ts.net:${APP_MORANDUBA_RSS_PORT},${APP_MORANDUBA_RSS_LOCAL_URLS}
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
