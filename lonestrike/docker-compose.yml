@@ -16,7 +16,7 @@ services:
       PROXY_AUTH_WHITELIST: "/metrics,/api/device,/manifest.webmanifest,/apple-touch-icon.png,/icon-192.png,/icon-512.png,/favicon-32.png"
 
   init-permissions:
-    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     user: "0:0"
     restart: on-failure
     environment:
@@ -116,16 +116,21 @@ services:
 
         echo "[init-permissions] complete"
 
-  # ckpool built from upstream commit c6650dd (v1.2.0-216) by
+  # ckpool 1.9.2, built from upstream commit c7f288b by
   # github.com/danhaus93-ops/lonestrike-ckpool, for any x86-64 or ARM64 CPU,
-  # with LoneStrike's Stratum V2 patches (r6): SV2 shares reach the share log
-  # like V1 shares; an SV2 share is held to the easier of its job's target and
-  # the channel's current one (and the one before it for jobs sent before the
-  # last change), as ckpool already does for V1 shares; and each accepted SV2
-  # share is confirmed as soon as it is accepted, so miners show their real
-  # response time.
+  # with LoneStrike's patches for Stratum V2, rentals, stats and memory (r14):
+  # SV2 shares reach the share log like V1 shares; an SV2 share is held to the
+  # easier of its job's target and the channel's current one (and the one before
+  # it for jobs sent before the last change), as ckpool already does for V1
+  # shares; and each accepted SV2 share is confirmed as soon as it is accepted,
+  # so miners show their real response time. A Stratum V1 hashrate rental, known
+  # by its worker's name (braiins, nicehash, rental) or by NiceHash's software,
+  # starts at the high-difficulty port's 500,000 on any port; other miners are
+  # unaffected. The status files give hashrates with five digits instead of
+  # three. Worker names may have any letters in them. A block template is in
+  # memory once, not twice, and freed memory goes back to the system.
   ckpool:
-    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.2.0-216-c6650dd-r6@sha256:1b5d99c9ad80f697f21fcfd89e4222481c02fbcddc55eaf473732be7c3c9de0c
+    image: ghcr.io/danhaus93-ops/lonestrike-ckpool:v1.9.2-c7f288b-r14@sha256:5943bc6acaad97c3ac5e18c06341ec591256a1c13d8c21dd6fc8db71f2e109be
     user: "1000:1000"
     depends_on:
       init-permissions:
@@ -161,7 +166,7 @@ services:
   # block height (8 hex digits) are touched, never ckpool's pool/ and users/
   # stats.
   janitor:
-    image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+    image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     user: "1000:1000"
     restart: on-failure
     security_opt:
@@ -170,7 +175,7 @@ services:
       init-permissions:
         condition: service_completed_successfully
     environment:
-      - KEEP_HOURS=24
+      - KEEP_HOURS=6
       - WORKINFO_MINUTES=15
       - LOG_MAX_MB=50
     volumes:
@@ -203,7 +208,7 @@ services:
         done
 
   stunnel:
-    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.30@sha256:49ca6c50f38177f48624ba888603b7de7c9d57b8255eea855436b8851c284d05
+    image: ghcr.io/danhaus93-ops/solostrike-stunnel:v3.9.67@sha256:e72ad36c6724a0f17706f2b96ff14b09aa4056df84da7e73f25c618eb7f713ac
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -218,7 +223,7 @@ services:
       - ${APP_DATA_DIR}/data/stunnel:/certs
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.30@sha256:5510d774ee63f2986957918887034c499d3e5edbadddb0d0d45cee59aa35ec35
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.67@sha256:86a3c9b65d3f698ec936685bb9d5f4f6d4022cc623f094aa7d598b719beca7bd
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -263,7 +268,7 @@ services:
       - STRATUM_PORT_SV2=32227
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.30@sha256:66c57a145a9e430805ee96d7680ec477f551103a5710e60cbe67d58f6c7d35f4
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.67@sha256:4c876e8838155554622dae9b8e378bfca679c3a49da624322ace638ad55c0a11
     restart: on-failure
     security_opt:
       - no-new-privileges:true
