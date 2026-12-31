@@ -33,7 +33,7 @@ services:
         fi
 
   api:
-    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.30@sha256:5510d774ee63f2986957918887034c499d3e5edbadddb0d0d45cee59aa35ec35
+    image: ghcr.io/danhaus93-ops/solostrike-api:v3.9.67@sha256:86a3c9b65d3f698ec936685bb9d5f4f6d4022cc623f094aa7d598b719beca7bd
     restart: on-failure
     security_opt:
       - no-new-privileges:true
@@ -54,12 +54,14 @@ services:
     environment:
       NODE_ENV: production
       LS_COIN: bch
-      LS_APP_VERSION: "1.5.18"
+      LS_APP_VERSION: "1.5.50"
       APP_PASSWORD: ${APP_PASSWORD}
       CONFIG_DIR: /data/lonestrike
       CASH_POOL_DIR: /data/pool
       CASH_SV2_DIR: /data/sv2
       CKPOOL_LOG_DIR: /data/pool/logs
+      # The version of the asicseer-pool image below, for the line at the bottom.
+      LS_ENGINE_VERSION: "1.5.4"
       # The previous dashboard still tracks blocks and Stratum V2 shares.
       CASH_ENGINE_URL: http://lonestrike-cash_dashboard_1:3000
       BITCOIN_RPC_HOST: ${APP_BITCOIN_CASH_NODE_NODE_IP}
@@ -73,25 +75,30 @@ services:
       STRATUM_SV2_CHECK_HOST: lonestrike-cash_sv2-pool_1
 
   ui:
-    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.30@sha256:66c57a145a9e430805ee96d7680ec477f551103a5710e60cbe67d58f6c7d35f4
+    image: ghcr.io/danhaus93-ops/solostrike-ui:v3.9.67@sha256:4c876e8838155554622dae9b8e378bfca679c3a49da624322ace638ad55c0a11
     restart: on-failure
     security_opt:
       - no-new-privileges:true
     environment:
       API_HOST: lonestrike-cash_api_1
       LS_COIN: bch
-      LS_APP_VERSION: "1.5.18"
+      LS_APP_VERSION: "1.5.50"
     depends_on:
       - api
 
   pool:
-    image: ghcr.io/danhaus93-ops/asicseer-pool:82ec2fcd533088b0086c986829d8e075332133c2@sha256:d4f6fec250a8cb68560db088800d19133464d97c06463f28528149986395775c
+    image: ghcr.io/danhaus93-ops/asicseer-pool:1c246bb256b92b892c59e44258319d58c24c1171@sha256:7aad551aec3794acb392523c3688ef00d605482c5408ba6c12eec0148b2343ec
     restart: on-failure
     depends_on:
       init-permissions:
         condition: service_completed_successfully
     stop_grace_period: 30s
     environment:
+      # Freed memory goes back to the system. glibc keeps it otherwise, in an
+      # arena of its own for nearly every thread.
+      MALLOC_ARENA_MAX: "1"
+      MALLOC_MMAP_THRESHOLD_: "131072"
+      MALLOC_TRIM_THRESHOLD_: "131072"
       RPC_HOST: ${APP_BITCOIN_CASH_NODE_NODE_IP}
       RPC_PORT: "${APP_BITCOIN_CASH_NODE_RPC_PORT}"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
@@ -103,10 +110,14 @@ services:
       - "3383:3333"
 
   dashboard:
-    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:0becb5b7044e53720f4a30461d564892da88c9cb@sha256:0810a9c6385e9ab950dca39bbc306ff2cb0129917809b3dc52fc9d3d381c0e0b
+    image: ghcr.io/danhaus93-ops/solostrike-cash-dashboard:bb089448cfe0d79910dffc6f7bc0e3d890b5c7f1@sha256:d062a2455aa5e0c60bde05fd930b22bf3e32a179d3fa2cfe035b99ae390ff738
     restart: on-failure
     init: true
     environment:
+      # As for the pool
+      MALLOC_ARENA_MAX: "1"
+      MALLOC_MMAP_THRESHOLD_: "131072"
+      MALLOC_TRIM_THRESHOLD_: "131072"
       POOL_LOGDIR: /pool/logs
       STRATUM_HOST: ${DEVICE_DOMAIN_NAME}
       STRATUM_PORT: "3383"
@@ -114,7 +125,7 @@ services:
       RPC_PORT: "${APP_BITCOIN_CASH_NODE_RPC_PORT}"
       RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
-      APP_VERSION: v1.5.18
+      APP_VERSION: v1.5.50
       # SV2 pool monitoring API, by this app's container name
       SV2_MON_URL: http://lonestrike-cash_sv2-pool_1:9090
       # Required to change settings. umbrelOS shows it to the owner
@@ -127,10 +138,14 @@ services:
       - pool
 
   sv2-bridge:
-    image: ghcr.io/danhaus93-ops/bchn-sv2-bridge:82ec2fcd533088b0086c986829d8e075332133c2@sha256:676905d7a5aef4eff09b6ab68893e7ad7ca336cac460f9c18b1e396494f42159
+    image: ghcr.io/danhaus93-ops/bchn-sv2-bridge:1c246bb256b92b892c59e44258319d58c24c1171@sha256:05ac2a3438bf80a8d2b2c5aacdee9903d18c2927b884eca80de69e27383b89ca
     restart: on-failure
     init: true
     environment:
+      # As for the pool
+      MALLOC_ARENA_MAX: "1"
+      MALLOC_MMAP_THRESHOLD_: "131072"
+      MALLOC_TRIM_THRESHOLD_: "131072"
       BCHN_RPC_URL: http://${APP_BITCOIN_CASH_NODE_NODE_IP}:${APP_BITCOIN_CASH_NODE_RPC_PORT}
       BCHN_RPC_USER: ${APP_BITCOIN_CASH_NODE_RPC_USER}
       BCHN_RPC_PASS: ${APP_BITCOIN_CASH_NODE_RPC_PASS}
@@ -147,7 +162,7 @@ services:
         max-file: "3"
 
   sv2-pool:
-    image: ghcr.io/danhaus93-ops/lonestrike-sv2-pool:0db46c67c28e35aeeecd26f2ed42981d21a470e9@sha256:79a95a7d647097248743c9d9331949b726e8ecd3a719d406a657e5661c81f6e1
+    image: ghcr.io/danhaus93-ops/lonestrike-sv2-pool:cd465f9b4dad146e02d44c91f0172ec2e340c20f@sha256:a20225853e2666c84262574eb5744cf5f9ebde50a2e70de35f503145f71d37b3
     restart: on-failure
     init: true
     environment:
