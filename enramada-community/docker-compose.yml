@@ -1,0 +1,15 @@
+version: '3.7'
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: enramada-community_app_1
+      APP_PORT: 80
+
+  app:
+    image: ghcr.io/sharpccess/enramada-community:v0.84.4@sha256:e964ed66dada7a817201b510b207d95cd0d0e18eef119a5aed10282818db3a4b
+    restart: on-failure
+    environment:
+      - ENRAMADA_DATA_DIR=/var/lib/enramada
+    volumes:
+      - ${APP_DATA_DIR}/data:/var/lib/enramada
