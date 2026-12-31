@@ -1,0 +1,41 @@
+# OpenBazaar home node for umbrelOS. See packaging/umbrel/README.md.
+
+services:
+  app_proxy:
+    environment:
+      # The setup page that shows the first pairing code (the LAN listener).
+      APP_HOST: openbazaar_ob-node_1
+      APP_PORT: 8790
+
+  ob-node:
+    image: ghcr.io/openbazaar/ob-node:0.1.0-alpha.25@sha256:71f8aa5524834b403ca83cdb9790e271ce6fd2943ebcb8c442bb4ffbef95f209
+    # The image's entrypoint (packaging/railway/vendor.sh) replaces --tor with
+    # a C tor sidecar for Railway. Run ob-node itself so --tor runs Tor inside
+    # the node, as the systemd unit does.
+    entrypoint: ["ob-node"]
+    # Same flags as packaging/systemd/ob-node.service, with the image's paths.
+    command: ["serve", "8787", "--remote", "--lan", "--web-dir", "/usr/share/openbazaar/web", "--data-dir", "/data", "--vault", "passphrase", "--tor", "--xmr-daemon", "default", "--lightning"]
+    restart: on-failure
+    init: true
+    user: "1000:1000"
+    environment:
+      # From exports.sh. An empty passphrase would make ob-node fall back to
+      # --vault file, so refuse to start without one.
+      OB_VAULT_PASSPHRASE: ${APP_OPENBAZAAR_VAULT_PASSPHRASE:?exports.sh must set APP_OPENBAZAAR_VAULT_PASSPHRASE}
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # The image has no curl; bash's /dev/tcp checks the node API (loopback
+    # only) and the setup page listener.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8787 && exec 4<>/dev/tcp/127.0.0.1/8790"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
