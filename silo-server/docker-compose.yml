@@ -27,6 +27,10 @@ services:
       # what users see.
       PORT: "8080"
       JF_PORT: "8096"
+      # Silo Direct (in testing) binds one UDP port and advertises the port it
+      # binds, so the published host port has to be the same number; 18094
+      # rather than upstream's 8094 keeps it in this package's shifted range.
+      SILO_NET_DIRECT_UDP_PORT: "18094"
       # The image's init maps the `silo` account onto PUID/PGID (default 911:911),
       # and that account is what reads the media. It has to be 1000 because
       # Umbrel runs apps and mounts as the umbrel account (uid 1000), and a FUSE
@@ -75,6 +79,12 @@ services:
       # check cannot pass there (docs/architecture/server-identity.md, "Local
       # network TLS"). Away from home, clients keep using 8104.
       - "18104:8080"
+      # Silo Direct's UDP port. The engine advertises the port it binds, so host
+      # and container have to be the same number; 18094 rather than upstream's
+      # 8094 keeps it in this package's shifted range. Direct connections are an
+      # extra route beside the HTTPS stream, and playback falls back to HTTPS
+      # whenever one cannot be made.
+      - "18094:18094/udp"
       # Jellyfin/Emby and Audiobookshelf compatible APIs. Silo's defaults for
       # these are 8096 and 13378; both host ports belong to other Umbrel apps
       # already, so this package publishes them on 18096 and 13379 instead.
