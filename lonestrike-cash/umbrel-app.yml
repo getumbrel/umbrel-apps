@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: crypto
 name: LoneStrike Cash
-version: "1.5.45"
+version: "1.5.50"
 tagline: Solo mine Bitcoin Cash with your own node
 description: >-
   LoneStrike Cash is a zero-fee solo mining pool for Bitcoin Cash that runs on your Umbrel. It mines against your own Bitcoin Cash Node, so if one of your miners finds a block, the whole reward goes to your address.
@@ -20,7 +20,7 @@ description: >-
   The dashboard shows each miner's hashrate, temperatures and fan speed, your best shares and how close they came to a block, round effort and found blocks. It also estimates your odds of finding a block, and how long that may take at your hashrate. Set your payout address in the dashboard to start mining. Stratum V2 stays off until you save its payout address under Settings → Pool. Sign in to the dashboard with the app password shown by umbrelOS.
 
 
-  Amounts are in your own currency. The price of Bitcoin Cash comes from Coinbase's public list, and you can turn it off under Settings → Privacy.
+  Amounts are in your own currency. The price of Bitcoin Cash comes from Coinbase's public list, and you can turn it off under Settings → Privacy. A problem report goes out only when you press Send: it is encrypted for the developer and travels over public nostr relays. A Govee smart plug is switched through Govee's servers, with your own key.
 
 
   Requires the Bitcoin Cash Node app to be installed and synced.
@@ -30,16 +30,21 @@ description: >-
 releaseNotes: |-
   If you're upgrading from 1.4.x, sign in to the new dashboard after updating with the app password shown by umbrelOS. Your payout address, pool settings and block history carry over.
 
+  - Important if you mine over Stratum V2: every block found that way now pays the address in Settings → Pool. Until now, a miner whose username was still a Bitcoin address, left over from mining Bitcoin, would have had its block paid to that one, and an address that begins with bc1 can't be spent on Bitcoin Cash. With a Bitcoin Cash address or just a name as the username, nothing changes.
+  - Over Stratum V2, the pool confirms every share the moment it accepts it. Until now it waited for ten of them, and a Bitaxe showed them as "pending" until then. None was lost by that.
   - Five new looks in Settings → Themes: Greenback, an engraved banknote; The Vault, in steel and brass; High Roller, a casino in the twenties; Jade Temple, deep in the jungle; and Steampunk, all in green copper. Each has its own gauges, its own lightning and Pulse, and a scene of its own for a block you find. The green you know stays as it is until you pick one, and a new look is there at once, without loading the page again.
   - Find a block, and it breaks open over your whole screen, and the bills fly out of it. The Hunt card celebrates it too: everything on it lights up, and for 24 hours it says BLOCK FOUND with the number of your block. Settings → Hunt → Preview Celebration shows it.
   - The manual is one tap away: every card, every button and every setting, explained with pictures from the app. Settings → Manual opens it, on a phone or tablet in a version made for small screens.
+  - Something wrong? Settings → Help sends a report right from the app: write it down, add a picture, press Send. The app adds what helps to find the mistake, without addresses, IPs or names, and you can read all of it first. Nothing is sent by itself. When an update fixes what you reported, your dashboard tells you.
+  - Pulse finds relays that work by itself. It used eight, and some of those stopped working. Now it goes down a list of twenty until eight work, and when one fails, the next one steps in. The list renews itself, without an update, and you still meet pools on older versions.
   - A block of yours that another one beat to its height is no longer counted as found. The app tells you, with a red message and your webhook, and lists it as lost, for it pays nothing.
   - Every strike on the Hunt card is a real share now, at the moment it lands, with its difficulty: the better the share, the bigger the strike, and a new best is gold. A rental's card shows its shares the same way. With the sounds on, you hear each one at that very moment.
   - Renting hashrate? While a rental mines here, a card of its own comes up: Break the Block, a block of green crystal. Every share hits it with a pickaxe, the better the share, the larger. Each of its five cracks takes a share 10x harder than the last, and a real block breaks it open. Next to it: how hard a block is, the rental's best tries, its chance so far, its speed and what it should earn. Each look has a picture of its own for it.
   - Rent on the ports you already use, V1 or V2: name the worker braiins, nicehash or rental, and the pool gives it a difficulty made for big hashrate. Your own miners next to it keep theirs.
   - New to collect and to win: a trophy room with twelve trophies, from your first share to your own block, and The Luckiest Striker, a race on Pulse that starts every Monday. It goes by luck, so a Bitaxe has the same chance as a farm.
   - Wall mode turns an old tablet into your pool's own screen, one big picture after the other. There are sounds, too, off until you switch them on, and quiet at night if you want. Both are in Settings → Display.
-  - Your miners are looked after, in Settings → My miners: the pool tells you when one runs hot, and if you want, it restarts one that hangs. A webhook can bring you a report of your week every Sunday, and a best share, a found block, a rental or a trophy turns into a picture you can save and post.
+  - Your miners are looked after, in Settings → My miners: the pool tells you when one runs hot, and if you want, it restarts one that hangs: a Bitaxe, NerdQAxe or Avalon, or an Antminer with TNA-OS. A webhook can bring you a report of your week every Sunday, and a best share, a found block, a rental or a trophy turns into a picture you can save and post.
+  - A miner that hangs so badly that a restart doesn't help can get its power cut. Put it on a smart plug, and the pool switches that off for a few seconds and on again: Kasa, Tapo, Govee, Shelly, Tasmota, Home Assistant, or any plug with a web address of its own. Those marked NEW have not been tried on a real plug yet. It is off until you switch it on (Settings → My miners), and it never happens more than twice in a row.
   - The cards use all of their room, and the whole app is translated in all 18 languages, Settings and the pop-ups included.
   - The Crew shows your miners as they look, with photos of 21 models, from a Bitaxe to an Antminer S21. Shown as the wrong one? Tap its picture and pick yours from the list, or take a photo of your own: the app cuts the miner out of it by itself, and it stays on your node.
   - An offline miner can be taken off The Crew at once. Until now it stood there for 24 hours, and so did the old name of a miner that got a new one: if you rename it in Controls, that one leaves by itself now.
@@ -54,12 +59,13 @@ releaseNotes: |-
   - More accurate numbers: the big hashrate is what your miners say themselves, as long as their shares bear it out, usually within 1%. From the shares alone it was often 15% off. Your odds come from the network's difficulty and your steady hashrate, and the network's hashrate is the average of the last 7 days, with the last 24 hours next to it. Both used to jump with luck. Hot Streak counts your real work and no longer starts over at every update. The slider on The Reckoning stays where you put it.
   - Fixed: Controls, in a miner's window, keep up with the newest Bitaxe and NerdQAxe firmware. With Bitaxe 2.15 or newer, Point at LoneStrike Cash said that it had worked, and the old pool stayed. The fan goes to the speed you set.
   - Fixed: a block that another pool found and that paid your address was counted as your strike, and Pulse showed it to everybody. Now it is listed as found on another pool, and your own node checks every strike that Pulse tells of.
+  - Fixed: a miner could be shown as "Not on LoneStrike" although its shares came in, when its address had bitcoincash: in front in one place and not in the other. And an Antminer with TNA-OS has its own name again, not that of a home miner with the same chip.
   - Fixed for new installs and new devices: the app password comes before the setup, so the payout address you enter there is saved, a second phone goes straight to your dashboard, and your Stratum V2 address shows without loading the page again.
   - Fixed: Backup & Migrate loads a backup with some history in it again (it was turned away as too large) and keeps that history, the CSV buttons save your miners and blocks again, and when you find a block the celebration starts at once and leaves nothing on the screen.
   - Fixed on computers, tablets and a phone on its side: a number of values that were empty or wrong, like your strikes and how close your best share came, and rows that covered each other in a low window. The big pages fit every phone held sideways.
   - Fixed: Closest Strike keeps your best share when the miner that found it has left, and Near Strikes lists each miner once. Over Stratum V2 every share counts now, and a block names the miner that found it. Over Stratum V1, a miner faster than about 35 TH/s no longer drops to the lowest difficulty when it connects. Messages to Discord and other webhooks say LoneStrike Cash and BCH, not LoneStrike and BTC.
 
-  Full release notes: https://github.com/danhaus93-ops/umbrel-bch-apps/blob/69d984db168cd7bd8c33a8abd67bab97142bae92/sslabs-solostrike-cash/umbrel-app.yml#L93
+  Full release notes: https://github.com/danhaus93-ops/umbrel-bch-apps/blob/f04f5661f2368a5081dff9fa30b33ff7ce2d3539/sslabs-solostrike-cash/umbrel-app.yml#L93
 
 developer: LoneStrike Labs
 website: https://github.com/danhaus93-ops/umbrel-bch-apps
