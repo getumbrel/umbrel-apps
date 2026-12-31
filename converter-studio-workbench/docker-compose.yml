@@ -1,0 +1,39 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: converter-studio-workbench_web_1
+      APP_PORT: 8080
+
+  web:
+    image: ghcr.io/tariksucu/converter-studio-workbench:1.0.0@sha256:078a3611b48db3f76246b79e0cbcbb182fcde46b448dc5b22e4c64bbf78cfdcb
+    restart: on-failure
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=512m
+    cap_drop:
+      - ALL
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      WATCH_INPUT_DIR: "/data/input"
+      WATCH_OUTPUT_DIR: "/data/output"
+      WATCH_RULES: '{"csv":"json","tsv":"csv","pdf":"txt"}'
+      WATCH_USE_CLOUD: "false"
+    volumes:
+      - ${APP_DATA_DIR}/data/input:/data/input:ro
+      - ${APP_DATA_DIR}/data/output:/data/output:rw
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
