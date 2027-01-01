@@ -1,0 +1,166 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: peer-lab_dashboard_1
+      APP_PORT: 8788
+
+  dashboard:
+    image: ghcr.io/benunskilled/peer-lab:1.5.0@sha256:26104cc54e8c9eb719a79e3844792b3bcba16eaeffc0d676a3098d116090fa9f
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    command: ["node", "src/dashboard-server.js"]
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      APP_BITCOIN_NODE_IP: "${APP_BITCOIN_NODE_IP:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PORT: "${APP_BITCOIN_RPC_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_USER: "${APP_BITCOIN_RPC_USER:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PASS: "${APP_BITCOIN_RPC_PASS:?Install Bitcoin Node}"
+      APP_BITCOIN_ZMQ_HASHBLOCK_PORT: "${APP_BITCOIN_ZMQ_HASHBLOCK_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_NETWORK: "${APP_BITCOIN_NETWORK:?Install Bitcoin Node}"
+      DATA_DIR: /data
+      DASHBOARD_PORT: '8788'
+      # Peer Lab resolves the proxy on umbrelOS 1.x and detects the host gateway on 2.x.
+      TRUSTED_PROXY_HOST: peer-lab_app_proxy_1
+      PEERS_HEALTH_URL: http://peer-lab_peers_1:8789/api/health
+      PEERS_URL: http://peer-lab_peers_1:8789
+      PEERS_TOKEN: "${APP_PEER_LAB_TOKEN:?Missing Peer Lab token}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8788/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  peer-profiler:
+    image: ghcr.io/benunskilled/peer-lab:1.5.0@sha256:26104cc54e8c9eb719a79e3844792b3bcba16eaeffc0d676a3098d116090fa9f
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    command: ["node", "src/peer-profiler.js"]
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      APP_BITCOIN_NODE_IP: "${APP_BITCOIN_NODE_IP:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PORT: "${APP_BITCOIN_RPC_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_USER: "${APP_BITCOIN_RPC_USER:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PASS: "${APP_BITCOIN_RPC_PASS:?Install Bitcoin Node}"
+      APP_BITCOIN_ZMQ_HASHBLOCK_PORT: "${APP_BITCOIN_ZMQ_HASHBLOCK_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_NETWORK: "${APP_BITCOIN_NETWORK:?Install Bitcoin Node}"
+      DATA_DIR: /data
+      PEERS_URL: http://peer-lab_peers_1:8789
+      PEERS_TOKEN: "${APP_PEER_LAB_TOKEN:?Missing Peer Lab token}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('/app/src/lib/health').assertFresh('peer-profiler', 120000)"]
+      interval: 30s
+      timeout: 10s
+      retries: 2
+      start_period: 60s
+
+  relay-profiler:
+    image: ghcr.io/benunskilled/peer-lab:1.5.0@sha256:26104cc54e8c9eb719a79e3844792b3bcba16eaeffc0d676a3098d116090fa9f
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    command: ["node", "src/relay-profiler.js"]
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      APP_BITCOIN_NODE_IP: "${APP_BITCOIN_NODE_IP:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PORT: "${APP_BITCOIN_RPC_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_USER: "${APP_BITCOIN_RPC_USER:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PASS: "${APP_BITCOIN_RPC_PASS:?Install Bitcoin Node}"
+      APP_BITCOIN_ZMQ_HASHBLOCK_PORT: "${APP_BITCOIN_ZMQ_HASHBLOCK_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_NETWORK: "${APP_BITCOIN_NETWORK:?Install Bitcoin Node}"
+      APP_BITCOIN_IPC_ENABLED: ${APP_BITCOIN_IPC_ENABLED:-false}
+      DATA_DIR: /data
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('/app/src/lib/health').assertFresh('relay-profiler', 120000)"]
+      interval: 30s
+      timeout: 10s
+      retries: 2
+      start_period: 60s
+
+  stratum-race:
+    image: ghcr.io/benunskilled/peer-lab:1.5.0@sha256:26104cc54e8c9eb719a79e3844792b3bcba16eaeffc0d676a3098d116090fa9f
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    command: ["node", "src/stratum-race.js"]
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      APP_BITCOIN_NODE_IP: "${APP_BITCOIN_NODE_IP:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PORT: "${APP_BITCOIN_RPC_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_USER: "${APP_BITCOIN_RPC_USER:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PASS: "${APP_BITCOIN_RPC_PASS:?Install Bitcoin Node}"
+      APP_BITCOIN_ZMQ_HASHBLOCK_PORT: "${APP_BITCOIN_ZMQ_HASHBLOCK_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_NETWORK: "${APP_BITCOIN_NETWORK:?Install Bitcoin Node}"
+      DATA_DIR: /data
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('/app/src/lib/health').assertFresh('stratum-race', 120000)"]
+      interval: 30s
+      timeout: 10s
+      retries: 2
+      start_period: 60s
+
+  peers:
+    image: ghcr.io/benunskilled/peer-lab:1.5.0@sha256:26104cc54e8c9eb719a79e3844792b3bcba16eaeffc0d676a3098d116090fa9f
+    user: "1000:1000"
+    restart: on-failure
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      APP_BITCOIN_NODE_IP: "${APP_BITCOIN_NODE_IP:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PORT: "${APP_BITCOIN_RPC_PORT:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_USER: "${APP_BITCOIN_RPC_USER:?Install Bitcoin Node}"
+      APP_BITCOIN_RPC_PASS: "${APP_BITCOIN_RPC_PASS:?Install Bitcoin Node}"
+      APP_BITCOIN_TOR_PROXY_IP: "${APP_BITCOIN_TOR_PROXY_IP:-}"
+      APP_BITCOIN_I2P_DAEMON_IP: "${APP_BITCOIN_I2P_DAEMON_IP:-}"
+      PEERS_PORT: '8789'
+      PEERS_TOKEN: "${APP_PEER_LAB_TOKEN:?Missing Peer Lab token}"
+      DASHBOARD_HEALTH_URL: http://peer-lab_dashboard_1:8788/api/health
+    healthcheck:
+      test: ["CMD", "/peers", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    command: ["/peers"]
