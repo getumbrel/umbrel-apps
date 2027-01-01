@@ -5,7 +5,7 @@ storage:
 name: "Zigbee2MQTT"
 tagline: "Use your Zigbee devices without the brand's hub"
 category: "automation"
-version: "2.14.4-patch.1"
+version: "2.15.0"
 port: 60082
 description: >-
   Zigbee2MQTT connects your lights, plugs, sensors, buttons, locks and thermostats directly to your Umbrel, so you can use them without the hub each brand sells. One Zigbee adapter talks to all of them, and everything stays on your own network instead of a brand's cloud.
@@ -58,11 +58,19 @@ gallery:
   - 3.webp
   - 4.webp
   - 5.webp
-releaseNotes: >-
-  ⚠️ **Please update Mosquitto at the same time.** Mosquitto now requires a password. Zigbee2MQTT signs in on its own, but Home Assistant and other apps that use Mosquitto need the login entered once. Mosquitto's update notes show how.
+releaseNotes: |-
+  **Update Mosquitto too** if you haven't already. It now requires a password. Zigbee2MQTT signs in automatically. For Home Assistant and other MQTT clients, enter the login shown in Mosquitto's Settings under Default credentials.
 
+  If your USB adapter isn't detected after updating, unplug it, plug it back in and restart Zigbee2MQTT. If you're upgrading from before 2.11.0 and use trusted external converters or extensions, check `advanced.enable_external_js` if they stop loading.
 
-  This update also includes important security improvements. Your adapter and settings are kept. If Zigbee2MQTT can't find your adapter after updating, unplug it, plug it back in and restart the app.
+  What's new in 2.15.0:
+
+  - Set a default fade time for groups of lights that support transitions.
+  - Groups that share devices now show their state more accurately.
+  - Home Assistant now rediscovers devices after Zigbee2MQTT finishes reading their capabilities.
+  - Adds support for more devices and restores wireless button actions on Aqara DS-K02D and DS-K02E switches.
+
+  Full release notes: https://github.com/Koenkk/zigbee2mqtt/releases/tag/2.15.0
 dependencies:
   - mosquitto
 path: ""
