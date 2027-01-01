@@ -3,7 +3,7 @@ id: twenty
 name: Twenty
 tagline: Keep track of every customer, deal and follow-up
 category: files
-version: "2.77.0"
+version: "2.77.3"
 port: 2020
 description: >-
   Twenty is an open-source CRM. It keeps your customers, deals, notes and tasks together, so nothing and nobody gets forgotten.
@@ -52,28 +52,23 @@ gallery:
   - 4.webp
   - 5.webp
 releaseNotes: |-
-  ⚠️ **Back up Twenty before updating.** If you use custom apps, check these two changes:
+  **Before updating from a version older than 2.77**, back up Twenty and check the changes that apply to you:
 
-  - OAuth apps with only profile access can no longer read or change CRM records. If an app needs those records, update its registration to request `api` access and reconnect it.
-  - Rename any custom settings tab that uses `access` as its URL slug. Twenty now reserves that name and hides the custom tab.
-
-  If you're skipping versions, check these changes first:
-
+  - Custom apps: request `api` access and reconnect any profile-only OAuth app that needs CRM records. Rename custom settings tabs that use the reserved URL name `access` or they'll be hidden.
+  - Before 2.76: review automatic workflows whose creators have left. They now run as Admin. Grant app access explicitly when creating roles through the API.
+  - Before 2.75: check schedules that specify both a date and a weekday. Either can trigger a run. App and agent permissions apply to every step. Custom apps must use logic functions for stored values and connection tokens.
+  - Before 2.74: update API clients to include call direction and participant roles when creating calls.
+  - Before 2.73: save unrecognized workflow fields before Twenty removes them from steps and past runs. GraphQL clients editing steps must request `step`.
+  - Before 2.72.0-patch.1: you may need to sign in again and replace API keys after updating. If you're on a version older than 2.72, also review shared chats and workflow permissions.
+  - Before 2.67: check custom roles for email and calendar links. Role defaults can override restrictions.
   - Before 2.66: repair or export disabled validation rules. Save links, shares and favorites on duplicate calendar events before Twenty merges them.
-  - Before 2.67: review custom roles for email and calendar links. Role defaults can override restrictions.
-  - Before 2.72: check shared chats and workflow creators' permissions. If you're on a version older than 2.72.0-patch.1, you may need to sign in again and replace API keys after updating.
-  - Before 2.73: save any custom workflow fields Twenty doesn't recognize. It removes them from steps and past runs. GraphQL clients editing steps must request `step`.
-  - Before 2.74: API clients creating calls must specify the direction and each participant's role.
-  - Before 2.75: check workflows scheduled for both a date and a weekday. Either match can start a run. App and agent permissions apply to every step. Custom apps must use logic functions for stored values and connection tokens.
-  - Before 2.76: review automatic workflows whose creators have left. They inherit the Admin role. If you create roles through the API, grant access to the apps members need.
 
-  What's new in 2.77:
+  What's fixed in 2.77.3:
 
-  - Give teammates permission to run workflows without letting them edit them. You can also set individual permissions for agents, functions and views.
-  - Assign, snooze or change the status of every matching Inbox thread, including those beyond the current page.
-  - In list views, use the up and down arrows to move between records and press Enter to open one.
+  - Filtering by linked records, such as people at a company, now keeps all conditions when you repeat a filter.
+  - Views with many linked-record filters can load faster.
 
-  Full release notes: https://github.com/twentyhq/twenty/releases/tag/twenty/v2.77.0
+  Full changes: https://github.com/twentyhq/twenty/compare/twenty/v2.77.0...twenty/v2.77.3
 dependencies: []
 path: ""
 defaultUsername: ""
