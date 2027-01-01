@@ -1,0 +1,26 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: sentinel-web_server_1
+      APP_PORT: 8080
+
+  server:
+    image: ghcr.io/dennysubke/sentinel-web:1.0.0@sha256:f5245e57e974e1c7062f129bd3b9438f4ac54f2884e27942b1b78319c7582e4c
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SENTINEL_PASSWORD: ${APP_PASSWORD:?Missing app password}
+      SENTINEL_SECRET: ${APP_SEED:?Missing app secret}
+      TOR_PROXY_IP: ${TOR_PROXY_IP:?Missing Tor proxy}
+      TOR_PROXY_PORT: ${TOR_PROXY_PORT:?Missing Tor proxy port}
+    volumes:
+      - ${APP_DATA_DIR}/data/wallet:/data
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
