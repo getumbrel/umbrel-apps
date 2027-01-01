@@ -1,0 +1,62 @@
+manifestVersion: "2.0"
+id: bitview
+storage:
+  dataRoot: data
+environment:
+  - name: BITVIEW_CACHE_MIB
+    services: [web]
+    default: "1024"
+    options: ["512", "1024", "2048"]
+    note: Shared vector cache in MiB. This is only part of Bitview's memory use.
+category: bitcoin
+name: Bitview
+version: "0.14.0"
+tagline: A Bitcoin explorer and charting studio for your own node
+description: >-
+  Explore blocks, transactions and addresses using your own Bitcoin Node. See which transactions are competing for space in the next block and how much they pay in fees.
+
+
+  Bitview needs a fully synced Bitcoin Node with pruning disabled and every block since genesis. Allow about 290 GiB of extra SSD space for the mainnet index, plus room for growth. The developers recommend 16 GB of RAM for the first sync.
+
+
+  Open Studio to compare price, supply and mining activity on one chart. Start with a preset or combine data series and formulas. Use Globe to see where mining pools are based, or query the local API for your own research.
+
+
+  On first launch, Bitview downloads a community build from GitHub and verifies its checksum. Open the app to follow indexing progress. This can take hours. The explorer and API use your Umbrel login. No wallet, Electrs or mempool app is required.
+releaseNotes: ""
+
+developer: Bitcoin Research Kit
+website: https://bitview.space/
+dependencies:
+  - bitcoin
+repo: https://github.com/bitcoinresearchkit/mono
+support: https://github.com/bitcoinresearchkit/mono/issues
+
+port: 3113
+requiresHttps: true
+gallery: []
+path: ""
+
+defaultUsername: ""
+defaultPassword: ""
+
+submitter: dennysubke
+submission: https://github.com/getumbrel/umbrel-apps/pull/6590
+
+backupIgnore:
+  - data/cache
+  - data/index
+widgets:
+  - id: node
+    type: four-stats
+    refresh: 30s
+    endpoint: web:8080/_umbrel/widget
+    link: ""
+    example:
+      type: four-stats
+      link: ""
+      items:
+        - {title: Status, text: Ready, subtext: ""}
+        - {title: Block, text: "980327", subtext: ""}
+        - {title: Mempool, text: "2123", subtext: txs}
+        - {title: Series, text: "33568", subtext: ""}
