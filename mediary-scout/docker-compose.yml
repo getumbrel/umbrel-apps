@@ -1,17 +1,20 @@
 services:
   app_proxy:
+    networks: [default, backend]
     environment:
       APP_HOST: mediary-scout_web_1
       APP_PORT: 3000
 
   web:
     image: ghcr.io/fancydirty/mediary-scout:v2027.01.01@sha256:d2176065c8c53a07da6b2fda2665bea09baa4557374882e3ba7fdccac0343335
+    networks: [backend]
     restart: on-failure
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       MEDIA_TRACK_POSTGRES_URL: postgres://mediatrack:${APP_SEED}@mediary-scout_postgres_1:5432/mediatrack
+      MEDIA_TRACK_WORKER_SECRET: ${APP_MEDIARY_SCOUT_WORKER_SECRET:?Worker secret required}
       MEDIA_TRACK_SEARCH_PROVIDER: tmdb
       MEDIA_TRACK_WORKFLOW_ADAPTER: connector
       MEDIA_TRACK_EXA_MCP: "1"
@@ -33,6 +36,7 @@ services:
   postgres:
     image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     user: "1000:1000"
+    networks: [backend]
     restart: on-failure
     environment:
       POSTGRES_DB: mediatrack
@@ -46,3 +50,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+
+# LAN clients have owner access. Only the authenticated proxy may reach the UI.
+# Use a separate bridge with outbound access for metadata and cloud drives.
+networks:
+  backend: {}
