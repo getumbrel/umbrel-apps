@@ -22,13 +22,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 120s
 
   backend:
-    image: dcbert/minersentinel-backend:v1.3.0@sha256:b0d59747a888b8dab388065cfc7d3613fda214c147a017bc0d0ea530144a080d
+    image: dcbert/minersentinel-backend:v1.4.0@sha256:0ec694ad5f5342fa2afcd29e70edb0cb1d6809258d3684c99d8b5468a63ba9e8
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       # Database configuration
       POSTGRES_HOST: miner-sentinel_db_1
@@ -47,6 +49,8 @@ services:
       DJANGO_SUPERUSER_EMAIL: "admin@umbrel.local"
       # API URL for frontend
       API_BASE_URL: "http://${DEVICE_DOMAIN_NAME}:3082"
+      # Full container names: all Umbrel apps share one network, so a short name can reach another app
+      DATA_SERVICE_URL: "http://miner-sentinel_data-service_1:5000"
     command: >
       sh -c "
         python manage.py migrate &&
@@ -57,21 +61,24 @@ services:
       "
 
   frontend:
-    image: dcbert/minersentinel-frontend:v1.3.0@sha256:efc26daacef0bfdbfd501b73a5d739c5c33e2afce7181c107a8910e06e338d20
+    image: dcbert/minersentinel-frontend:v1.4.0@sha256:415789409741b001d0f295bf8f21e37b57b5d6ed724aa8d8df4ddd2f5d33704c
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
       - backend
     environment:
       VITE_API_URL: "http://${DEVICE_DOMAIN_NAME}:3082"
+      BACKEND_HOST: miner-sentinel_backend_1
 
   data-service:
-    image: dcbert/minersentinel-data-service:v1.3.0@sha256:8bc10d67bda0dd7510195d41636e42a681ec2ca89b1c2f7f2d7a9f3e36fc7fff
+    image: dcbert/minersentinel-data-service:v1.4.0@sha256:10481560d585f37d9e948d942a90c010f5268b362cdef1bd9ac0438b40843263
     restart: on-failure
     stop_grace_period: 1m
     depends_on:
-      - db
-      - backend
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
     environment:
       # Database configuration
       POSTGRES_HOST: miner-sentinel_db_1
