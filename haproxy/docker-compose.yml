@@ -1,0 +1,42 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: haproxy_web_1
+      APP_PORT: 8000
+
+  # Status and configuration page. It reaches HAProxy's master CLI through a
+  # Unix socket in data/run, so the CLI is never on the shared Docker network.
+  web:
+    image: python:3.15.3-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
+    restart: on-failure
+    user: "1000:1000"
+    init: true
+    command: ["python3", "/app/server.py"]
+    environment:
+      DEVICE_DOMAIN_NAME: ${DEVICE_DOMAIN_NAME}
+      HAPROXY_HTTP_PORT: "28080"
+      HAPROXY_HTTPS_PORT: "28443"
+    volumes:
+      - ${APP_DATA_DIR}/server.py:/app/server.py:ro
+      - ${APP_DATA_DIR}/data/haproxy:/config
+      - ${APP_DATA_DIR}/data/run:/run/haproxy
+
+  haproxy:
+    image: haproxy:3.4.10-alpine@sha256:eb760ad68bff4bef110822057c299adf13919dcf21bcd4883e16516e8c7f9388
+    restart: on-failure
+    user: "1000:1000"
+    # Master-worker mode (the image entrypoint adds -W -db), with the master
+    # CLI on a socket only the page can use.
+    command: ["-S", "/run/haproxy/master.sock,mode,600", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+    read_only: true
+    cap_drop:
+      - ALL
+    ports:
+      - "28080:8080"
+      - "28443:8443"
+    extra_hosts:
+      # Lets HAProxy reach ports that other apps publish on this Umbrel.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${APP_DATA_DIR}/data/haproxy:/usr/local/etc/haproxy:ro
+      - ${APP_DATA_DIR}/data/run:/run/haproxy
