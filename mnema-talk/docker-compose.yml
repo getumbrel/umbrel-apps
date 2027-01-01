@@ -1,0 +1,134 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: mnema-talk_web_1
+      APP_PORT: 8080
+      # Members, invite links, desktop clients and bots authenticate directly to Mnema Talk.
+      PROXY_AUTH_ADD: "false"
+
+  web:
+    image: ghcr.io/mnema-xyz/mnema-talk:3.3.31@sha256:f3a99fb5c118b3fd9425c3302d2265391a5c937a26d00f13c5353eca43a87e52
+    restart: on-failure
+    depends_on:
+      db:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      APP_ENV: "production"
+      PUBLIC_URL: "https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}"
+      TRUSTED_PROXY_CIDRS: "${NETWORK_IP}/16"
+      JWT_SECRET: "${APP_SEED}"
+      DATABASE_URL: "postgres://mnema:${APP_PASSWORD}@mnema-talk_db_1:5432/mnema_talk?sslmode=disable"
+      S3_ENDPOINT: "http://mnema-talk_seaweedfs_1:8333"
+      S3_REGION: "us-east-1"
+      S3_BUCKET: "mnema-media"
+      S3_ACCESS_KEY: "mnema_admin"
+      S3_SECRET_KEY: "${APP_PASSWORD}"
+      S3_FORCE_PATH_STYLE: "true"
+      ADMIN_USERNAME: "admin"
+      ADMIN_INITIAL_PASSWORD: "${APP_PASSWORD}"
+      INITIAL_LANGUAGE: "en"
+      WEBRTC_UDP_PORT_MIN: "50000"
+      WEBRTC_UDP_PORT_MAX: "50000"
+      WEBRTC_UDP_MUX_PORT: "50000"
+      WEBRTC_BUILTIN_TURN: "auto"
+      WEBRTC_BUILTIN_TURN_PORT: "3479"
+      BACKUP_STATUS_FILE: ""
+    ports:
+      - "50000:50000/udp"
+      - "3479:3479/udp"
+      - "3479:3479/tcp"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  db:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: on-failure
+    environment:
+      POSTGRES_DB: mnema_talk
+      POSTGRES_USER: mnema
+      POSTGRES_PASSWORD: "${APP_PASSWORD}"
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /run/postgresql:size=8m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - "no-new-privileges:true"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mnema -d mnema_talk"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    restart: on-failure
+    environment:
+      S3_ACCESS_KEY: mnema_admin
+      S3_SECRET_KEY: "${APP_PASSWORD}"
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case "$$S3_SECRET_KEY" in
+          *[!A-Za-z0-9._~+/=-]*)
+            echo "S3_SECRET_KEY may only contain letters, digits and . _ ~ + / = -" >&2
+            exit 1 ;;
+        esac
+        if [ "$${#S3_SECRET_KEY}" -lt 8 ]; then
+          echo "S3_SECRET_KEY must be at least 8 characters" >&2
+          exit 1
+        fi
+        umask 077
+        cat > /tmp/s3.json <<EOF
+        {
+          "identities": [
+            {
+              "name": "mnema",
+              "credentials": [{"accessKey": "$$S3_ACCESS_KEY", "secretKey": "$$S3_SECRET_KEY"}],
+              "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+            }
+          ]
+        }
+        EOF
+        exec weed server -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.port=8333 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json -dir=/data
+    volumes:
+      - ${APP_DATA_DIR}/data/seaweedfs:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - "no-new-privileges:true"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/cluster/status >/dev/null && wget -qO- http://127.0.0.1:8333/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
