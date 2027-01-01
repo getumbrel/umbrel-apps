@@ -1,0 +1,34 @@
+services:
+  app_proxy:
+    networks: [default, wxnderlist]
+    environment:
+      APP_HOST: wxnderlist_server_1
+      APP_PORT: 4000
+      # Keep the owner form and all browser pages behind Umbrel login.
+      # Native clients use device tokens and short-lived signed file URLs.
+      PROXY_AUTH_WHITELIST: "/api/sign_in,/api/sign_in/options,/api/sign_in/verify,/api/sign_in/link,/api/sign_in/link/check,/api/session,/api/v1/*,/api/backup,/socket/websocket,/stored/*"
+
+  server:
+    image: ghcr.io/dennysubke/wxnderlist-umbrel:2027.1.1@sha256:9507056ee8fb4ee32274c129e35163377c2de12e7860b094346fbb4c92cab6f4
+    restart: on-failure
+    stop_grace_period: 60s
+    networks: [wxnderlist]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # The supervisor initializes /data and starts and stops PostgreSQL and
+    # Wxnderlist as separate unprivileged users inside its PID namespace.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    environment:
+      WX_HOST: ${DEVICE_DOMAIN_NAME:?Missing Umbrel hostname}
+      WX_PORT: ${APP_PROXY_PORT:?Missing Umbrel app port}
+      WX_SCHEME: "https"
+      UMBREL_APP_PASSWORD: ${APP_PASSWORD:?Missing Umbrel app password}
+      CLIENT_IP_HEADER: x-forwarded-for
+    volumes:
+      - ${APP_DATA_DIR}/data/server:/data
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  wxnderlist: {}
