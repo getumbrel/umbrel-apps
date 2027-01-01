@@ -1,0 +1,105 @@
+x-app: &app
+  image: ghcr.io/smartflowsocial/smartflowsocial:v1.0.9@sha256:03026d31a11a81580b4bf6226526584fdac295b34dae182b9d5d4852c0e9b936
+  env_file:
+    - path: ${APP_DATA_ROOT:-${APP_DATA_DIR}/data}/config/integrations.env
+      required: false
+      format: raw
+  environment:
+    NODE_ENV: production
+    SFS_DEPLOYMENT_MODE: self_hosted
+    DATABASE_URL: postgresql://smartflow:${SFS_POSTGRES_PASSWORD:?}@sfs-postgres:5432/smartflow
+    REDIS_URL: redis://sfs-redis:6379
+    SESSION_SECRET: ${SFS_SESSION_SECRET:?}
+    WALLET_ENCRYPTION_KEY: ${SFS_WALLET_ENCRYPTION_KEY:?}
+    BROADCAST_UNSUBSCRIBE_SECRET: ${SFS_BROADCAST_UNSUBSCRIBE_SECRET:?}
+    CRON_SECRET: ${SFS_CRON_SECRET:?}
+    METRICS_TOKEN: ${SFS_METRICS_TOKEN:?}
+    REFERRAL_PAYOUTS_ENABLED: "false"
+    PORT: "3000"
+    HOST: 0.0.0.0
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: smartflowsocial_web_1
+      APP_PORT: 3000
+
+  sfs-postgres:
+    image: postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    environment:
+      POSTGRES_USER: smartflow
+      POSTGRES_PASSWORD: ${SFS_POSTGRES_PASSWORD:?}
+      POSTGRES_DB: smartflow
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "smartflow", "-d", "smartflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: on-failure
+
+  sfs-redis:
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ${APP_DATA_DIR}/data/redis:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: on-failure
+
+  migrate:
+    <<: *app
+    command: ["node", "./node_modules/prisma/build/index.js", "migrate", "deploy"]
+    networks: [backend]
+    depends_on:
+      sfs-postgres:
+        condition: service_healthy
+      sfs-redis:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    <<: *app
+    init: true
+    command: ["node", "./build/server.js"]
+    networks: [default, backend]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: on-failure
+    stop_grace_period: 30s
+
+  worker:
+    <<: *app
+    command: ["node", "./build/worker.js"]
+    networks: [default, backend]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3011/healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: on-failure
+    stop_grace_period: 30s
+
+networks:
+  backend:
+    internal: true
