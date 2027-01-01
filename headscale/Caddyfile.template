@@ -1,0 +1,40 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# This is the only published Docker port. Tailscale uses a non-WebSocket
+# HTTP Upgrade on /ts2021. Never route it through a browser sign-in page.
+:8080 {
+	@control path /health /key /ts2021 /register/* /auth/* /oidc/callback /verify /machine/ping-response /apple /apple/* /windows /derp /derp/* /bootstrap-dns
+	handle @control {
+		reverse_proxy headscale:8080
+	}
+	respond 404
+}
+
+# Umbrel terminates HTTPS on the management port. Only Caddy can reach
+# Headplane's loopback listener. Replace identity headers after authentication.
+:8081 {
+	header {
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+	@write {
+		not method GET HEAD OPTIONS
+		header_regexp Sec-Fetch-Site ^(cross-site|same-site)$
+	}
+	route {
+		respond @write 403
+		basic_auth {
+			admin {env.ADMIN_HASH}
+		}
+		redir / /admin/machines 302
+		reverse_proxy 127.0.0.1:3000 {
+			header_up -Authorization
+			header_up Remote-User admin
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
