@@ -1,0 +1,26 @@
+services:
+  app:
+    image: ghcr.io/peerloomllc/pearcinema-host:0.1.12@sha256:9e4ee89229a74842f25cb88ffdd4ad980f44be7868ba4134430cc8136f600aec
+    restart: on-failure
+    stop_grace_period: 1m
+    # Phones connect to PearCinema directly by UDP holepunching. Behind Docker's
+    # bridge network they never connect, so it needs the host's network.
+    network_mode: host
+    security_opt:
+      - no-new-privileges:true
+    # Drops every default capability but the one needed to read films and app data
+    # that belong to another user.
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    environment:
+      # Host networking means no Umbrel login in front of the dashboard, so it uses
+      # its own login with the app password umbrelOS shows.
+      PEARCINEMA_HTTP_HOST: 0.0.0.0
+      PEARCINEMA_PASSWORD: ${APP_PASSWORD}
+      # Where Radarr and Sonarr save. Used until folders are chosen in the dashboard.
+      PEARCINEMA_FOLDERS: /library/movies:/library/shows
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+      - ${UMBREL_ROOT}/data/storage/downloads:/library:ro
