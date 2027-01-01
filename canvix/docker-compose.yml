@@ -1,0 +1,64 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: canvix_web_1
+      APP_PORT: 3000
+
+  web:
+    image: ghcr.io/mir-ashiq/canvix:v0.36.2@sha256:074459a65390669a07c8465a3af1333b5018c2b0badac986f9773823d34b266f
+    restart: on-failure
+    stop_grace_period: 1m
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [canvix, database]
+    user: "1001:1001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+      - /app/.next/cache:size=128m,uid=1001,gid=1001,mode=0700
+    environment:
+      # The upstream client otherwise expects TLS for non-loopback hosts.
+      DATABASE_URL: postgresql://canvix:${APP_SEED:?Missing Umbrel app seed}@db:5432/canvix?sslmode=disable
+      HOME: /tmp
+      NEXT_TELEMETRY_DISABLED: "1"
+      CANVIX_ADMIN_USERS: ""
+      CANVIX_MAX_MEDIA_MB: "32"
+      CANVIX_UPLOAD_QUOTA_MB: "256"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>r.json()).then(h=>process.exit(h.ok && h.templates > 0 ? 0 : 1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      start_period: 90s
+      retries: 6
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  db:
+    image: postgres:17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+    restart: on-failure
+    stop_grace_period: 1m
+    networks: [database]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_USER: canvix
+      POSTGRES_DB: canvix
+      POSTGRES_PASSWORD: ${APP_SEED:?Missing Umbrel app seed}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "canvix", "-d", "canvix"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+networks:
+  canvix: {}
+  database:
+    internal: true
