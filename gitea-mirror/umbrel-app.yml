@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: GitHub backup that mirrors your repos to Gitea
 category: developer
-version: "3.102.0"
+version: "3.102.1"
 port: 4322
 description: >-
   Gitea Mirror copies your GitHub repositories to Gitea or Forgejo on your Umbrel and keeps them in sync, so you still have them if a project disappears or you lose access to your account. It can also mirror from GitLab, Gitea, Forgejo and Codeberg.
@@ -41,13 +41,15 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  **Before updating**, back up Gitea and Gitea Mirror. Check your snapshot limits under **Force-Push Protection** and raise them now if needed. The defaults are 5 snapshots per repository and 30 days.
+  **Before updating**, back up Gitea and Gitea Mirror. If you're on a version older than 3.101.0, check **Force-Push Protection** and raise your snapshot limits now if needed. The defaults are 5 snapshots per repository and 30 days.
 
-  Within a day of updating, Gitea Mirror will delete snapshots beyond your saved limits, even for repositories that haven't changed. Daily cleanup keeps the newest snapshot of each repository and all snapshots of removed repositories. It skips accounts with protection disabled.
+  Starting in 3.101.0, daily cleanup deletes snapshots beyond those limits within a day of updating, even if the repository hasn't changed. It keeps the newest snapshot for each repository and all snapshots of removed repositories. It skips accounts with protection disabled.
 
-  **Before pushing sensitive code**, make the mirror private. Visibility changes can take an hour to reach it. For private GitHub project boards, set the Gitea owner to **Private** too.
+  **Before pushing sensitive code**, make the mirror private. Changes to the source's visibility can take an hour to reach the mirror. For private GitHub project boards, also set the Gitea owner to **Private**.
 
-  **Skipping versions?** Check your schedule and limits before updating. The next sync can delete older releases, assets and image tags. For GitHub or GitLab destinations, both servers must offer HTTP or HTTPS clone URLs.
+  **Already on 3.102.0?** This maintenance release doesn't change how Gitea Mirror works on Umbrel.
+
+  **Skipping versions?** Review your schedule and retention limits before updating. The next sync can delete older releases, assets and image tags. If you mirror to GitHub or GitLab, both servers must offer HTTP or HTTPS clone URLs. On shared instances, each account downloads its own copy at the next sync.
 
   - From before 3.86.0, check **Wait before acting**. Cleanup can delete archived mirrors if their source disappears.
   - From before 3.78.0, turn off container mirroring to avoid copying GitLab images. Syncs run at most hourly. Before 3.73.0, also review **Repository Selection** before importing: private and archived repositories are now included by default.
@@ -55,12 +57,5 @@ releaseNotes: |-
   - From before 3.57.0, use the first account after updating to review and re-save other users' SSO providers. Affected users lose sessions, OAuth tokens and API keys.
   - From before 3.51.2, rotate your source token if you mirrored untrusted Forgejo or Codeberg releases. From before 3.17.0, also rotate OAuth client secrets after updating and update connected apps.
 
-  **What's new**
-
-  - See how much disk space snapshots use on **Storage** and delete individual snapshots or all snapshots for a repository.
-  - **Repositories** shows when each repository was last checked. The **Activity Log** counts unchanged repositories separately.
-  - Accounts mirroring to GitHub or GitLab now keep separate local copies. On shared instances, the next sync downloads them again.
-  - You can now use the app in Arabic with a right-to-left layout.
-
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.102.0)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.102.1)
 path: ""
