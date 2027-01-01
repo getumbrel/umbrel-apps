@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/peerloomllc/peartune-host:0.2.61@sha256:e679ea44836bef20a703f3afcd2d7a0cfcc725dad2fe0a6954f26b90e91817dc
+    image: ghcr.io/peerloomllc/peartune-host:0.2.63@sha256:db2bcf1be5b0148b63b0809b7612eb231bee7e40c397e51d5cb066cb8c4a855c
     restart: on-failure
     stop_grace_period: 1m
     # Phones on the same home network connect to PearTune directly. Behind
@@ -15,6 +15,8 @@ services:
       PEARTUNE_PASSWORD: ${APP_PASSWORD}
       # Casting to speakers listens on this port. The default, 8742, is Yamtrack's.
       PEARTUNE_CAST_PORT: "8743"
+      # Run as umbrelOS's user instead of root. The first start hands /data over.
+      PEARTUNE_RUN_AS: "1000:1000"
     volumes:
       - ${APP_DATA_DIR}/data:/data
       - ${UMBREL_ROOT}/data/storage/downloads/music:/music:ro
