@@ -1,0 +1,40 @@
+# Zaino 0.12.0 settings for Zecky Rock it. Written by Umbrel from
+# zainod.toml.template on every start. Every other setting is Zaino's own
+# default (`zainod generate-config` lists them all).
+
+network = "Mainnet"
+
+[validator]
+# Zakura, through its JSON-RPC. It runs without a password and is only on Rock
+# it's own network, so no credentials are set.
+kind = "zcash_rpc"
+rpc_address = "${APP_ZECKY_ROCK_IT_ZAKURA_IP}:8232"
+
+[indexes]
+# No index of its own: every read goes to the node, so wallets can connect as
+# soon as Zaino starts, and the disk has almost nothing to do.
+set = "empty"
+
+[persistence]
+path = "/app/data"
+
+[serve]
+# Memory for compact blocks shared by all wallets (default 512). A home node
+# serves a few wallets.
+block_cache_mib = 128
+
+[serve.grpc]
+# Must be a private IP address: Zaino refuses to serve wallets on a public
+# address without TLS.
+listen_address = "${APP_ZECKY_ROCK_IT_ZAINO_IP}:${APP_ZECKY_ROCK_IT_WALLET_PORT}"
+
+[serve.grpc.limits]
+# Per wallet connection (Zaino's defaults are 32 and 64). A wallet needs only
+# a few at once; lower limits keep one client from tying up the node.
+concurrency_limit_per_connection = 16
+max_concurrent_streams = 32
+
+[serve.jsonrpc]
+# Zaino's JSON-RPC, only on Rock it's own network and not published: the
+# status page asks it for Zaino's latest block, to see that wallets keep up.
+listen_address = "${APP_ZECKY_ROCK_IT_ZAINO_IP}:${APP_ZECKY_ROCK_IT_ZAINO_RPC_PORT}"
