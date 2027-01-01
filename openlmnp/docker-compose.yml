@@ -1,0 +1,43 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: openlmnp_server_1
+      APP_PORT: 8000
+
+  server:
+    image: manganate06/openlmnp:2.7.0@sha256:525503bf4f57168cf3e0bb6bd626114a70102ee904057fba6eda46efc00f7bff
+    # Starts as root to hand the data folders to www-data, then drops privileges itself
+    restart: on-failure
+    # Forwards stop signals, so the app shuts down at once instead of being killed after the timeout
+    init: true
+    environment:
+      # Links built outside a request (invitations, password reset e-mails) point here
+      APP_URL: http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      TRUSTED_PROXIES: ${NETWORK_IP}/16
+      # Accept any hostname, since Umbrel is opened by its .local name or its IP address.
+      # Every request already passes the Umbrel login first.
+      TRUSTED_HOSTS: "*"
+      # The administrator account is created on first start, and registration stays closed
+      OPENLMNP_ADMIN_EMAIL: umbrel@umbrel.local
+      OPENLMNP_ADMIN_PASSWORD: ${APP_PASSWORD}
+      ALLOW_REGISTRATION: "false"
+      # Updates come from the Umbrel App Store, not from the in-app updater
+      UPDATE_SELF_APPLY: "false"
+      UPDATE_SELF_APPLY_HINT: "mettez à jour OpenLMNP depuis l'App Store de votre Umbrel, vos données sont conservées."
+      TELEMETRY_INSTALL_TYPE: umbrel
+      # HSTS would apply to the whole device hostname, Umbrel dashboard included
+      HSTS_MAX_AGE: "0"
+      # No e-mail is sent until SMTP is set up in the app's settings on Umbrel
+      MAIL_MAILER: log
+    volumes:
+      # SQLite database
+      - ${APP_DATA_DIR}/data/db:/var/www/html/database
+      # Uploaded receipts, generated documents, logs and the per-install APP_KEY
+      - ${APP_DATA_DIR}/data/files:/var/www/html/storage
+    healthcheck:
+      # The image is Alpine-based and ships neither curl nor wget
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
