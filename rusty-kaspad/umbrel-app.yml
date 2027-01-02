@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: crypto
 name: Rusty Kaspad
-version: "v2.1.0"
+version: "v2.3.0"
 tagline: Run your own Kaspa full node
 description: |
   Kaspa is a proof-of-work cryptocurrency that makes ten blocks every second. Instead of throwing away blocks made at the same moment, it keeps them all and puts them in one agreed order, a design called a blockDAG, so payments confirm in seconds.
@@ -34,17 +34,21 @@ gallery:
   - 3.webp
   - 4.webp
 releaseNotes: >-
-  This release updates Rusty Kaspa to v2.1.0 with node synchronization improvements, security hardening, and bug fixes.
+  This release updates Rusty Kaspa to v2.3.0 with new RPC indexing capabilities, wallet and SDK improvements, and internal maintenance fixes.
 
 
   Key highlights in this release:
-    - P2P protocol version 11 streams large initial sync payloads in smaller chunks to avoid message-size bottlenecks and timeouts, while remaining compatible with protocol version 10 peers
-    - Stricter P2P message limits and validation, including immediate rejection of banned inbound peers
-    - Arithmetic overflow protections across node components
-    - RPC decoding and transaction validation fixes
+    - Paginated UTXO queries via getUtxosByAddressesV2 with cursor-based pagination and optional DAA-score filtering
+    - Optional covenant UTXO indexing and getUtxosByCovenantIds RPC support
+    - New getTransactionsByAcceptingBlock RPC to retrieve transactions and input UTXOs by accepting block hash or DAA score
+    - Improved wallet transaction construction, mass calculation, and PSKB signing options
+    - Internal consistency, mempool, and RPC conversion fixes
 
 
-  Full release notes can be found at https://github.com/kaspanet/rusty-kaspa/releases/tag/v2.1.0
+  First startup note: Existing nodes will automatically rebuild the UTXO index database from the local consensus database on first startup. No manual action or chain resync is required, though the initial startup may take longer than usual.
+
+
+  Full release notes can be found at https://github.com/kaspanet/rusty-kaspa/releases/tag/v2.3.0
 submitter: Luke Dunshea
 submission: https://github.com/getumbrel/umbrel-apps/pull/2060
 backupIgnore:
