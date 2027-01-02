@@ -1,0 +1,50 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: jellyglance_web_1
+      APP_PORT: 3000
+      # The companion app, calendar feeds and the Cleanuparr webhook can't use the Umbrel login.
+      # JellyGlance checks its own sign-in or API key on these routes.
+      PROXY_AUTH_WHITELIST: "/api/*,/auth/*,/calendar-feed/*,/cleanuparr/*"
+
+  web:
+    image: ghcr.io/jellyglance/server:1.4.5@sha256:83c3c69f5923f96ea5ad89c7fadd4c68f95be3d562549bda49d63e7bbf5f5861
+    restart: on-failure
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: jellyglance
+      POSTGRES_PASSWORD: ${APP_JELLYGLANCE_DB_PASSWORD}
+      POSTGRES_IP: jellyglance_db_1
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: jellyglance
+      JWT_SECRET: ${APP_JELLYGLANCE_JWT_SECRET}
+      JS_PUBLIC_URL: http://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      CONFIG_DIR: /app/config
+      BACKUP_DIR: /app/backups
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/app/config
+      - ${APP_DATA_DIR}/data/backups:/app/backups
+
+  db:
+    image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    shm_size: "1gb"
+    environment:
+      POSTGRES_USER: jellyglance
+      POSTGRES_PASSWORD: ${APP_JELLYGLANCE_DB_PASSWORD}
+      POSTGRES_DB: jellyglance
+      PGDATA: /data/pgdata
+    healthcheck:
+      test: "pg_isready -U jellyglance -h localhost -d jellyglance"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - ${APP_DATA_DIR}/data/db:/data
