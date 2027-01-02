@@ -1,0 +1,76 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: bunker46_web_1
+      APP_PORT: 8080
+
+  web:
+    image: ghcr.io/bunker46/bunker46-web:0.2.3@sha256:27f67db626a53bfba000e7a11245092dc3513ddacddda3dd5b7a769ebbcc01b1
+    restart: on-failure
+    environment:
+      # Container names, here and below, because other apps on Umbrel's shared network also have
+      # services called "server", "db" and "redis"
+      API_UPSTREAM: bunker46_server_1:3000
+    depends_on:
+      server:
+        condition: service_healthy
+
+  server:
+    image: ghcr.io/bunker46/bunker46-server:0.2.3@sha256:519e3c6f0ffd4426b01b5016565257d7bea6fe03b362ee8ec10ea6ec015378c4
+    restart: on-failure
+    init: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://bunker46:${APP_BUNKER46_POSTGRES_PASSWORD}@bunker46_db_1:5432/bunker46
+      REDIS_URL: redis://:${APP_BUNKER46_REDIS_PASSWORD}@bunker46_redis_1:6379
+      JWT_SECRET: ${APP_BUNKER46_JWT_SECRET}
+      JWT_REFRESH_SECRET: ${APP_BUNKER46_JWT_REFRESH_SECRET}
+      ENCRYPTION_KEY: ${APP_BUNKER46_ENCRYPTION_KEY}
+      CORS_ORIGINS: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      # Passkeys are registered against this address
+      WEBAUTHN_RP_ID: ${DEVICE_DOMAIN_NAME}
+      WEBAUTHN_ORIGIN: https://${DEVICE_DOMAIN_NAME}:${APP_PROXY_PORT}
+      # Keep this off. Umbrel's gateway always reports 127.0.0.1 as the client, and other apps
+      # on the shared network could use the header to get around the limit on login attempts
+      TRUST_PROXY: "false"
+      # The first account can still be created
+      ALLOW_REGISTRATION: "false"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/auth/config',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: postgres:17.9-alpine@sha256:c7526c0f6c3f30260a563d7bcf8ad778effac59a44f8ffa86678c35418338609
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_USER: bunker46
+      POSTGRES_PASSWORD: ${APP_BUNKER46_POSTGRES_PASSWORD}
+      POSTGRES_DB: bunker46
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bunker46", "-d", "bunker46"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Only passes on live updates for the web interface, so nothing is stored
+  redis:
+    image: redis:8.4.8-alpine@sha256:ff72f74e4f471df79ed920aa8bbc35efe72ff8a1f8acdc50aad5dbb9b14a4034
+    restart: on-failure
+    command: ["redis-server", "--requirepass", "${APP_BUNKER46_REDIS_PASSWORD}", "--save", "", "--appendonly", "no"]
+    environment:
+      REDISCLI_AUTH: ${APP_BUNKER46_REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
