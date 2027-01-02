@@ -5,7 +5,7 @@ storage:
 name: Gitea Mirror
 tagline: GitHub backup that mirrors your repos to Gitea
 category: developer
-version: "3.102.1"
+version: "3.102.2"
 port: 4322
 description: >-
   Gitea Mirror copies your GitHub repositories to Gitea or Forgejo on your Umbrel and keeps them in sync, so you still have them if a project disappears or you lose access to your account. It can also mirror from GitLab, Gitea, Forgejo and Codeberg.
@@ -41,21 +41,21 @@ defaultUsername: ""
 defaultPassword: ""
 dependencies: []
 releaseNotes: |-
-  **Before updating**, back up Gitea and Gitea Mirror. If you're on a version older than 3.101.0, check **Force-Push Protection** and raise your snapshot limits now if needed. The defaults are 5 snapshots per repository and 30 days.
+  **Before updating**, back up Gitea and Gitea Mirror. If you're below 3.101.0, check **Force-Push Protection** and raise your snapshot limits if needed. The defaults are 5 per repository and 30 days.
 
-  Starting in 3.101.0, daily cleanup deletes snapshots beyond those limits within a day of updating, even if the repository hasn't changed. It keeps the newest snapshot for each repository and all snapshots of removed repositories. It skips accounts with protection disabled.
+  Within a day of updating, daily cleanup deletes snapshots beyond those limits, even without a sync. It keeps each repository's newest snapshot and all snapshots of removed repositories. It skips accounts with protection disabled.
 
-  **Before pushing sensitive code**, make the mirror private. Changes to the source's visibility can take an hour to reach the mirror. For private GitHub project boards, also set the Gitea owner to **Private**.
+  **Before pushing sensitive code**, make the mirror private. A change to the source's visibility can take an hour to reach the mirror. For private GitHub project boards, also set the Gitea owner to **Private**.
 
-  **Already on 3.102.0?** This maintenance release doesn't change how Gitea Mirror works on Umbrel.
+  **What's fixed:** One long GitHub topic no longer prevents all the others from syncing. Gitea Mirror now skips only topics longer than 35 characters, including any prefix, when copying them to Gitea or Forgejo.
 
-  **Skipping versions?** Review your schedule and retention limits before updating. The next sync can delete older releases, assets and image tags. If you mirror to GitHub or GitLab, both servers must offer HTTP or HTTPS clone URLs. On shared instances, each account downloads its own copy at the next sync.
+  **Skipping versions?** Check your retention settings before updating. The next sync can delete older releases, assets and image tags. GitHub and GitLab destinations need HTTP or HTTPS clone URLs on both servers.
 
-  - From before 3.86.0, check **Wait before acting**. Cleanup can delete archived mirrors if their source disappears.
-  - From before 3.78.0, turn off container mirroring to avoid copying GitLab images. Syncs run at most hourly. Before 3.73.0, also review **Repository Selection** before importing: private and archived repositories are now included by default.
-  - From before 3.66.0, rescan before renaming or transferring repositories and check reused names.
-  - From before 3.57.0, use the first account after updating to review and re-save other users' SSO providers. Affected users lose sessions, OAuth tokens and API keys.
-  - From before 3.51.2, rotate your source token if you mirrored untrusted Forgejo or Codeberg releases. From before 3.17.0, also rotate OAuth client secrets after updating and update connected apps.
+  - Older than 3.86.0: review **Wait before acting**. Cleanup can delete archived mirrors if their source disappears.
+  - Older than 3.78.0: turn off container mirroring if you don't want to copy GitLab images. Scheduled syncs run at most hourly. If you're below 3.73.0, check **Repository Selection** before importing: private and archived repositories are now included by default.
+  - Older than 3.66.0: rescan before renaming or transferring repositories and check reused names.
+  - Older than 3.57.0: after updating, sign in with the first account to review and re-save other users' SSO providers. Affected users lose sessions, OAuth tokens and API keys.
+  - Older than 3.51.2: rotate your source token if you mirrored untrusted Forgejo or Codeberg releases. If you're below 3.17.0, also rotate OAuth client secrets after updating and update connected apps.
 
-  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.102.1)
+  [Full release notes](https://github.com/RayLabsHQ/gitea-mirror/releases/tag/v3.102.2)
 path: ""
